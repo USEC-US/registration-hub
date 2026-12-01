@@ -184,8 +184,14 @@ without forcing lobbies into the elimination or win/loss Swiss data models.
 First usable slice:
 - [ ] Solo registration: exactly one player per entry; select approved players as entrants.
 - [ ] Create and operate 8-player lobbies with manual/random assignments and organizer corrections.
-- [ ] Define policy for fields not divisible by eight, withdrawals, and replacements
-  before publishing lobby assignments.
+- [ ] Define policy for withdrawals and replacements before publishing lobby
+  assignments. Fields not divisible by eight are decided: balanced lobbies of
+  6–8 where missing seats remove the top placements (no 1st in a 7-player
+  lobby, no 1st/2nd in a 6-player lobby); see the
+  [TFT seeding design](superpowers/specs/2026-12-02-tft-seeding-design.md).
+- [ ] Random initial seeding, snake/stacked lobby placement, re-seeding every
+  N games from current standings, and rank-ordered seeding into later stages
+  (moved into the first slice on 2026-12-02; see the TFT seeding design).
 - [ ] Record each player's placement for every game; support configurable placement
   points, fixed-game (BoX) series, cumulative standings, and tiebreakers.
 - [ ] Advance configurable Top-N players per lobby or overall to subsequent
@@ -201,8 +207,6 @@ First usable slice:
   and champion status after authorized corrections.
 
 Follow-on competitive options:
-- [ ] Snake seeding and standings-based (Swiss-style) lobby reseeding; keep
-  this separate from the existing win/loss Swiss bracket format.
 - [ ] Progressive elimination, wildcard qualification, and configurable
   point carryover or reset between stages.
 - [ ] Evaluate Double Up and 4v4 separately because they require team entrants.

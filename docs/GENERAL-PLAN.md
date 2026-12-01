@@ -94,8 +94,9 @@ approved entrants, organizer authorization, publication, stage transitions,
 and audit history while introducing separate 8-player lobby, game-placement,
 and cumulative-point models. Deliver solo registration, manual/random lobbies,
 fixed-game series, point tables, Top-N advancement, Checkmate finals,
-corrections, and public read-only standings. Add Snake/Swiss-style lobby
-reseeding, progressive cuts, wildcards, and point-carryover options afterward.
+corrections, and public read-only standings, including snake/stacked lobby
+re-seeding (see the [TFT seeding design](superpowers/specs/2026-12-02-tft-seeding-design.md)).
+Add progressive cuts, wildcards, and point-carryover options afterward.
 The existing win/loss Swiss bracket implementation is not a TFT lobby engine.
 
 **Move on when:** Staff can operate a multi-lobby solo tournament from
