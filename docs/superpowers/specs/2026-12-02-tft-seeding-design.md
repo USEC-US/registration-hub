@@ -23,9 +23,9 @@ unrelated and unchanged.
 | Minimum lobby size | 6 when lobbies are generated, which happens after check-in. |
 | No-shows after publication | Never redraw. The lobby plays short; below 6, the organizer may confirm one targeted move. |
 | Checkmate stage | Exactly one full lobby of 8. |
-| Standings tiebreaks | Points → 1st places → top-4s → most recent placements → current seed, all by recorded placement. |
-| Points between stages | Reset to zero; carryover deferred. |
-| Deferred | Progressive cuts, wildcards, point carryover between stages, rank-based seeding. |
+| Standings tiebreaks | Per-stage preset (§4). `SIMPLE` (default): points → 1st places → top-4s → most recent placements → current seed. `RIOT` (strict option, matches the global/APAC rulebooks and VN National Finals): points → 2×1sts + other top-4s → placement counts → most recent placements → current seed. All by recorded placement. Revised 2026-12-02. |
+| Points between stages | Per-stage switch, off by default: a stage may carry points from the previous stage (§4). Revised 2026-12-02 after comparing official formats. |
+| Deferred | Progressive cuts inside a stage (run them as successive stages), split advancement, wildcards, rank-based seeding. |
 
 ## 2. Entrants
 
@@ -70,16 +70,41 @@ Each lobby rotation is built from an ordered list of active entrants:
 | Later stage, first rotation | Final standing rank in the previous stage among its qualifiers (best rank = seed 1). |
 | Any re-seed inside a stage | Current standing in this stage. |
 
-Stage standings order, used for re-seeds and handoff ranks:
+Standings, used for re-seeds, cutoffs, handoff ranks, and the champion, are
+computed over the stage's **points pool**: the games of this stage, plus, when
+the stage carries points, the previous stage's pool (so a chain of carrying
+stages shares one pool, like a tournament day in the official rulebooks). A
+stage that does not carry points starts its pool at zero.
 
-1. Total points earned in this stage.
+Each stage picks a tiebreak preset:
+
+`SIMPLE` (default):
+
+1. Total points in the pool.
 2. Most recorded 1st places.
 3. Most recorded top-4 placements.
-4. Best recorded placement in the most recent game, then the one before it,
-   and so on back to the stage's first game.
+4. Best recorded placement in the most recent pool game, then the one before
+   it, and so on back to the pool's first game.
 5. Better seed in the rotation the entrant is currently in.
 
-Point carryover is deferred, so every stage's standings start at zero.
+`RIOT` (strict option, from the TFT Global & Regional rulebook §14 and the
+APAC rulebook §6):
+
+1. Total points in the pool.
+2. Highest `2 × 1sts + top-4s excluding 1sts`.
+3. Most 1st places, then most 2nd places, … through 8th.
+4. Best recorded placement in the most recent pool game, then the one before
+   it, and so on.
+5. Better seed in the current rotation.
+
+The rulebooks break remaining re-seed ties randomly. Both presets use the
+current seed instead, so standings stay reproducible for fingerprints and
+corrections. The seed itself was random (first stage) or earned (later
+stages).
+
+"Most recent game" orders pool games by stage sequence, then game number.
+All entrants in a carrying stage came from the previous stage, so all of them
+have the earlier pool games.
 
 TFT stage handoffs keep the qualifiers' rank order. The existing random
 shuffle in `generate_next_stage_draw` stays as is for bracket formats.
@@ -189,7 +214,10 @@ draws.
 
 - Unit tests for §3 sizes across N = 6–256, including the blocked fields.
 - Snake and stacked placement golden tables, including the 30-player example.
-- Tiebreak ordering, including entrants who only played in short lobbies.
+- Tiebreak ordering under both presets, including entrants who only played in
+  short lobbies, and a case where `SIMPLE` and `RIOT` disagree.
+- Carried points: a two-stage chain where the second stage's standings and
+  re-seeds include the first stage's games.
 - Recorded-placement validation for 6-, 7-, and 8-player lobbies.
 - Correction cases: an unplayed draft, an unplayed published rotation, and a
   rotation with played games.
