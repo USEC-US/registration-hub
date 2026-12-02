@@ -33,6 +33,7 @@ const standing = (
 	entry: who,
 	points: 20 - rank,
 	carried_points: 3,
+	stage_points: 17 - rank,
 	firsts: 1,
 	top_fours: 2,
 	placements: [1, null],
@@ -182,11 +183,29 @@ describe('TftStage standings', () => {
 
 	it('adds a carried column and names the RIOT tiebreak preset when points carry over', async () => {
 		const { container } = render(TftStage, { stage: tftStage({}, true) });
-		const headers = Array.from(container.querySelectorAll('thead th'), (th) =>
-			th.textContent?.trim()
+		const headers = Array.from(
+			container.querySelector('table')!.querySelectorAll('thead th'),
+			(th) => th.textContent?.trim()
 		);
-		expect(headers.slice(0, 4)).toEqual(['Rank', 'Player', 'Points', 'Carried']);
-		expect(container.querySelector('tbody tr')!.children[3].textContent?.trim()).toBe('3');
+		expect(headers).toEqual([
+			'Rank',
+			'Player',
+			'Stage points',
+			'Carried',
+			'Total',
+			'1sts',
+			'Top 4s',
+			'Game 1',
+			'Game 2',
+			'Status'
+		]);
+		// This stage's games sit under Game 1..N next to stage, carried and total points.
+		const cells = Array.from(
+			container.querySelector('table')!.querySelectorAll('tbody tr')[1].children,
+			(cell) => cell.textContent?.trim()
+		);
+		expect(cells.slice(2, 5)).toEqual(['15', '3', '18']);
+		expect(cells.slice(7, 9)).toEqual(['3', '2']);
 		await expect.element(page.getByText(/Riot tiebreak/)).toBeVisible();
 	});
 
@@ -271,11 +290,12 @@ describe('TftStage in Vietnamese', () => {
 		const headers = Array.from(container.querySelectorAll('thead th'), (th) =>
 			th.textContent?.trim()
 		);
-		expect(headers.slice(0, 6)).toEqual([
+		expect(headers.slice(0, 7)).toEqual([
 			'Hạng',
 			'Người chơi',
-			'Điểm',
+			'Điểm giai đoạn',
 			'Mang sang',
+			'Tổng',
 			'Top 1',
 			'Top 4'
 		]);

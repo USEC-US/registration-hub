@@ -123,7 +123,7 @@ export interface PublicCompetitionRound {
 }
 
 export interface PublicCompetitionQualification {
-	state: 'PROVISIONAL' | 'AWAITING_RESOLUTION' | 'RESOLVED' | 'BLOCKED';
+	state: 'PENDING' | 'PROVISIONAL' | 'AWAITING_RESOLUTION' | 'RESOLVED' | 'BLOCKED';
 	advance_count: number | null;
 	qualifiers: PublicCompetitionEntry[];
 	placement_bands: PublicCompetitionEntry[][];
@@ -183,6 +183,7 @@ export interface PublicCompetitionTftStanding {
 	entry: PublicCompetitionEntry;
 	points: number;
 	carried_points: number;
+	stage_points: number;
 	firsts: number;
 	top_fours: number;
 	placements: Array<number | null>;

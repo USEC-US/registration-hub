@@ -526,7 +526,10 @@ def tft_workspace(draw, *, actor=None):
                 "carried_points": s.carried_points,
                 "firsts": s.firsts,
                 "top_fours": s.top_fours,
-                "placements": ["—" if p is None else p for p in s.placements],
+                "placements": [
+                    "—" if p is None else p
+                    for p in s.placements[-stage.tft_game_count :]
+                ],
             }
             for s in standings
         ],

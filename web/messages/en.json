@@ -442,6 +442,7 @@
 	"bracket_awaiting_replacement": "Awaiting replacement draw",
 	"bracket_replacement_help": "The previous draw is historical. Its results remain in Changes while a replacement is prepared.",
 	"bracket_top_n": "Top {count} advance",
+	"bracket_top_n_per_lobby": "Top {count} per lobby advance",
 	"bracket_placement": "Finishing place",
 	"bracket_retired_draws": "{count} downstream draws became historical; recorded results are preserved.",
 	"bracket_opponent_points": "Opponent points",
@@ -494,5 +495,7 @@
 	"bracket_tft_game_recorded": "Game {game} recorded in lobby {lobby}",
 	"bracket_tft_rotation_published": "Rotation {number} published (games {first}–{last})",
 	"bracket_tft_game_corrected": "Game {game} in lobby {lobby} corrected",
-	"bracket_tft_voided_game": "Voided: lobby {lobby}, game {game}"
+	"bracket_tft_voided_game": "Voided: lobby {lobby}, game {game}",
+	"bracket_tft_stage_points": "Stage points",
+	"bracket_tft_total": "Total"
 }

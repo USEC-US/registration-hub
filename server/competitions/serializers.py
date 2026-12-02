@@ -333,15 +333,17 @@ class PublicStageSerializer(serializers.Serializer):
                 return entries[entry_id].entrant.status
             return "ELIMINATED" if resolved else "ACTIVE"
 
+        games = obj.tft_game_count
         return [
             {
                 "rank": row.rank,
                 "entry": PublicEntrySerializer(entries[row.entry_id]).data,
                 "points": row.points,
                 "carried_points": row.carried_points,
+                "stage_points": row.points - row.carried_points,
                 "firsts": row.firsts,
                 "top_fours": row.top_fours,
-                "placements": list(row.placements),
+                "placements": list(row.placements[-games:]),
                 "status": status(row.entry_id),
             }
             for row in standings
@@ -379,7 +381,7 @@ class PublicStageSerializer(serializers.Serializer):
             return {
                 "number": lobby.number,
                 "size": lobby.size_at_generation,
-                "missing_top": 8 - lobby.size_at_generation,
+                "missing_top": 8 - sum(seat.vacated_at is None for seat in seats),
                 "seats": [
                     {
                         "seed": seat.seed,

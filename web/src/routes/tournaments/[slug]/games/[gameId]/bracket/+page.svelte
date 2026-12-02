@@ -540,7 +540,9 @@
 				<h2 id="qualification-heading" class="font-heading text-2xl font-semibold">
 					{qualification.advance_count === null
 						? m.bracket_qualification()
-						: m.bracket_top_n({ count: qualification.advance_count })}
+						: stage.tft_rules?.advancement_mode === 'PER_LOBBY'
+							? m.bracket_top_n_per_lobby({ count: qualification.advance_count })
+							: m.bracket_top_n({ count: qualification.advance_count })}
 				</h2>
 				<Badge variant="outline" class="w-fit">{qualificationLabel(qualification.state)}</Badge>
 				{#if qualification.block_reason}<Alert.Root

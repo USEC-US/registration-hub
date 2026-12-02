@@ -70,10 +70,13 @@
 				<tr>
 					<th scope="col" class="px-4 py-3">{m.bracket_rank()}</th>
 					<th scope="col" class="px-4 py-3">{m.bracket_tft_player()}</th>
-					<th scope="col" class="px-4 py-3">{m.bracket_points()}</th>
-					{#if rules?.carry_points}<th scope="col" class="px-4 py-3">
-							{m.bracket_tft_carried()}
-						</th>{/if}
+					{#if rules?.carry_points}
+						<th scope="col" class="px-4 py-3">{m.bracket_tft_stage_points()}</th>
+						<th scope="col" class="px-4 py-3">{m.bracket_tft_carried()}</th>
+						<th scope="col" class="px-4 py-3">{m.bracket_tft_total()}</th>
+					{:else}
+						<th scope="col" class="px-4 py-3">{m.bracket_points()}</th>
+					{/if}
 					<th scope="col" class="px-4 py-3">{m.bracket_tft_firsts()}</th>
 					<th scope="col" class="px-4 py-3">{m.bracket_tft_top_fours()}</th>
 					{#each gameIndexes as index (index)}
@@ -86,10 +89,11 @@
 				{#each stage.tft_standings as row (row.entry.id)}<tr class="border-b last:border-0">
 						<td class="font-mono-data px-4 py-3">{row.rank}</td>
 						<th scope="row" class="px-4 py-3 font-normal">{row.entry.display_name}</th>
+						{#if rules?.carry_points}
+							<td class="font-mono-data px-4 py-3">{row.stage_points}</td>
+							<td class="font-mono-data px-4 py-3">{row.carried_points}</td>
+						{/if}
 						<td class="font-mono-data px-4 py-3">{row.points}</td>
-						{#if rules?.carry_points}<td class="font-mono-data px-4 py-3">
-								{row.carried_points}
-							</td>{/if}
 						<td class="px-4 py-3">{row.firsts}</td>
 						<td class="px-4 py-3">{row.top_fours}</td>
 						{#each gameIndexes as index (index)}

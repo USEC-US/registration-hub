@@ -1249,6 +1249,7 @@ describe('public TFT stage', () => {
 				entry: blue,
 				points: 8,
 				carried_points: 0,
+				stage_points: 8,
 				firsts: 1,
 				top_fours: 1,
 				placements: [1],
@@ -1333,5 +1334,26 @@ describe('public TFT stage', () => {
 		expect(feed).toContain('Rotation 2 published (games 3–4)');
 		expect(feed).toContain('Game 1 in lobby 1 corrected');
 		expect(feed?.match(/Voided: lobby 2, game 1/g)).toHaveLength(2);
+	});
+
+	it('labels the qualification heading per lobby for per-lobby advancement', async () => {
+		const value = tftCompetition();
+		const stage = value.stages[0];
+		stage.tft_rules!.advancement_mode = 'PER_LOBBY';
+		stage.tft_rules!.advancement_count = 2;
+		stage.qualification = {
+			state: 'PENDING',
+			advance_count: 2,
+			qualifiers: [],
+			placement_bands: [],
+			block_reason: null,
+			cutoff_ties: []
+		};
+		render(BracketPage, { data: data(value) } as never);
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Top 2 per lobby advance' }))
+			.toBeVisible();
+		await expect.element(page.getByText('Awaiting qualification resolution')).toBeVisible();
 	});
 });

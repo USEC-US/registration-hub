@@ -177,6 +177,7 @@ class TftApiTests(TestCase):
                 "entry",
                 "points",
                 "carried_points",
+                "stage_points",
                 "firsts",
                 "top_fours",
                 "placements",
@@ -306,8 +307,29 @@ class TftApiTests(TestCase):
         data = self._stage(second.stage_id)
         self.assertEqual(len(data["tft_standings"]), 8)
         self.assertTrue(all(r["carried_points"] > 0 for r in data["tft_standings"]))
-        self.assertTrue(all(len(r["placements"]) == 2 for r in data["tft_standings"]))
-        self.assertTrue(all(r["placements"][1] is None for r in data["tft_standings"]))
+        self.assertTrue(all(r["placements"] == [None] for r in data["tft_standings"]))
+        self.assertTrue(all(r["stage_points"] == 0 for r in data["tft_standings"]))
+        self._play(second, 1)
+        rows = self._stage(second.stage_id)["tft_standings"]
+        self.assertTrue(all(len(r["placements"]) == 1 for r in rows))
+        self.assertTrue(all(1 <= r["placements"][0] <= 8 for r in rows))
+        for r in rows:
+            self.assertEqual(r["stage_points"] + r["carried_points"], r["points"])
+            self.assertEqual(
+                r["stage_points"], second.stage.tft_points[r["placements"][0] - 1]
+            )
+        from competitions.admin_workspace import tft_workspace
+
+        admin_rows = tft_workspace(second)["standings"]
+        self.assertTrue(all(len(r["placements"]) == 1 for r in admin_rows))
+
+    def test_missing_top_counts_active_seats(self):
+        draw = self._published(14, game_count=2)
+        lobby = lambda: self._stage(draw.stage_id)["tft_rotations"][0]["lobbies"][0]  # noqa: E731
+        self.assertEqual((lobby()["size"], lobby()["missing_top"]), (7, 1))
+        seat = self._seats(self._game(draw, 1))[-1]
+        LobbySeat.objects.filter(pk=seat.pk).update(vacated_at=timezone.now())
+        self.assertEqual((lobby()["size"], lobby()["missing_top"]), (7, 2))
 
     def test_payload_has_no_private_keys(self):
         draw = self._published(16, game_count=4, reseed_interval=2)

@@ -442,6 +442,7 @@
 	"bracket_awaiting_replacement": "Đang chờ nhánh đấu thay thế",
 	"bracket_replacement_help": "Nhánh đấu trước được lưu trong lịch sử. Kết quả vẫn có trong Thay đổi trong khi chuẩn bị nhánh đấu thay thế.",
 	"bracket_top_n": "Top {count} đi tiếp",
+	"bracket_top_n_per_lobby": "Top {count} mỗi phòng đi tiếp",
 	"bracket_placement": "Thứ hạng chung cuộc",
 	"bracket_retired_draws": "{count} nhánh đấu tiếp theo đã được lưu vào lịch sử; kết quả được giữ nguyên.",
 	"bracket_opponent_points": "Điểm đối thủ",
@@ -494,5 +495,7 @@
 	"bracket_tft_game_recorded": "Đã ghi nhận trận {game} ở phòng {lobby}",
 	"bracket_tft_rotation_published": "Đã công bố vòng xoay {number} (trận {first}–{last})",
 	"bracket_tft_game_corrected": "Đã sửa kết quả trận {game} ở phòng {lobby}",
-	"bracket_tft_voided_game": "Trận bị hủy: phòng {lobby}, trận {game}"
+	"bracket_tft_voided_game": "Trận bị hủy: phòng {lobby}, trận {game}",
+	"bracket_tft_stage_points": "Điểm giai đoạn",
+	"bracket_tft_total": "Tổng"
 }
