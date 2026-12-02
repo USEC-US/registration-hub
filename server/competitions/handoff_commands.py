@@ -181,8 +181,14 @@ def generate_next_stage_draw(
 
 
 def project_handoff_corrections(
-    source_draw, *, projected_qualification, source_needs_replay, entrant_statuses=None
+    source_draw,
+    *,
+    projected_qualification,
+    source_needs_replay,
+    entrant_statuses=None,
+    tft_overrides=None,
 ):
+    """tft_overrides: corrected TFT placements, carried into later TFT snapshots."""
     from .command_support import _match_snapshot
     from .models import Match, StageDraw
 
@@ -231,7 +237,14 @@ def project_handoff_corrections(
                 {"draw_id": draw.pk, "source_fingerprint": snapshot["fingerprint"]}
             )
             current_source = draw
-            snapshot = stage_qualification(draw, entrant_statuses=entrant_statuses)
+            if draw.stage.format == Stage.Format.TFT:
+                from .tft_commands import tft_qualification
+
+                snapshot = tft_qualification(
+                    draw, entrant_statuses=entrant_statuses, overrides=tft_overrides
+                )
+            else:
+                snapshot = stage_qualification(draw, entrant_statuses=entrant_statuses)
         else:
             retire = True
             impact["superseded_draw_ids"].append(draw.pk)
