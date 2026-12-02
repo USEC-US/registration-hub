@@ -1,5 +1,7 @@
 """TFT stage setup inside the shared competition lock and revision boundary."""
 
+import hashlib
+import json
 import secrets
 from collections.abc import Mapping, Sequence
 
@@ -35,7 +37,9 @@ from .tft import (
     TftFieldError,
     TftPlacement,
     TftStanding,
+    lobby_qualifiers,
     lobby_sizes,
+    overall_qualifiers,
     place_seeds,
     rank_tft,
     recorded_placement,
@@ -435,19 +439,68 @@ def tft_eligible_leader(draw: StageDraw) -> int | None:
     )
 
 
+def tft_qualification(
+    draw: StageDraw,
+    *,
+    entrant_statuses: Mapping[int, str] | None = None,
+    overrides: Mapping[int, Mapping[int, int]] | None = None,
+) -> dict:
+    """Same snapshot shape as stage_qualification; qualifiers are in handoff order."""
+    from .qualification import entry_eligibility
+
+    stage = draw.stage
+    entries = list(draw.entries.select_related("entrant__registration"))
+    eligibility = entry_eligibility(entries, entrant_statuses=entrant_statuses)
+    eligible = {pk for pk, ok in eligibility.items() if ok}
+    standings = tft_standings(draw, overrides=overrides)
+    complete = tft_games_all_recorded(draw)
+    qualifiers: list[int] = []
+    if complete and stage.tft_advancement_mode == Stage.TftAdvancementMode.OVERALL:
+        qualifiers = overall_qualifiers(standings, stage.advancement_count, eligible)
+    elif complete and stage.tft_advancement_mode == Stage.TftAdvancementMode.PER_LOBBY:
+        rotation = _published_rotations(draw).get()
+        lobbies = [
+            list(
+                lobby.seats.filter(vacated_at__isnull=True).values_list(
+                    "entry_id", flat=True
+                )
+            )
+            for lobby in rotation.lobbies.order_by("number")
+        ]
+        qualifiers = lobby_qualifiers(
+            standings, lobbies, stage.advancement_count, eligible
+        )
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            [standings_fingerprint(standings), sorted(eligibility.items())]
+        ).encode()
+    ).hexdigest()
+    return {
+        "qualification_state": "RESOLVED" if complete else "PENDING",
+        "earned_qualifier_entry_ids": qualifiers,
+        "earned_resolution_ids": [],
+        "qualifier_entry_ids": qualifiers,
+        "fingerprint": fingerprint,
+        "block_reason": None,
+        "bands": [],
+        "cutoffs": [],
+        "resolution_states": {},
+    }
+
+
 def update_tft_completion(draw: StageDraw) -> None:
     stage = draw.stage
     final = not stage.competition.stages.filter(sequence__gt=stage.sequence).exists()
     stage.champion_id = None
     stage.completed_without_champion = False
     stage.completed_at = None
-    if final and tft_games_all_recorded(draw):
+    if tft_games_all_recorded(draw):
         stage.status = Stage.Status.COMPLETE
-        stage.champion_id = tft_eligible_leader(draw)
-        stage.completed_without_champion = stage.champion_id is None
         stage.completed_at = timezone.now()
+        if final:
+            stage.champion_id = tft_eligible_leader(draw)
+            stage.completed_without_champion = stage.champion_id is None
     else:
-        # Task 7 adds qualification for a non-final stage; it never completes here.
         started = LobbyGame.objects.filter(
             lobby__rotation__in=_published_rotations(draw), recorded_at__isnull=False
         ).exists()

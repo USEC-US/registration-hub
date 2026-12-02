@@ -270,6 +270,10 @@ def stage_qualification(draw, *, projected_matches=None, entrant_statuses=None):
     from .round_robin_commands import _results, group_standings
 
     stage = draw.stage
+    if stage.format == Stage.Format.TFT:
+        from .tft_commands import tft_qualification
+
+        return tft_qualification(draw, entrant_statuses=entrant_statuses)
     entries = list(
         draw.entries.select_related("entrant__registration", "entrant__removal_change")
     )

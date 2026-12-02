@@ -198,7 +198,7 @@ class TftGameTests(TestCase):
         self._play(draw1, 1)
         self._play(draw1, 2)
         stage1.refresh_from_db()
-        self.assertEqual(stage1.status, Stage.Status.IN_PROGRESS)
+        self.assertEqual(stage1.status, Stage.Status.COMPLETE)
         standings1 = tft_standings(draw1)
         entries = {e.pk: e for e in draw1.entries.all()}
         top = standings1[:8]
@@ -255,7 +255,7 @@ class TftGameTests(TestCase):
         )
         self.assertIsNotNone(stage.completed_at)
 
-    def test_non_final_stage_never_completes(self):
+    def test_non_final_stage_completes_without_champion(self):
         self._competition(14)
         self._tft(game_count=1, advancement_mode="OVERALL", advancement_count=8)
         self._tft(2, game_count=1, carry_points=True)
@@ -274,8 +274,9 @@ class TftGameTests(TestCase):
         self._play(draw, 1)
         stage = draw.stage
         stage.refresh_from_db()
-        self.assertEqual(stage.status, Stage.Status.IN_PROGRESS)
+        self.assertEqual(stage.status, Stage.Status.COMPLETE)
         self.assertIsNone(stage.champion)
+        self.assertFalse(stage.completed_without_champion)
 
     def test_withdrawn_leader_not_champion(self):
         draw = self._published(6, game_count=1)

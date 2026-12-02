@@ -36,11 +36,14 @@ def _source_field(stage):
         .select_related("entrant__registration")
         .order_by("pk")
     )
-    expected = (
-        sum(p.qualifying_places for p in previous.group_plans.all())
-        if previous.format == Stage.Format.ROUND_ROBIN
-        else previous.advancement_count
-    )
+    if previous.format == Stage.Format.ROUND_ROBIN:
+        expected = sum(p.qualifying_places for p in previous.group_plans.all())
+    elif previous.format == Stage.Format.TFT:
+        from .tft_commands import tft_outgoing_count
+
+        expected = tft_outgoing_count(previous, source.entries.count())
+    else:
+        expected = previous.advancement_count
     if (
         len(entries) != len(snapshot["qualifier_entry_ids"])
         or expected is not None
@@ -124,8 +127,13 @@ def generate_next_stage_draw(
                     current.rounds.get(state="DRAFT"), verify_pairing=False
                 )
             return current
+        is_tft = stage.format == Stage.Format.TFT
+        if is_tft:
+            rank = {pk: i for i, pk in enumerate(snapshot["qualifier_entry_ids"])}
+            entries.sort(key=lambda e: rank[e.pk])
         order = [e.entrant_id for e in entries]
-        secrets.SystemRandom().shuffle(order)
+        if not is_tft:
+            secrets.SystemRandom().shuffle(order)
         plans = list(stage.group_plans.all())
         from .stage_commands import resolve_group_sizes
 
@@ -144,7 +152,7 @@ def generate_next_stage_draw(
         draw = _persist_stage_draw(
             stage,
             order,
-            randomized=True,
+            randomized=not is_tft,
             source_draw=source,
             source_fingerprint=snapshot["fingerprint"],
             source_entries={e.entrant_id: e.pk for e in entries},
