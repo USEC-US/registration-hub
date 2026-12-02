@@ -422,13 +422,14 @@ def tft_games_all_recorded(draw: StageDraw) -> bool:
 
 
 def tft_eligible_leader(draw: StageDraw) -> int | None:
-    """Entrant id of the first standing whose entrant is still ACTIVE."""
-    active = {
-        e.pk: e.entrant_id
-        for e in draw.entries.filter(entrant__status=CompetitionEntrant.Status.ACTIVE)
-    }
+    """Entrant id of the first standing that is still eligible (see entry_eligibility)."""
+    from .qualification import entry_eligibility
+
+    entries = list(draw.entries.select_related("entrant__registration"))
+    eligible = entry_eligibility(entries)
+    by_entry = {e.pk: e.entrant_id for e in entries}
     return next(
-        (active[s.entry_id] for s in tft_standings(draw) if s.entry_id in active),
+        (by_entry[s.entry_id] for s in tft_standings(draw) if eligible[s.entry_id]),
         None,
     )
 

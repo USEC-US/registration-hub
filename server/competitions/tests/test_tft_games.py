@@ -289,6 +289,25 @@ class TftGameTests(TestCase):
         self.assertEqual(stage.status, Stage.Status.COMPLETE)
         self.assertEqual(stage.champion_id, runner_up.pk)
 
+    def test_unapproved_registration_leader_not_champion(self):
+        draw = self._published(6, game_count=1)
+        leader = draw.entries.get(seed=1).entrant
+        runner_up = draw.entries.get(seed=2).entrant
+        registration = leader.registration
+        registration.status = "REJECTED"
+        registration.save()
+        preview = lifecycle.preview_competition_end(
+            actor=self.actor,
+            stage_id=draw.stage_id,
+            expected_revision=self._revision(),
+            award_sole_survivor=True,
+        )
+        self.assertEqual(preview["after"]["champion_id"], runner_up.pk)
+        self._play(draw, 1)
+        stage = draw.stage
+        stage.refresh_from_db()
+        self.assertEqual(stage.champion_id, runner_up.pk)
+
     def test_competition_end_offers_standings_leader(self):
         draw = self._published(6, game_count=2)
         self._play(draw, 1)
