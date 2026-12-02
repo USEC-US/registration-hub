@@ -246,3 +246,34 @@ class TargetedMoveTests(SimpleTestCase):
         self.assertIsNone(
             targeted_move({1: [(i, i) for i in range(1, 9)]})
         )  # nobody short
+
+    def test_targeted_move_picks_highest_seed_not_entry_id(self):
+        lobbies = {
+            1: [(10, 3), (2, 9), (30, 1), (4, 2), (5, 4), (6, 5), (7, 6)],
+            2: [(8, 1), (9, 2), (11, 3), (12, 4), (13, 5)],
+        }
+        self.assertEqual(targeted_move(lobbies), (2, 1, 2))
+
+    def test_targeted_move_lowest_numbered_short_lobby(self):
+        lobbies = {
+            1: [(i, i) for i in range(1, 9)],
+            2: [(i, i) for i in range(11, 16)],
+            3: [(i, i) for i in range(21, 26)],
+        }
+        self.assertEqual(targeted_move(lobbies), (8, 1, 2))
+
+    def test_targeted_move_lowest_numbered_largest_lobby(self):
+        lobbies = {
+            1: [(i, i) for i in range(1, 6)],
+            2: [(i, i) for i in range(11, 18)],
+            3: [(i, i) for i in range(21, 28)],
+        }
+        self.assertEqual(targeted_move(lobbies), (17, 2, 1))
+
+    def test_targeted_move_short_lobby_not_lobby_two(self):
+        lobbies = {
+            1: [(i, i) for i in range(1, 8)],
+            2: [(i, i) for i in range(11, 18)],
+            3: [(i, i) for i in range(21, 26)],
+        }
+        self.assertEqual(targeted_move(lobbies), (7, 1, 3))
