@@ -835,19 +835,35 @@ def _ending_candidates(draw):
 def _tft_ending_candidates(draw):
     """An unfinished TFT stage may end early; its final standings leader is the champion."""
     from .tft import standings_fingerprint
-    from .tft_commands import tft_eligible_leader, tft_games_all_recorded, tft_standings
+    from .tft_commands import (
+        tft_eligible_leader,
+        tft_games_all_recorded,
+        tft_outgoing_count,
+        tft_qualification,
+        tft_standings,
+    )
 
+    stage = draw.stage
+    final = not stage.competition.stages.filter(sequence__gt=stage.sequence).exists()
+    reason = "The remaining TFT games will not be played."
     if tft_games_all_recorded(draw):
-        raise ValidationError(
-            "Finish viable contests and resolve cutoffs; the locked continuation is still possible."
-        )
-    final = not draw.stage.competition.stages.filter(
-        sequence__gt=draw.stage.sequence
-    ).exists()
+        quota = tft_outgoing_count(stage, draw.entries.count())
+        if (
+            final
+            or quota is None
+            or (len(tft_qualification(draw)["qualifier_entry_ids"]) == quota)
+        ):
+            raise ValidationError(
+                "Finish viable contests and resolve cutoffs; the locked continuation is still possible."
+            )
+        reason = "The earned eligible qualifiers cannot fill the locked quota."
+    standings = tft_standings(draw)
+    games = stage.tft_game_count
+    played = any(p is not None for row in standings for p in row.placements[-games:])
     return (
-        {"fingerprint": standings_fingerprint(tft_standings(draw))},
-        "The remaining TFT games will not be played.",
-        tft_eligible_leader(draw) if final else None,
+        {"fingerprint": standings_fingerprint(standings)},
+        reason,
+        tft_eligible_leader(draw) if final and played else None,
     )
 
 

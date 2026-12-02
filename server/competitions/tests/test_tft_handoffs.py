@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from competitions import commands
+from competitions import commands, lifecycle_commands as lifecycle
 from competitions.handoff_commands import generate_next_stage_draw
 from competitions.models import (
     CompetitionEntrant,
@@ -276,6 +276,37 @@ class TftHandoffTests(TestCase):
                 expected_revision=self._revision(),
             )
         self.assertFalse(stage.draws.exists())
+
+    def _end_preview(self, draw, **kwargs):
+        return lifecycle.preview_competition_end(
+            actor=self.actor,
+            stage_id=draw.stage_id,
+            expected_revision=self._revision(),
+            **kwargs,
+        )
+
+    def test_played_stage_that_cannot_fill_its_quota_can_be_ended(self):
+        draw = self._stage_one(
+            14, game_count=2, advancement_mode="PER_LOBBY", advancement_count=3
+        )
+        self._play(draw, defaultdict(int))
+        with self.assertRaisesMessage(ValidationError, "still possible"):
+            self._end_preview(draw)
+        for entrant_id in self._lobbies(draw)[0][:5]:
+            CompetitionEntrant.objects.filter(pk=entrant_id).update(
+                status=CompetitionEntrant.Status.WITHDRAWN
+            )
+        preview = self._end_preview(draw)
+        self.assertEqual(
+            preview["block_reason"],
+            "The earned eligible qualifiers cannot fill the locked quota.",
+        )
+        self.assertIsNone(preview["after"]["champion_id"])
+        competition = lifecycle.apply_competition_end(
+            actor=self.actor, token=preview["token"], internal_reason="Quota lost"
+        )
+        self.assertEqual(competition.ended_stage_id, draw.stage_id)
+        self.assertIsNone(competition.ended_champion_id)
 
     def test_three_stage_handoff(self):
         self._competition(32)

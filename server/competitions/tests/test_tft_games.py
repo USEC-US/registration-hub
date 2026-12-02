@@ -291,12 +291,13 @@ class TftGameTests(TestCase):
         self.assertEqual(stage.champion_id, runner_up.pk)
 
     def test_unapproved_registration_leader_not_champion(self):
-        draw = self._published(6, game_count=1)
+        draw = self._published(6, game_count=2)
         leader = draw.entries.get(seed=1).entrant
         runner_up = draw.entries.get(seed=2).entrant
         registration = leader.registration
         registration.status = "REJECTED"
         registration.save()
+        self._play(draw, 1)
         preview = lifecycle.preview_competition_end(
             actor=self.actor,
             stage_id=draw.stage_id,
@@ -304,7 +305,7 @@ class TftGameTests(TestCase):
             award_sole_survivor=True,
         )
         self.assertEqual(preview["after"]["champion_id"], runner_up.pk)
-        self._play(draw, 1)
+        self._play(draw, 2)
         stage = draw.stage
         stage.refresh_from_db()
         self.assertEqual(stage.champion_id, runner_up.pk)
@@ -338,6 +339,22 @@ class TftGameTests(TestCase):
         )
         competition.refresh_from_db()
         self.assertIsNone(competition.ended_at)
+
+    def test_ending_before_any_game_offers_no_champion(self):
+        draw = self._published(6, game_count=2)
+        preview = lifecycle.preview_competition_end(
+            actor=self.actor,
+            stage_id=draw.stage_id,
+            expected_revision=self._revision(),
+        )
+        self.assertIsNone(preview["after"]["champion_id"])
+        with self.assertRaises(ValidationError):
+            lifecycle.preview_competition_end(
+                actor=self.actor,
+                stage_id=draw.stage_id,
+                expected_revision=self._revision(),
+                award_sole_survivor=True,
+            )
 
     def test_completed_final_stage_cannot_be_ended(self):
         draw = self._published(6, game_count=1)
