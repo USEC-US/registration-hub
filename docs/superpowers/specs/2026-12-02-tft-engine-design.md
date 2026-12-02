@@ -1,9 +1,9 @@
 # TFT tournament engine (first slice)
 
-Date: 2026-12-02. Branch: not started.
+Date: 2026-12-02. Branch: feat/tft-engine.
 
-Status: **Design approved on 2026-12-02.** No implementation plan or branch
-yet.
+Status: **Implemented on branch feat/tft-engine (2026-12-02); pending final review
+and merge.**
 
 This is the wider engine design that the approved
 [TFT seeding design](2026-12-02-tft-seeding-design.md) defers to. Together

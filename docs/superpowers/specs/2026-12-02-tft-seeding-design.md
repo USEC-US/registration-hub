@@ -1,9 +1,9 @@
 # TFT lobby seeding and re-seeding
 
-Date: 2026-12-02. Branch: not started.
+Date: 2026-12-02. Branch: feat/tft-engine.
 
-Status: **Design approved on 2026-12-02.** No implementation plan or branch
-yet.
+Status: **Implemented on branch feat/tft-engine (2026-12-02); pending final review
+and merge.**
 
 This covers how TFT players are ordered and placed into lobbies across a
 stage and between stages. It is one part of the
