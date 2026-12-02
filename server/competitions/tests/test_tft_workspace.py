@@ -414,7 +414,7 @@ class TftWorkspaceTests(TestCase):
         draft.refresh_from_db()
         self.assertEqual(draft.state, LobbyRotation.State.SUPERSEDED)
 
-    def test_correction_with_unchanged_placements_is_a_no_op_preview(self):
+    def test_correction_with_unchanged_placements_is_refused(self):
         draw = self._published(14, game_count=2)
         self._play(draw, 1)
         game = self._game(draw, 1)
@@ -424,7 +424,7 @@ class TftWorkspaceTests(TestCase):
             self._url("game_correct", game.pk), self._correct_data(game, recorded)
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No standings change")
+        self.assertContains(response, "Nothing to correct.")
 
     def test_correction_of_unrecorded_game_shows_error(self):
         draw = self._published(14, game_count=2)

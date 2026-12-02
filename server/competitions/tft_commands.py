@@ -914,9 +914,10 @@ def _tft_correction_payload(
         raise ValidationError(
             "Only a recorded game of a current published rotation can be corrected."
         )
-    _validate_game_placements(
-        placements, set(game.placements.values_list("seat_id", flat=True))
-    )
+    recorded = dict(game.placements.values_list("seat_id", "in_game_placement"))
+    _validate_game_placements(placements, set(recorded))
+    if dict(placements) == recorded:
+        raise ValidationError("Nothing to correct.")
     overrides = {game.pk: dict(placements)}
     qualification = tft_qualification(draw, overrides=overrides)
     handoff = project_handoff_corrections(

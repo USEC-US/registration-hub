@@ -78,6 +78,13 @@ class TftCorrectionTests(TestCase):
             for lobby in rotation.lobbies.order_by("number")
         ]
 
+    def test_unchanged_placements_are_refused(self):
+        draw = self._published(16, game_count=4, reseed_interval=2)
+        self._through_rotation(draw, 1, 2)
+        game = self._game(draw, 1)
+        with self.assertRaisesMessage(ValidationError, "Nothing to correct."):
+            self._preview(game, self._recorded(game))
+
     def test_correct_unplayed_draft_rotation_regenerated(self):
         draw = self._published(16, game_count=4, reseed_interval=2)
         self._through_rotation(draw, 1, 2)

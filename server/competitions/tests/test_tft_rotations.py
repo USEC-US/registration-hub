@@ -9,7 +9,7 @@ from competitions.models import (
     LobbyRotation,
     Stage,
 )
-from competitions.tests.test_tft_games import TftGameTests
+from competitions.tests import test_tft_games
 from competitions.tft_commands import (
     generate_tft_rotation,
     publish_tft_rotation,
@@ -19,13 +19,13 @@ from competitions.tft_commands import (
 
 
 class TftRotationTests(TestCase):
-    setUp = TftGameTests.setUp
-    _registration = TftGameTests._registration
-    _competition = TftGameTests._competition
-    _tft = TftGameTests._tft
-    _revision = TftGameTests._revision
-    _published = TftGameTests._published
-    _seats = TftGameTests._seats
+    setUp = test_tft_games.TftGameTests.setUp
+    _registration = test_tft_games.TftGameTests._registration
+    _competition = test_tft_games.TftGameTests._competition
+    _tft = test_tft_games.TftGameTests._tft
+    _revision = test_tft_games.TftGameTests._revision
+    _published = test_tft_games.TftGameTests._published
+    _seats = test_tft_games.TftGameTests._seats
 
     def _play(self, draw, number):
         """Record one game number across every lobby of the published rotation."""
