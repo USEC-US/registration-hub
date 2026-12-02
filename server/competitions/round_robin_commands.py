@@ -24,6 +24,7 @@ from .command_support import (
     _supersede_ties,
 )
 from .models import (
+    NON_TFT_STAGE_FIELDS,
     CompetitionEntrant,
     Match,
     MatchSlot,
@@ -405,6 +406,7 @@ def configure_round_robin(
             "draw_points": points[1],
             "loss_points": points[2],
             "tiebreaks": list(tiebreaks),
+            **NON_TFT_STAGE_FIELDS,
         }
         if stage:
             for key, value in values.items():

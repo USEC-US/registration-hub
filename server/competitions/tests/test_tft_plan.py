@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
-from competitions.models import ChangeSet, Stage
+from competitions.models import NON_TFT_STAGE_FIELDS, ChangeSet, Stage
 from competitions.stage_commands import (
     _configured_incoming_count,
     validate_stage_field,
@@ -18,6 +18,8 @@ class TftPlanTests(TestCase):
     _registration = CompetitionCommandTests._registration
     _competition = SwissPlanTests._competition
     _elimination = SwissPlanTests._elimination
+    _swiss = SwissPlanTests._swiss
+    _rr = SwissPlanTests._rr
 
     def _tft(self, sequence=1, **overrides):
         from competitions.tft_commands import configure_tft
@@ -268,3 +270,33 @@ class TftPlanTests(TestCase):
         Stage.objects.filter(pk=first.pk).update(published_at=timezone.now())
         with self.assertRaises(ValidationError):
             self._tft(name="Renamed")
+
+    def test_changing_format_clears_tft_fields(self):
+        self._competition(16)
+        changes = (
+            ("SWISS_FIXED", lambda: self._swiss(1)),
+            ("ROUND_ROBIN", lambda: self._rr(1, [("A", None, 2)])),
+            ("SINGLE_ELIMINATION", lambda: self._elimination(1)),
+        )
+        for expected, reconfigure in changes:
+            with self.subTest(format=expected):
+                self._tft(
+                    carry_points=False,
+                    advancement_mode="PER_LOBBY",
+                    advancement_count=2,
+                    tiebreak_preset="RIOT",
+                )
+                stage = reconfigure()
+                stage.refresh_from_db()
+                self.assertEqual(stage.format, expected)
+                for field, value in NON_TFT_STAGE_FIELDS.items():
+                    self.assertEqual(getattr(stage, field), value, field)
+        self.assertEqual(self.competition.stages.count(), 1)
+
+    def test_changing_format_clears_carry_points(self):
+        self._competition(16)
+        self._tft(advancement_mode="OVERALL", advancement_count=8)
+        self._tft(2, carry_points=True)
+        stage = self._swiss(2, advancement_count=4)
+        stage.refresh_from_db()
+        self.assertFalse(stage.tft_carry_points)

@@ -34,6 +34,7 @@ from .elimination import (
     generate_single_elimination,
 )
 from .models import (
+    NON_TFT_STAGE_FIELDS,
     Competition,
     CompetitionEntrant,
     Match,
@@ -122,8 +123,14 @@ def configure_elimination(
             stage.swiss_round_count = None
             stage.swiss_win_target = None
             stage.swiss_loss_limit = None
-            if stage.format in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD):
+            if stage.format in (
+                Stage.Format.SWISS_FIXED,
+                Stage.Format.SWISS_THRESHOLD,
+                Stage.Format.TFT,
+            ):
                 stage.advancement_count = None
+            for key, value in NON_TFT_STAGE_FIELDS.items():
+                setattr(stage, key, value)
             stage.format = format
             stage.series_mode = Stage.SeriesMode.BEST_OF
             stage.grand_final_policy = grand_final_policy
@@ -140,6 +147,7 @@ def configure_elimination(
                     "swiss_win_target",
                     "swiss_loss_limit",
                     "advancement_count",
+                    *NON_TFT_STAGE_FIELDS,
                 )
             )
         from .stage_commands import _invalidate_drafts

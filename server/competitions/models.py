@@ -321,6 +321,18 @@ class Stage(models.Model):
         return self.name
 
 
+# Values every non-TFT stage must hold (see the stage_tft_* constraints).
+NON_TFT_STAGE_FIELDS = {
+    "tft_game_count": None,
+    "tft_reseed_interval": None,
+    "tft_placement_method": "",
+    "tft_points": None,
+    "tft_advancement_mode": "",
+    "tft_tiebreak_preset": "",
+    "tft_carry_points": False,
+}
+
+
 class StageGroupPlan(models.Model):
     stage = models.ForeignKey(
         Stage, on_delete=models.CASCADE, related_name="group_plans"

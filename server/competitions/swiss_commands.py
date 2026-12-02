@@ -23,6 +23,7 @@ from .command_support import (
     _validate_stage_sequence,
 )
 from .models import (
+    NON_TFT_STAGE_FIELDS,
     CompetitionEntrant,
     Match,
     MatchSlot,
@@ -151,6 +152,7 @@ def configure_swiss(
             draw_points=points[1],
             loss_points=points[2],
             tiebreaks=list(tiebreaks),
+            **NON_TFT_STAGE_FIELDS,
         )
         if stage:
             if stage.format != format:
