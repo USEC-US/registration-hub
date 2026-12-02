@@ -39,6 +39,7 @@ from .tft import (
     place_seeds,
     rank_tft,
     recorded_placement,
+    standings_fingerprint,
 )
 
 PER_LOBBY_MAX = 5
@@ -539,3 +540,114 @@ def record_tft_game(
             },
         )
         return game
+
+
+def generate_tft_rotation(
+    *, actor, stage_id: int, expected_revision: int
+) -> LobbyRotation:
+    """Seed the next rotation from current standings; replaces an existing draft."""
+    from .qualification import entry_eligibility
+
+    require_organizer(actor, "competitions.change_competition")
+    competition_id = Stage.objects.values_list("competition_id", flat=True).get(
+        pk=stage_id
+    )
+    with transaction.atomic():
+        competition = _lock_competition(competition_id)
+        _check_revision(competition, expected_revision)
+        stage = _stage_for_command(competition, stage_id)
+        draw = (
+            stage.draws.select_for_update()
+            .filter(state=StageDraw.State.PUBLISHED)
+            .first()
+        )
+        if draw is None or stage.format != Stage.Format.TFT:
+            raise ValidationError("Publish this TFT stage's draw first.")
+        if stage.tft_reseed_interval is None:
+            raise ValidationError("This TFT stage does not re-seed between games.")
+        current = (
+            _published_rotations(draw).select_for_update().order_by("-number").first()
+        )
+        if (
+            current is None
+            or LobbyGame.objects.filter(
+                lobby__rotation=current, recorded_at__isnull=True
+            ).exists()
+        ):
+            raise ValidationError("Record every game of the current rotation first.")
+        if current.last_game >= stage.tft_game_count:
+            raise ValidationError("Every game of this TFT stage is already scheduled.")
+        entries = list(draw.entries.select_related("entrant__registration"))
+        eligible = entry_eligibility(entries)
+        standings = tft_standings(draw)
+        seed_order = [s.entry_id for s in standings if eligible[s.entry_id]]
+        tft_lobby_sizes(stage, len(seed_order))
+        replaced = draw.rotations.filter(
+            number=current.number + 1, state=LobbyRotation.State.DRAFT
+        )
+        regenerated = replaced.exists()
+        replaced.update(state=LobbyRotation.State.SUPERSEDED)
+        rotation = _build_rotation(
+            draw, current.number + 1, seed_order, standings_fingerprint(standings)
+        )
+        payload = _tft_rotation_payload(rotation)
+        _record_change(
+            competition,
+            actor=actor,
+            kind="tft_rotation_saved",
+            private_data={
+                "stage_id": stage.pk,
+                "draw_id": draw.pk,
+                "regenerated": regenerated,
+                "tft_rotation": payload,
+            },
+        )
+        return rotation
+
+
+def publish_tft_rotation(
+    *, actor, rotation_id: int, expected_revision: int
+) -> LobbyRotation:
+    require_organizer(actor, "competitions.change_competition")
+    competition_id = LobbyRotation.objects.values_list(
+        "draw__stage__competition_id", flat=True
+    ).get(pk=rotation_id)
+    with transaction.atomic():
+        competition = _lock_competition(competition_id)
+        _check_revision(competition, expected_revision)
+        rotation = (
+            LobbyRotation.objects.select_for_update()
+            .select_related("draw__stage")
+            .get(pk=rotation_id)
+        )
+        draw = rotation.draw
+        if (
+            draw.state != StageDraw.State.PUBLISHED
+            or rotation.state != LobbyRotation.State.DRAFT
+            or rotation.number < 2
+        ):
+            raise ValidationError(
+                "Choose a saved private re-seed of a current published TFT draw."
+            )
+        if rotation.source_fingerprint != standings_fingerprint(tft_standings(draw)):
+            raise ValidationError(
+                "Standings changed since this rotation was drawn; regenerate it."
+            )
+        rotation.state = LobbyRotation.State.PUBLISHED
+        rotation.published_at = timezone.now()
+        rotation.save(update_fields=("state", "published_at"))
+        from .commands import _update_stage_completion
+
+        _update_stage_completion(draw)
+        _record_change(
+            competition,
+            actor=actor,
+            kind="tft_rotation_published",
+            private_data={"rotation_id": rotation.pk},
+            public_data={
+                "kind": "tft_rotation_published",
+                "stage_id": draw.stage_id,
+                **_tft_rotation_payload(rotation),
+            },
+        )
+        return rotation
