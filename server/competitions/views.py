@@ -10,7 +10,18 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import ChangeSet, Competition, Match, MatchSlot, Round, Stage, StageDraw
+from .models import (
+    ChangeSet,
+    Competition,
+    Lobby,
+    LobbyGame,
+    LobbyRotation,
+    Match,
+    MatchSlot,
+    Round,
+    Stage,
+    StageDraw,
+)
 from .serializers import (
     PublicChangeSerializer,
     PublicCompetitionChangesResponseSerializer,
@@ -69,6 +80,17 @@ def _published_round_queryset():
     )
 
 
+def _published_rotation_queryset():
+    """Published rotations of published draws, down to each game's placements."""
+    lobbies = Lobby.objects.prefetch_related(
+        "seats",
+        Prefetch("games", queryset=LobbyGame.objects.prefetch_related("placements")),
+    )
+    return LobbyRotation.objects.filter(
+        state=LobbyRotation.State.PUBLISHED, draw__state=StageDraw.State.PUBLISHED
+    ).prefetch_related(Prefetch("lobbies", queryset=lobbies))
+
+
 def _published_stage_queryset():
     draws = StageDraw.objects.filter(
         state__in=(StageDraw.State.PUBLISHED, StageDraw.State.SUPERSEDED),
@@ -79,6 +101,11 @@ def _published_stage_queryset():
         "groups__tie_resolutions__contenders",
         "tie_resolutions__contenders",
         Prefetch("rounds", queryset=_published_round_queryset()),
+        Prefetch(
+            "rotations",
+            queryset=_published_rotation_queryset(),
+            to_attr="published_rotations",
+        ),
     )
     return (
         Stage.objects.filter(published_at__isnull=False)

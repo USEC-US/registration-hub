@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from .models import ChangeSet, Match, MatchSlot, Round, Stage, TieResolution
 from .round_robin_commands import group_standings
+from .tft import recorded_placement
 
 
 def _public_champion(entrant):
@@ -120,6 +121,9 @@ class PublicStageSerializer(serializers.Serializer):
     round_robin_rules = serializers.SerializerMethodField()
     swiss_rules = serializers.SerializerMethodField()
     swiss_standings = serializers.SerializerMethodField()
+    tft_rules = serializers.SerializerMethodField()
+    tft_standings = serializers.SerializerMethodField()
+    tft_rotations = serializers.SerializerMethodField()
     qualification = serializers.SerializerMethodField()
     draw_state = serializers.SerializerMethodField()
     lifecycle_state = serializers.SerializerMethodField()
@@ -159,6 +163,15 @@ class PublicStageSerializer(serializers.Serializer):
         }
         if draw is None:
             return result
+        entries = {e.pk: PublicEntrySerializer(e).data for e in draw.entries.all()}
+        if obj.format == Stage.Format.TFT:
+            state = self._tft_state(obj, draw)[1]
+            return {
+                **result,
+                "state": state["qualification_state"],
+                "qualifiers": [entries[i] for i in state["qualifier_entry_ids"]],
+                "block_reason": state["block_reason"],
+            }
         from .qualification import stage_qualification
 
         draw._qualification_matches = [
@@ -168,7 +181,6 @@ class PublicStageSerializer(serializers.Serializer):
             for m in r.matches.all()
         ]
         state = stage_qualification(draw)
-        entries = {e.pk: PublicEntrySerializer(e).data for e in draw.entries.all()}
         rounds = self._rounds(draw)
         resolutions = {r.pk: r for r in draw.tie_resolutions.all()}
         ties = []
@@ -272,6 +284,122 @@ class PublicStageSerializer(serializers.Serializer):
                 "status": row.status,
             }
             for row in swiss_standings(draw, projected_matches=matches)
+        ]
+
+    def _tft_state(self, obj, draw):
+        """Standings and (for an advancing stage) qualification, once per stage."""
+        if not hasattr(draw, "_tft_state"):
+            from .tft_commands import tft_qualification, tft_standings
+
+            standings = tft_standings(draw)
+            draw._tft_state = (
+                standings,
+                tft_qualification(draw, standings=standings)
+                if obj.advancement_count is not None
+                else None,
+            )
+        return draw._tft_state
+
+    def _tft_draw(self, obj):
+        return self._draw(obj) if obj.format == Stage.Format.TFT else None
+
+    def get_tft_rules(self, obj):
+        if obj.format != Stage.Format.TFT:
+            return None
+        return {
+            "game_count": obj.tft_game_count,
+            "reseed_interval": obj.tft_reseed_interval,
+            "placement_method": obj.tft_placement_method,
+            "points": obj.tft_points,
+            "advancement_mode": obj.tft_advancement_mode,
+            "advancement_count": obj.advancement_count,
+            "tiebreak_preset": obj.tft_tiebreak_preset,
+            "carry_points": obj.tft_carry_points,
+        }
+
+    def get_tft_standings(self, obj):
+        draw = self._tft_draw(obj)
+        if draw is None:
+            return []
+        standings, qualification = self._tft_state(obj, draw)
+        resolved = qualification and qualification["qualification_state"] == "RESOLVED"
+        qualified = set(qualification["qualifier_entry_ids"]) if resolved else set()
+        entries = {e.pk: e for e in draw.entries.all()}
+
+        def status(entry_id):
+            if entry_id in qualified:
+                return "QUALIFIED"
+            if entries[entry_id].entrant.status != "ACTIVE":
+                return entries[entry_id].entrant.status
+            return "ELIMINATED" if resolved else "ACTIVE"
+
+        return [
+            {
+                "rank": row.rank,
+                "entry": PublicEntrySerializer(entries[row.entry_id]).data,
+                "points": row.points,
+                "carried_points": row.carried_points,
+                "firsts": row.firsts,
+                "top_fours": row.top_fours,
+                "placements": list(row.placements),
+                "status": status(row.entry_id),
+            }
+            for row in standings
+        ]
+
+    def get_tft_rotations(self, obj):
+        draw = self._tft_draw(obj)
+        if draw is None:
+            return []
+        standings, _ = self._tft_state(obj, draw)
+        rank = {row.entry_id: row.rank for row in standings}
+        entries = {e.pk: PublicEntrySerializer(e).data for e in draw.entries.all()}
+
+        def game_row(game, entry_of):
+            rows = list(game.placements.all())
+            recorded = [
+                recorded_placement(r.in_game_placement, len(rows)) for r in rows
+            ]
+            return {
+                "number": game.number,
+                "recorded": game.recorded_at is not None,
+                "placements": [
+                    {
+                        "entry_id": entry_of[row.seat_id],
+                        "recorded": place,
+                        "points": obj.tft_points[place - 1],
+                    }
+                    for row, place in zip(rows, recorded)
+                ],
+            }
+
+        def lobby_row(lobby):
+            seats = list(lobby.seats.all())
+            entry_of = {seat.pk: seat.entry_id for seat in seats}
+            return {
+                "number": lobby.number,
+                "size": lobby.size_at_generation,
+                "missing_top": 8 - lobby.size_at_generation,
+                "seats": [
+                    {
+                        "seed": seat.seed,
+                        "entry": entries[seat.entry_id],
+                        "vacated": seat.vacated_at is not None,
+                        "standing": rank[seat.entry_id],
+                    }
+                    for seat in seats
+                ],
+                "games": [game_row(g, entry_of) for g in lobby.games.all()],
+            }
+
+        return [
+            {
+                "number": rotation.number,
+                "first_game": rotation.first_game,
+                "last_game": rotation.last_game,
+                "lobbies": [lobby_row(lobby) for lobby in rotation.lobbies.all()],
+            }
+            for rotation in draw.published_rotations
         ]
 
     def get_round_robin_rules(self, obj):
@@ -381,7 +509,9 @@ class PublicStageSerializer(serializers.Serializer):
 
     def get_rounds(self, obj: Stage) -> list[dict]:
         draw = self._display_draw(obj)
-        return PublicRoundSerializer(self._rounds(draw), many=True).data if draw else []
+        if obj.format == Stage.Format.TFT or not draw:
+            return []
+        return PublicRoundSerializer(self._rounds(draw), many=True).data
 
     def _rounds(self, draw):
         return [
@@ -532,6 +662,8 @@ class PublicChangeSerializer(serializers.Serializer):
             "places",
             "tied_entries",
             "ordered_entries",
+            "lobby_number",
+            "game_number",
         }
         snapshot_fields = {
             "match_id",
@@ -617,6 +749,18 @@ class PublicChangeSerializer(serializers.Serializer):
                 }
                 for snapshot in impact["historical_matches"]
             ]
+        if instance.kind == "tft_game_recorded":
+            public_data["placements"] = [
+                {k: v for k, v in row.items() if k in {"entrant_id", "recorded"}}
+                for row in instance.public_data["placements"]
+            ]
+        if instance.kind == "tft_rotation_published":
+            for key in ("number", "first_game", "last_game"):
+                public_data[key] = instance.public_data[key]
+            public_data["lobbies"] = [
+                {k: v for k, v in lobby.items() if k in {"number", "entrant_ids"}}
+                for lobby in instance.public_data["lobbies"]
+            ]
         swiss = instance.public_data.get("swiss_impact")
         if swiss is not None:
             public_data["swiss_impact"] = {
@@ -638,6 +782,14 @@ class PublicChangeSerializer(serializers.Serializer):
                         if k in snapshot_fields | {"stage_id", "draw_id"}
                     }
                     for item in handoff.get("reset_matches", [])
+                ],
+                "reset_games": [
+                    {
+                        k: v
+                        for k, v in item.items()
+                        if k in {"stage_id", "draw_id", "lobby_number", "game_number"}
+                    }
+                    for item in handoff.get("reset_games", [])
                 ],
             }
         if instance.kind in {

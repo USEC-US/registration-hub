@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Prefetch
 from django.utils import timezone
 
 from config.organizers import require_organizer
@@ -280,6 +280,7 @@ def _persist_tft_fixtures(draw: StageDraw, entries: Sequence) -> LobbyRotation:
 
 
 def _tft_rotation_payload(rotation: LobbyRotation) -> dict:
+    active = LobbySeat.objects.filter(vacated_at__isnull=True).select_related("entry")
     return {
         "rotation_id": rotation.pk,
         "number": rotation.number,
@@ -288,14 +289,11 @@ def _tft_rotation_payload(rotation: LobbyRotation) -> dict:
         "lobbies": [
             {
                 "number": lobby.number,
-                "entrant_ids": [
-                    seat.entry.entrant_id
-                    for seat in lobby.seats.filter(vacated_at__isnull=True)
-                    .select_related("entry")
-                    .order_by("seed")
-                ],
+                "entrant_ids": [seat.entry.entrant_id for seat in lobby.seats.all()],
             }
-            for lobby in rotation.lobbies.all()
+            for lobby in rotation.lobbies.prefetch_related(
+                Prefetch("seats", queryset=active.order_by("seed"))
+            )
         ],
     }
 
@@ -471,6 +469,7 @@ def tft_qualification(
     *,
     entrant_statuses: Mapping[int, str] | None = None,
     overrides: Mapping[int, Mapping[int, int]] | None = None,
+    standings: Sequence[TftStanding] | None = None,
 ) -> dict:
     """Same snapshot shape as stage_qualification; qualifiers are in handoff order."""
     from .qualification import entry_eligibility
@@ -479,21 +478,22 @@ def tft_qualification(
     entries = list(draw.entries.select_related("entrant__registration"))
     eligibility = entry_eligibility(entries, entrant_statuses=entrant_statuses)
     eligible = {pk for pk, ok in eligibility.items() if ok}
-    standings = tft_standings(draw, overrides=overrides)
+    if standings is None:
+        standings = tft_standings(draw, overrides=overrides)
     complete = tft_games_all_recorded(draw)
     qualifiers: list[int] = []
     if complete and stage.tft_advancement_mode == Stage.TftAdvancementMode.OVERALL:
         qualifiers = overall_qualifiers(standings, stage.advancement_count, eligible)
     elif complete and stage.tft_advancement_mode == Stage.TftAdvancementMode.PER_LOBBY:
         rotation = _published_rotations(draw).get()
-        lobbies = [
-            list(
-                lobby.seats.filter(vacated_at__isnull=True).values_list(
-                    "entry_id", flat=True
-                )
-            )
-            for lobby in rotation.lobbies.order_by("number")
-        ]
+        by_lobby: dict[int, list[int]] = {
+            lobby_id: [] for lobby_id in rotation.lobbies.values_list("pk", flat=True)
+        }
+        for lobby_id, entry_id in LobbySeat.objects.filter(
+            rotation=rotation, vacated_at__isnull=True
+        ).values_list("lobby_id", "entry_id"):
+            by_lobby[lobby_id].append(entry_id)
+        lobbies = list(by_lobby.values())
         qualifiers = lobby_qualifiers(
             standings, lobbies, stage.advancement_count, eligible
         )
@@ -1063,7 +1063,7 @@ def apply_tft_correction(*, actor, token: str, internal_reason: str) -> LobbyGam
         raise ValidationError("An internal correction reason is required.")
     submitted = _load_tft_correction_token(token)
     from .commands import _update_stage_completion
-    from .handoff_commands import apply_handoff_impact
+    from .handoff_commands import apply_handoff_impact, public_handoff_impact
 
     with transaction.atomic():
         competition = _lock_competition(submitted["competition_id"])
@@ -1121,6 +1121,11 @@ def apply_tft_correction(*, actor, token: str, internal_reason: str) -> LobbyGam
                 "stage_id": game.lobby.rotation.draw.stage_id,
                 "lobby_number": game.lobby.number,
                 "game_number": game.number,
+                **(
+                    {"handoff_impact": public_handoff_impact(impact["handoff"])}
+                    if impact["handoff"]
+                    else {}
+                ),
             },
         )
         return game
