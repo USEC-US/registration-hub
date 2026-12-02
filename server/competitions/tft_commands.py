@@ -44,6 +44,7 @@ from .tft import (
     rank_tft,
     recorded_placement,
     standings_fingerprint,
+    targeted_move,
 )
 
 PER_LOBBY_MAX = 5
@@ -689,9 +690,9 @@ def publish_tft_rotation(
         from .qualification import entry_eligibility
 
         seated = list(
-            draw.entries.filter(lobby_seats__rotation=rotation).select_related(
-                "entrant__registration"
-            )
+            draw.entries.filter(
+                lobby_seats__rotation=rotation, lobby_seats__vacated_at__isnull=True
+            ).select_related("entrant__registration")
         )
         if not all(entry_eligibility(seated).values()):
             raise ValidationError(
@@ -715,3 +716,139 @@ def publish_tft_rotation(
             },
         )
         return rotation
+
+
+def tft_vacate_plan(entrant: CompetitionEntrant, draw: StageDraw | None = None):
+    """Active seats to vacate and draft rotations to supersede for a removed entrant.
+
+    Seats in fully played lobbies keep their history; draft re-seeds are regenerated.
+    """
+    seats = LobbySeat.objects.filter(
+        entry__entrant=entrant,
+        vacated_at__isnull=True,
+        rotation__state=LobbyRotation.State.PUBLISHED,
+        rotation__draw__state=StageDraw.State.PUBLISHED,
+        lobby__games__recorded_at__isnull=True,
+    ).distinct()
+    drafts = LobbyRotation.objects.filter(
+        state=LobbyRotation.State.DRAFT,
+        draw__state=StageDraw.State.PUBLISHED,
+        seats__entry__entrant=entrant,
+        seats__vacated_at__isnull=True,
+    ).distinct()
+    if draw is not None:
+        seats, drafts = seats.filter(rotation__draw=draw), drafts.filter(draw=draw)
+    return seats, drafts
+
+
+def vacate_tft_seats(
+    entrant: CompetitionEntrant, now, draw: StageDraw | None = None
+) -> list[int]:
+    seats, drafts = tft_vacate_plan(entrant, draw)
+    seat_ids = sorted(seats.values_list("pk", flat=True))
+    LobbySeat.objects.filter(pk__in=seat_ids).update(vacated_at=now)
+    LobbyRotation.objects.filter(pk__in=drafts.values("pk")).update(
+        state=LobbyRotation.State.SUPERSEDED
+    )
+    return seat_ids
+
+
+def _move_candidate(lobby: Lobby) -> dict | None:
+    """The offered move into this lobby, or None; the caller holds the competition lock."""
+    rotation = lobby.rotation
+    if (
+        rotation.state != LobbyRotation.State.PUBLISHED
+        or rotation.draw.state != StageDraw.State.PUBLISHED
+    ):
+        return None
+    lobbies, next_game = {}, {}
+    for other in rotation.lobbies.all():
+        lobbies[other.number] = list(
+            other.seats.filter(vacated_at__isnull=True).values_list("entry_id", "seed")
+        )
+        next_game[other.number] = (
+            other.games.filter(recorded_at__isnull=True)
+            .order_by("number")
+            .values_list("number", flat=True)
+            .first()
+        )
+    move = targeted_move(lobbies)
+    if move is None or move[2] != lobby.number:
+        return None
+    entry_id, source, target = move
+    # Both lobbies must still be on the rotation's earliest unrecorded game.
+    pending = [n for n in next_game.values() if n is not None]
+    if not pending or not next_game[source] == next_game[target] == min(pending):
+        return None
+    seed = next(s for e, s in lobbies[source] if e == entry_id)
+    return {
+        "entry_id": entry_id,
+        "entrant_id": rotation.draw.entries.get(pk=entry_id).entrant_id,
+        "from_lobby": source,
+        "to_lobby": target,
+        "seed": seed,
+    }
+
+
+def _public_move(candidate: dict | None) -> dict | None:
+    return candidate and {k: v for k, v in candidate.items() if k != "entry_id"}
+
+
+def preview_tft_move(*, actor, lobby_id: int, expected_revision: int) -> dict | None:
+    """Offer to move the largest lobby's lowest-seeded player into this short lobby."""
+    require_organizer(actor, "competitions.change_competition")
+    lobby = (
+        Lobby.objects.select_related("rotation__draw")
+        .filter(pk=lobby_id if type(lobby_id) is int else None)
+        .first()
+    )
+    if lobby is None:
+        raise ValidationError("Choose a lobby.")
+    _check_revision(lobby.rotation.draw.stage.competition, expected_revision)
+    return _public_move(_move_candidate(lobby))
+
+
+def apply_tft_move(
+    *, actor, lobby_id: int, expected_revision: int, internal_reason: str = ""
+) -> LobbySeat:
+    require_organizer(actor, "competitions.change_competition")
+    competition_id = (
+        Lobby.objects.filter(pk=lobby_id if type(lobby_id) is int else None)
+        .values_list("rotation__draw__stage__competition_id", flat=True)
+        .first()
+    )
+    if competition_id is None:
+        raise ValidationError("Choose a lobby.")
+    with transaction.atomic():
+        competition = _lock_competition(competition_id)
+        _check_revision(competition, expected_revision)
+        lobby = Lobby.objects.select_related("rotation__draw").get(pk=lobby_id)
+        candidate = _move_candidate(lobby)
+        if candidate is None:
+            raise ValidationError("No move is available for this lobby.")
+        old = LobbySeat.objects.select_for_update().get(
+            lobby__rotation=lobby.rotation,
+            lobby__number=candidate["from_lobby"],
+            entry_id=candidate["entry_id"],
+            vacated_at__isnull=True,
+        )
+        old.vacated_at = timezone.now()
+        old.save(update_fields=("vacated_at",))
+        seat = LobbySeat.objects.create(
+            lobby=lobby,
+            rotation=lobby.rotation,
+            entry_id=old.entry_id,
+            seed=old.seed,
+            moved_from=old,
+        )
+        _record_change(
+            competition,
+            actor=actor,
+            kind="tft_seat_moved",
+            internal_reason=internal_reason,
+            private_data={
+                k: candidate[k]
+                for k in ("entrant_id", "from_lobby", "to_lobby", "seed")
+            },
+        )
+        return seat
