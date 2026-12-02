@@ -315,7 +315,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         is_tft = bool(stage and stage.format == Stage.Format.TFT)
         tft_display = (
             tft_workspace(draw, actor=request.user if can_manage else None)
-            if draw and is_tft
+            if draw and is_tft and can_view_matches
             else None
         )
         groups = list(draw.groups.all()) if draw else []

@@ -564,14 +564,30 @@ class TftWorkspaceTests(TestCase):
                     csrf.post(url, {"expected_revision": self._revision()}).status_code,
                     403,
                 )
-        # Read-only organizers do not see TFT action links in the workspace either.
-        limited.groups.add(Group.objects.get_or_create(name="Organizers")[0])
-        response = self.client.get(
-            workspace_url(self.competition.pk, "bracket", stage_id=draw.stage_id)
+
+    def test_lobbies_and_standings_need_match_view_permission(self):
+        draw = self._published(16, game_count=4, reseed_interval=2)
+        self._through_rotation(draw, 1, 2)
+        self._generate(draw)
+        viewer = create_account(
+            email="viewer@example.com", password="strong-password", is_staff=True
         )
+        viewer.user_permissions.add(Permission.objects.get(codename="view_competition"))
+        viewer.groups.add(Group.objects.get_or_create(name="Organizers")[0])
+        self.client.force_login(viewer)
+        for tab in ("bracket", "standings"):
+            response = self._workspace(tab=tab)
+            self.assertEqual(response.status_code, 200)
+            for text in ("Lobby 1", "Rotation 2", "TFT standings", "Private preview"):
+                self.assertNotContains(response, text)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_match"))
+        self.client.force_login(viewer)
+        response = self._workspace()
         self.assertContains(response, "Lobby 1")
-        self.assertNotContains(response, "Record game")
-        self.assertNotContains(response, "Correct game")
+        self.assertContains(response, "Rotation 2")
+        self.assertContains(self._workspace(tab="standings"), "TFT standings")
+        for text in ("Record game", "Correct game", "Publish saved TFT rotation"):
+            self.assertNotContains(response, text)
 
     def test_non_tft_stage_returns_404_on_rotation_views(self):
         self._competition(8)
