@@ -101,6 +101,7 @@ class Stage(models.Model):
         ROUND_ROBIN = "ROUND_ROBIN", "Round robin"
         SWISS_FIXED = "SWISS_FIXED", "Swiss (fixed rounds)"
         SWISS_THRESHOLD = "SWISS_THRESHOLD", "Swiss (win/loss thresholds)"
+        TFT = "TFT", "Teamfight Tactics"
 
     class SeriesMode(models.TextChoices):
         BEST_OF = "BEST_OF", "Best of"
@@ -109,6 +110,18 @@ class Stage(models.Model):
     class GrandFinalPolicy(models.TextChoices):
         RESET = "RESET", "Reset"
         NO_RESET = "NO_RESET", "No reset"
+
+    class TftPlacementMethod(models.TextChoices):
+        SNAKE = "SNAKE", "Snake"
+        STACKED = "STACKED", "Stacked"
+
+    class TftAdvancementMode(models.TextChoices):
+        OVERALL = "OVERALL", "Overall standings"
+        PER_LOBBY = "PER_LOBBY", "Top per lobby"
+
+    class TftTiebreakPreset(models.TextChoices):
+        SIMPLE = "SIMPLE", "Simple"
+        RIOT = "RIOT", "Riot"
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
@@ -139,6 +152,19 @@ class Stage(models.Model):
     swiss_round_count = models.PositiveSmallIntegerField(null=True, blank=True)
     swiss_win_target = models.PositiveSmallIntegerField(null=True, blank=True)
     swiss_loss_limit = models.PositiveSmallIntegerField(null=True, blank=True)
+    tft_game_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    tft_reseed_interval = models.PositiveSmallIntegerField(null=True, blank=True)
+    tft_placement_method = models.CharField(
+        max_length=8, choices=TftPlacementMethod.choices, blank=True, default=""
+    )
+    tft_points = models.JSONField(null=True, blank=True)
+    tft_advancement_mode = models.CharField(
+        max_length=10, choices=TftAdvancementMode.choices, blank=True, default=""
+    )
+    tft_tiebreak_preset = models.CharField(
+        max_length=8, choices=TftTiebreakPreset.choices, blank=True, default=""
+    )
+    tft_carry_points = models.BooleanField(default=False)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.DRAFT
     )
@@ -166,6 +192,11 @@ class Stage(models.Model):
                     format="SWISS_FIXED",
                     advancement_count__gte=2,
                     advancement_count__lte=256,
+                )
+                | Q(
+                    format="TFT",
+                    advancement_count__gte=1,
+                    advancement_count__lte=1024,
                 ),
                 name="stage_valid_advancement",
             ),
@@ -230,6 +261,59 @@ class Stage(models.Model):
                     | (~Q(format="DOUBLE_ELIMINATION") & Q(grand_final_policy=""))
                 ),
                 name="stage_grand_final_policy_matches_format",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        format="TFT",
+                        tft_game_count__isnull=False,
+                        tft_game_count__gte=1,
+                        tft_game_count__lte=20,
+                        tft_placement_method__in=("SNAKE", "STACKED"),
+                        tft_points__isnull=False,
+                        tft_advancement_mode__in=("", "OVERALL", "PER_LOBBY"),
+                    )
+                    | (
+                        ~Q(format="TFT")
+                        & Q(
+                            tft_game_count__isnull=True,
+                            tft_reseed_interval__isnull=True,
+                            tft_placement_method="",
+                            tft_points__isnull=True,
+                            tft_advancement_mode="",
+                        )
+                    )
+                ),
+                name="stage_tft_fields_only_tft",
+            ),
+            models.CheckConstraint(
+                condition=Q(tft_reseed_interval__isnull=True)
+                | Q(
+                    tft_reseed_interval__gte=1,
+                    tft_reseed_interval__lt=F("tft_game_count"),
+                ),
+                name="stage_tft_reseed",
+            ),
+            models.CheckConstraint(
+                condition=~Q(tft_advancement_mode="PER_LOBBY")
+                | Q(
+                    tft_reseed_interval__isnull=True,
+                    advancement_count__isnull=False,
+                    advancement_count__gte=1,
+                    advancement_count__lte=5,
+                ),
+                name="stage_tft_per_lobby",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(format="TFT", tft_tiebreak_preset__in=("SIMPLE", "RIOT"))
+                    | (
+                        ~Q(format="TFT")
+                        & Q(tft_tiebreak_preset="", tft_carry_points=False)
+                    )
+                )
+                & (Q(tft_carry_points=False) | Q(sequence__gte=2)),
+                name="stage_tft_preset_and_carry",
             ),
         ]
 
@@ -382,6 +466,157 @@ class StageEntry(models.Model):
 
     def __str__(self) -> str:
         return f"#{self.seed} {self.entrant}"
+
+
+class LobbyRotation(models.Model):
+    class State(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PUBLISHED = "PUBLISHED", "Published"
+        SUPERSEDED = "SUPERSEDED", "Superseded"
+
+    draw = models.ForeignKey(
+        StageDraw, on_delete=models.PROTECT, related_name="rotations"
+    )
+    number = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    first_game = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    last_game = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    version = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    state = models.CharField(max_length=16, choices=State.choices, default=State.DRAFT)
+    placement_method = models.CharField(
+        max_length=8, choices=Stage.TftPlacementMethod.choices
+    )
+    source_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("number", "version", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("draw", "number"),
+                condition=~Q(state="SUPERSEDED"),
+                name="one_current_lobby_rotation",
+            ),
+            models.CheckConstraint(
+                condition=Q(number__gte=1, first_game__gte=1, version__gte=1)
+                & Q(last_game__gte=F("first_game")),
+                name="lobby_rotation_game_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.draw} rotation {self.number} v{self.version}"
+
+
+class Lobby(models.Model):
+    rotation = models.ForeignKey(
+        LobbyRotation, on_delete=models.PROTECT, related_name="lobbies"
+    )
+    number = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    size_at_generation = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ("number", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("rotation", "number"), name="unique_rotation_lobby"
+            ),
+            models.CheckConstraint(
+                condition=Q(number__gte=1)
+                & Q(size_at_generation__gte=6, size_at_generation__lte=8),
+                name="lobby_size_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Lobby {self.number}"
+
+
+class LobbySeat(models.Model):
+    lobby = models.ForeignKey(Lobby, on_delete=models.PROTECT, related_name="seats")
+    entry = models.ForeignKey(
+        StageEntry, on_delete=models.PROTECT, related_name="lobby_seats"
+    )
+    # Denormalised from lobby.rotation so the partial uniques can be per rotation.
+    rotation = models.ForeignKey(
+        LobbyRotation, on_delete=models.PROTECT, related_name="seats"
+    )
+    seed = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    vacated_at = models.DateTimeField(null=True, blank=True)
+    moved_from = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="moved_to",
+    )
+
+    class Meta:
+        ordering = ("seed", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("rotation", "entry"),
+                condition=Q(vacated_at__isnull=True),
+                name="unique_active_seat_per_rotation_entry",
+            ),
+            models.UniqueConstraint(
+                fields=("rotation", "seed"),
+                condition=Q(vacated_at__isnull=True),
+                name="unique_active_seat_per_rotation_seed",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"#{self.seed} {self.entry}"
+
+
+class LobbyGame(models.Model):
+    lobby = models.ForeignKey(Lobby, on_delete=models.PROTECT, related_name="games")
+    number = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    recorded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("number", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("lobby", "number"), name="unique_lobby_game_number"
+            ),
+            models.CheckConstraint(
+                condition=Q(number__gte=1), name="lobby_game_positive_number"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.lobby} game {self.number}"
+
+
+class GamePlacement(models.Model):
+    game = models.ForeignKey(
+        LobbyGame, on_delete=models.PROTECT, related_name="placements"
+    )
+    seat = models.ForeignKey(
+        LobbySeat, on_delete=models.PROTECT, related_name="placements"
+    )
+    in_game_placement = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ("in_game_placement", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("game", "seat"), name="unique_game_placement_seat"
+            ),
+            models.UniqueConstraint(
+                fields=("game", "in_game_placement"),
+                name="unique_game_placement_place",
+            ),
+            models.CheckConstraint(
+                condition=Q(in_game_placement__gte=1, in_game_placement__lte=8),
+                name="game_placement_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.game} place {self.in_game_placement}"
 
 
 class TieResolution(models.Model):
