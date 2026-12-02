@@ -1116,7 +1116,7 @@
 									>
 										{m.bracket_historical()} · {snapshotSummary(snapshot)}
 									</p>{/each}{/if}
-							{#each change.handoff_impact?.reset_games ?? [] as voided (`${voided.lobby_number}-${voided.game_number}`)}<p
+							{#each change.handoff_impact?.reset_games ?? [] as voided (`${voided.draw_id}-${voided.lobby_number}-${voided.game_number}`)}<p
 									class="text-xs text-muted-foreground"
 								>
 									{m.bracket_tft_voided_game({

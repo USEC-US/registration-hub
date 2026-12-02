@@ -207,6 +207,12 @@ describe('TftStage standings', () => {
 		await expect.element(page.getByText('Champion')).toBeVisible();
 		await expect.element(page.getByText('Qualifiers: Ann, Bob')).toBeVisible();
 	});
+
+	it('shows the no-champion notice when the stage completed without one', async () => {
+		render(TftStage, { stage: tftStage({ champion: null, completed_without_champion: true }) });
+		await expect.element(page.getByText('Champion', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('No champion', { exact: true })).toBeVisible();
+	});
 });
 
 describe('TftStage lobbies', () => {

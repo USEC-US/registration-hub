@@ -36,7 +36,7 @@
 	}
 </script>
 
-{#if stage.champion}
+{#if stage.champion || stage.completed_without_champion}
 	<section
 		class="rounded-xl border border-primary/40 bg-primary/5 p-5"
 		aria-labelledby="tft-champion-heading"
@@ -44,7 +44,9 @@
 		<h2 id="tft-champion-heading" class="text-sm font-semibold text-primary">
 			{m.bracket_champion()}
 		</h2>
-		<p class="mt-2 font-heading text-2xl font-semibold">{stage.champion.display_name}</p>
+		<p class="mt-2 font-heading text-2xl font-semibold">
+			{stage.champion?.display_name ?? m.bracket_no_champion()}
+		</p>
 	</section>
 {/if}
 

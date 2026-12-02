@@ -1311,7 +1311,10 @@ describe('public TFT stage', () => {
 							handoff_impact: {
 								retired_draws: [],
 								reset_matches: [],
-								reset_games: [{ stage_id: 3, draw_id: 4, lobby_number: 2, game_number: 1 }]
+								reset_games: [
+									{ stage_id: 3, draw_id: 4, lobby_number: 2, game_number: 1 },
+									{ stage_id: 5, draw_id: 6, lobby_number: 2, game_number: 1 }
+								]
 							}
 						}
 					]
@@ -1329,6 +1332,6 @@ describe('public TFT stage', () => {
 		expect(feed).toContain('Game 3 recorded in lobby 2');
 		expect(feed).toContain('Rotation 2 published (games 3–4)');
 		expect(feed).toContain('Game 1 in lobby 1 corrected');
-		expect(feed).toContain('Voided: lobby 2, game 1');
+		expect(feed?.match(/Voided: lobby 2, game 1/g)).toHaveLength(2);
 	});
 });
