@@ -167,6 +167,50 @@ export interface PublicCompetitionSwissStanding {
 	status: 'ACTIVE' | 'QUALIFIED' | 'ELIMINATED';
 }
 
+export interface PublicCompetitionTftRules {
+	game_count: number;
+	reseed_interval: number | null;
+	placement_method: 'SNAKE' | 'STACKED';
+	points: number[];
+	advancement_mode: '' | 'OVERALL' | 'PER_LOBBY';
+	advancement_count: number | null;
+	tiebreak_preset: 'SIMPLE' | 'RIOT';
+	carry_points: boolean;
+}
+
+export interface PublicCompetitionTftStanding {
+	rank: number;
+	entry: PublicCompetitionEntry;
+	points: number;
+	carried_points: number;
+	firsts: number;
+	top_fours: number;
+	placements: Array<number | null>;
+	status: 'ACTIVE' | 'QUALIFIED' | 'ELIMINATED' | 'WITHDRAWN' | 'DISQUALIFIED';
+}
+
+export interface PublicCompetitionTftRotation {
+	number: number;
+	first_game: number;
+	last_game: number;
+	lobbies: Array<{
+		number: number;
+		size: number;
+		missing_top: number;
+		seats: Array<{
+			seed: number;
+			entry: PublicCompetitionEntry;
+			vacated: boolean;
+			standing: number;
+		}>;
+		games: Array<{
+			number: number;
+			recorded: boolean;
+			placements: Array<{ entry_id: number; recorded: number; points: number }>;
+		}>;
+	}>;
+}
+
 export interface PublicCompetitionStage {
 	lifecycle_state: 'OPEN' | 'CLOSED' | 'RETIRED';
 	draw_state: 'PUBLISHED' | 'AWAITING_REPLACEMENT';
@@ -188,6 +232,9 @@ export interface PublicCompetitionStage {
 	groups: PublicCompetitionGroup[];
 	swiss_rules: PublicCompetitionSwissRules | null;
 	swiss_standings: PublicCompetitionSwissStanding[];
+	tft_rules: PublicCompetitionTftRules | null;
+	tft_standings: PublicCompetitionTftStanding[];
+	tft_rotations: PublicCompetitionTftRotation[];
 	round_robin_rules: {
 		meetings: 1 | 2;
 		win_points: string;
@@ -277,7 +324,18 @@ export interface PublicCompetitionChange {
 	handoff_impact?: {
 		retired_draws: Array<{ stage_id: number; draw_id: number }>;
 		reset_matches: Array<PublicCompetitionMatchSnapshot & { stage_id: number; draw_id: number }>;
+		reset_games?: Array<{
+			stage_id: number;
+			draw_id: number;
+			lobby_number: number;
+			game_number: number;
+		}>;
 	};
+	lobby_number?: number;
+	game_number?: number;
+	number?: number;
+	first_game?: number;
+	last_game?: number;
 	revision: number;
 	created_at: string;
 	kind: string;
