@@ -190,13 +190,14 @@ def project_handoff_corrections(
 ):
     """tft_overrides: corrected TFT placements, carried into later TFT snapshots."""
     from .command_support import _match_snapshot
-    from .models import Match, StageDraw
+    from .models import LobbyGame, Match, StageDraw
 
     entrant_statuses = entrant_statuses or {}
     impact = {
         "retained_draw_ids": [],
         "superseded_draw_ids": [],
         "reset_matches": [],
+        "reset_games": [],
         "retained_draws": [],
         "retired_draws": [],
     }
@@ -217,8 +218,19 @@ def project_handoff_corrections(
     )
     for draw in draws:
         entries = list(draw.entries.select_related("entrant__registration"))
+        recorded_games = LobbyGame.objects.filter(
+            lobby__rotation__draw=draw, recorded_at__isnull=False
+        ).select_related("lobby")
+        # An unplayed TFT successor is seeded in qualifier order, so order counts too.
+        seeded_in_order = (
+            draw.stage.format != Stage.Format.TFT
+            or recorded_games.exists()
+            or [e.source_entry_id for e in sorted(entries, key=lambda e: e.seed)]
+            == snapshot["qualifier_entry_ids"]
+        )
         valid = (
-            not retire
+            seeded_in_order
+            and not retire
             and snapshot["qualification_state"] == "RESOLVED"
             and draw.source_draw_id == current_source.pk
             and {e.source_entry_id for e in entries}
@@ -255,6 +267,16 @@ def project_handoff_corrections(
                     "was_published": draw.published_at is not None,
                 }
             )
+            impact["reset_games"] += [
+                {
+                    "stage_id": draw.stage_id,
+                    "draw_id": draw.pk,
+                    "lobby_number": game.lobby.number,
+                    "game_number": game.number,
+                    "was_published": draw.published_at is not None,
+                }
+                for game in recorded_games.order_by("lobby__number", "number")
+            ]
             for match in (
                 Match.objects.filter(round__draw=draw, status__in=("LIVE", "FINAL"))
                 .exclude(outcome__in=("BYE", "EMPTY"))
@@ -303,5 +325,10 @@ def public_handoff_impact(impact):
             {k: v for k, v in m.items() if k != "was_published"}
             for m in impact["reset_matches"]
             if m["was_published"]
+        ],
+        "reset_games": [
+            {k: v for k, v in g.items() if k != "was_published"}
+            for g in impact["reset_games"]
+            if g["was_published"]
         ],
     }

@@ -251,6 +251,82 @@ class TftCorrectionTests(TestCase):
         successor.refresh_from_db()
         self.assertEqual(successor.state, StageDraw.State.SUPERSEDED)
 
+    def test_order_change_retires_unplayed_tft_successor(self):
+        draw = self._stage_one(
+            14, game_count=1, advancement_mode="OVERALL", advancement_count=8
+        )
+        self._play_all(draw, defaultdict(int))
+        successor = self._advance(2)
+        game = self._game(draw, 1)
+        winner, runner_up, *rest = self._recorded(game)
+        before = tft_qualification(draw)["qualifier_entry_ids"]
+        preview = self._preview(game, [runner_up, winner, *rest])
+        self.assertEqual(
+            preview["impact"]["handoff"]["superseded_draw_ids"], [successor.pk]
+        )
+        self.assertEqual(preview["impact"]["handoff"]["reset_games"], [])
+        self._apply(preview)
+        after = tft_qualification(draw)["qualifier_entry_ids"]
+        self.assertEqual(set(after), set(before))
+        self.assertNotEqual(after, before)
+        successor.refresh_from_db()
+        self.assertEqual(successor.state, StageDraw.State.SUPERSEDED)
+        regenerated = generate_next_stage_draw(
+            actor=self.actor,
+            stage_id=successor.stage_id,
+            expected_revision=self._revision(),
+        )
+        self.assertEqual(
+            [e.source_entry_id for e in regenerated.entries.order_by("seed")], after
+        )
+
+    def test_retired_tft_successor_discloses_recorded_games(self):
+        draw = self._stage_one(
+            14,
+            game_count=1,
+            final_games=2,
+            advancement_mode="OVERALL",
+            advancement_count=8,
+        )
+        self._play_all(draw, defaultdict(int))
+        successor = self._advance(2)
+        played = self._game(successor, 1)
+        record_tft_game(
+            actor=self.actor,
+            game_id=played.pk,
+            expected_revision=self._revision(),
+            placements={s.pk: i for i, s in enumerate(self._seats(played), 1)},
+        )
+        game = self._game(draw, 1)
+        preview = self._preview(game, self._recorded(game)[::-1])
+        handoff = preview["impact"]["handoff"]
+        self.assertEqual(handoff["superseded_draw_ids"], [successor.pk])
+        self.assertEqual(
+            handoff["reset_games"],
+            [
+                {
+                    "stage_id": successor.stage_id,
+                    "draw_id": successor.pk,
+                    "lobby_number": 1,
+                    "game_number": 1,
+                    "was_published": True,
+                }
+            ],
+        )
+        from competitions.handoff_commands import public_handoff_impact
+
+        self.assertEqual(
+            public_handoff_impact(handoff)["reset_games"],
+            [
+                {
+                    "stage_id": successor.stage_id,
+                    "draw_id": successor.pk,
+                    "lobby_number": 1,
+                    "game_number": 1,
+                }
+            ],
+        )
+
     def test_correction_ripples_through_carried_chain(self):
         self._competition(24)
         self._tft(game_count=1, advancement_mode="OVERALL", advancement_count=16)
