@@ -633,6 +633,17 @@ def publish_tft_rotation(
             raise ValidationError(
                 "Standings changed since this rotation was drawn; regenerate it."
             )
+        from .qualification import entry_eligibility
+
+        seated = list(
+            draw.entries.filter(lobby_seats__rotation=rotation).select_related(
+                "entrant__registration"
+            )
+        )
+        if not all(entry_eligibility(seated).values()):
+            raise ValidationError(
+                "A seated entrant is no longer eligible; regenerate this rotation."
+            )
         rotation.state = LobbyRotation.State.PUBLISHED
         rotation.published_at = timezone.now()
         rotation.save(update_fields=("state", "published_at"))

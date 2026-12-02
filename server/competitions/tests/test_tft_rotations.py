@@ -206,3 +206,33 @@ class TftRotationTests(TestCase):
             stage.champion_id,
             draw.entries.get(pk=tft_standings(draw)[0].entry_id).entrant_id,
         )
+
+    def _ineligible_seated_then_regenerate(self, make_ineligible):
+        draw = self._published(16, game_count=4, reseed_interval=2)
+        self._through_rotation(draw, 1, 2)
+        rotation = self._generate(draw)
+        entry = (
+            rotation.seats.select_related("entry__entrant__registration").first().entry
+        )
+        make_ineligible(entry.entrant)
+        with self.assertRaisesMessage(ValidationError, "regenerate"):
+            self._publish_rotation(rotation)
+        rotation.refresh_from_db()
+        self.assertEqual(rotation.state, LobbyRotation.State.DRAFT)
+        fresh = self._generate(draw)
+        self.assertFalse(fresh.seats.filter(entry=entry).exists())
+        self._publish_rotation(fresh)
+
+    def test_publish_refuses_withdrawn_seated_entrant(self):
+        def withdraw(entrant):
+            entrant.status = CompetitionEntrant.Status.WITHDRAWN
+            entrant.save()
+
+        self._ineligible_seated_then_regenerate(withdraw)
+
+    def test_publish_refuses_unapproved_seated_registration(self):
+        def reject(entrant):
+            entrant.registration.status = "REJECTED"
+            entrant.registration.save()
+
+        self._ineligible_seated_then_regenerate(reject)
