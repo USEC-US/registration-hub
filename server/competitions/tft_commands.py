@@ -1,20 +1,33 @@
 """TFT stage setup inside the shared competition lock and revision boundary."""
 
+import secrets
 from collections.abc import Sequence
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Max
 
 from config.organizers import require_organizer
+from registrations.models import Registration
 from .command_support import (
     _check_revision,
     _lock_competition,
+    _persist_stage_draw,
     _record_change,
+    _stage_for_command,
     _validate_stage_sequence,
 )
-from .models import Stage
+from .models import (
+    CompetitionEntrant,
+    Lobby,
+    LobbyGame,
+    LobbyRotation,
+    LobbySeat,
+    Stage,
+    StageDraw,
+)
 from .stage_commands import _invalidate_drafts
-from .tft import LOBBY_MAX, TFT_MAX_ENTRANTS, TftFieldError, lobby_sizes
+from .tft import LOBBY_MAX, TFT_MAX_ENTRANTS, TftFieldError, lobby_sizes, place_seeds
 
 PER_LOBBY_MAX = 5
 POINTS_LENGTH = LOBBY_MAX
@@ -190,3 +203,133 @@ def configure_tft(
             private_data={"stage_id": stage.pk, **values},
         )
         return stage
+
+
+def _build_rotation(
+    draw: StageDraw, number: int, seed_order: list[int], fingerprint: str
+) -> LobbyRotation:
+    """Create a DRAFT rotation; seed_order is StageEntry ids, best seed first."""
+    stage = draw.stage
+    previous = (
+        draw.rotations.filter(number=number - 1)
+        .exclude(state=LobbyRotation.State.SUPERSEDED)
+        .first()
+    )
+    first_game = previous.last_game + 1 if previous else 1
+    last_game = min(
+        first_game + (stage.tft_reseed_interval or stage.tft_game_count) - 1,
+        stage.tft_game_count,
+    )
+    version = (
+        draw.rotations.filter(number=number).aggregate(v=Max("version"))["v"] or 0
+    ) + 1
+    rotation = LobbyRotation.objects.create(
+        draw=draw,
+        number=number,
+        first_game=first_game,
+        last_game=last_game,
+        version=version,
+        placement_method=stage.tft_placement_method,
+        source_fingerprint=fingerprint,
+    )
+    seeds = {entry_id: seed for seed, entry_id in enumerate(seed_order, 1)}
+    groups = place_seeds(seed_order, stage.tft_placement_method)
+    lobbies = Lobby.objects.bulk_create(
+        Lobby(rotation=rotation, number=n, size_at_generation=len(group))
+        for n, group in enumerate(groups, 1)
+    )
+    LobbySeat.objects.bulk_create(
+        LobbySeat(
+            lobby=lobby, rotation=rotation, entry_id=entry_id, seed=seeds[entry_id]
+        )
+        for lobby, group in zip(lobbies, groups, strict=True)
+        for entry_id in group
+    )
+    LobbyGame.objects.bulk_create(
+        LobbyGame(lobby=lobby, number=game)
+        for lobby in lobbies
+        for game in range(first_game, last_game + 1)
+    )
+    return rotation
+
+
+def _persist_tft_fixtures(draw: StageDraw, entries: Sequence) -> LobbyRotation:
+    return _build_rotation(
+        draw, 1, [e.pk for e in sorted(entries, key=lambda e: e.seed)], ""
+    )
+
+
+def _tft_rotation_payload(rotation: LobbyRotation) -> dict:
+    return {
+        "rotation_id": rotation.pk,
+        "number": rotation.number,
+        "first_game": rotation.first_game,
+        "last_game": rotation.last_game,
+        "lobbies": [
+            {
+                "number": lobby.number,
+                "entrant_ids": [
+                    seat.entry.entrant_id
+                    for seat in lobby.seats.filter(vacated_at__isnull=True)
+                    .select_related("entry")
+                    .order_by("seed")
+                ],
+            }
+            for lobby in rotation.lobbies.all()
+        ],
+    }
+
+
+def save_tft_draw(
+    *,
+    actor,
+    competition_id: int,
+    expected_revision: int,
+    stage_id: int | None = None,
+) -> StageDraw:
+    require_organizer(actor, "competitions.change_competition")
+    with transaction.atomic():
+        competition = _lock_competition(competition_id)
+        _check_revision(competition, expected_revision)
+        stage = _stage_for_command(competition, stage_id)
+        if stage.format != Stage.Format.TFT or stage.sequence != 1:
+            raise ValidationError(
+                "Save first-stage TFT seeds; later draws use qualified handoffs."
+            )
+        if stage.published_at:
+            raise ValidationError("The published draw cannot be replaced directly.")
+        entrants = list(
+            competition.entrants.select_for_update()
+            .filter(is_selected=True, status=CompetitionEntrant.Status.ACTIVE)
+            .order_by("pk")
+        )
+        ordered = [e.pk for e in entrants]
+        if not 6 <= len(ordered) <= TFT_MAX_ENTRANTS:
+            raise ValidationError(f"Choose between 6 and {TFT_MAX_ENTRANTS} entrants.")
+        secrets.SystemRandom().shuffle(ordered)
+        registrations = list(
+            Registration.objects.select_for_update()
+            .filter(pk__in=[e.registration_id for e in entrants])
+            .order_by("pk")
+        )
+        if len(registrations) != len(ordered) or any(
+            r.status != Registration.Status.APPROVED
+            or r.tournament_game_id != competition.tournament_game_id
+            for r in registrations
+        ):
+            raise ValidationError(
+                "Every entrant must still be approved for this division."
+            )
+        draw = _persist_stage_draw(stage, ordered, randomized=True)
+        _record_change(
+            competition,
+            actor=actor,
+            kind="draw_saved",
+            private_data={
+                "draw_id": draw.pk,
+                "entrant_order": ordered,
+                "randomized": True,
+                "tft_rotation": _tft_rotation_payload(draw.rotations.get()),
+            },
+        )
+        return draw

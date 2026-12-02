@@ -193,6 +193,10 @@ def _persist_stage_draw(
         from .swiss_commands import _persist_swiss_fixtures
 
         _persist_swiss_fixtures(draw, entries)
+    elif stage.format == Stage.Format.TFT:
+        from .tft_commands import _persist_tft_fixtures
+
+        _persist_tft_fixtures(draw, entries)
     else:
         from .commands import _persist_elimination_fixtures
 
