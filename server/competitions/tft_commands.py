@@ -1,11 +1,12 @@
 """TFT stage setup inside the shared competition lock and revision boundary."""
 
 import secrets
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
+from django.utils import timezone
 
 from config.organizers import require_organizer
 from registrations.models import Registration
@@ -19,6 +20,7 @@ from .command_support import (
 )
 from .models import (
     CompetitionEntrant,
+    GamePlacement,
     Lobby,
     LobbyGame,
     LobbyRotation,
@@ -27,7 +29,17 @@ from .models import (
     StageDraw,
 )
 from .stage_commands import _invalidate_drafts
-from .tft import LOBBY_MAX, TFT_MAX_ENTRANTS, TftFieldError, lobby_sizes, place_seeds
+from .tft import (
+    LOBBY_MAX,
+    TFT_MAX_ENTRANTS,
+    TftFieldError,
+    TftPlacement,
+    TftStanding,
+    lobby_sizes,
+    place_seeds,
+    rank_tft,
+    recorded_placement,
+)
 
 PER_LOBBY_MAX = 5
 POINTS_LENGTH = LOBBY_MAX
@@ -333,3 +345,196 @@ def save_tft_draw(
             },
         )
         return draw
+
+
+def _published_rotations(draw: StageDraw):
+    return draw.rotations.filter(state=LobbyRotation.State.PUBLISHED)
+
+
+def tft_pool_draws(draw: StageDraw) -> list[StageDraw]:
+    pool = [draw]
+    while pool[0].stage.tft_carry_points and pool[0].source_draw_id:
+        pool.insert(0, pool[0].source_draw)
+    return pool
+
+
+def tft_placements(
+    draw: StageDraw, *, overrides: Mapping[int, Mapping[int, int]] | None = None
+) -> tuple[list[TftPlacement], list[tuple[int, int]]]:
+    entry_ids = {e.entrant_id: e.pk for e in draw.entries.all()}
+    placements: list[TftPlacement] = []
+    pool_games: list[tuple[int, int]] = []
+    for pool_draw in tft_pool_draws(draw):
+        stage = pool_draw.stage
+        pool_games += [(stage.sequence, n) for n in range(1, stage.tft_game_count + 1)]
+        games: dict[int, list] = {}
+        for row in GamePlacement.objects.filter(
+            game__lobby__rotation__in=_published_rotations(pool_draw)
+        ).select_related("seat__entry", "game"):
+            games.setdefault(row.game_id, []).append(row)
+        for game_id, rows in games.items():
+            given = (overrides or {}).get(game_id, {})
+            for row in rows:
+                entry_id = entry_ids.get(row.seat.entry.entrant_id)
+                if entry_id is None:
+                    continue
+                recorded = recorded_placement(
+                    given.get(row.seat_id, row.in_game_placement), len(rows)
+                )
+                placements.append(
+                    TftPlacement(
+                        stage.sequence,
+                        row.game.number,
+                        entry_id,
+                        recorded,
+                        stage.tft_points[recorded - 1],
+                        pool_draw.pk != draw.pk,
+                    )
+                )
+    return placements, pool_games
+
+
+def tft_standings(
+    draw: StageDraw, *, overrides: Mapping[int, Mapping[int, int]] | None = None
+) -> list[TftStanding]:
+    seeds = {e.pk: e.seed for e in draw.entries.all()}
+    latest = _published_rotations(draw).order_by("-number").first()
+    if latest:
+        seeds.update(
+            LobbySeat.objects.filter(rotation=latest, vacated_at__isnull=True)
+            .values_list("entry_id", "seed")
+            .iterator()
+        )
+    placements, pool_games = tft_placements(draw, overrides=overrides)
+    return rank_tft(
+        seeds, placements, pool_games, preset=draw.stage.tft_tiebreak_preset
+    )
+
+
+def tft_games_all_recorded(draw: StageDraw) -> bool:
+    rotations = list(_published_rotations(draw))
+    covered = {g for r in rotations for g in range(r.first_game, r.last_game + 1)}
+    return covered == set(range(1, draw.stage.tft_game_count + 1)) and not (
+        LobbyGame.objects.filter(
+            lobby__rotation__in=rotations, recorded_at__isnull=True
+        ).exists()
+    )
+
+
+def tft_eligible_leader(draw: StageDraw) -> int | None:
+    """Entrant id of the first standing whose entrant is still ACTIVE."""
+    active = {
+        e.pk: e.entrant_id
+        for e in draw.entries.filter(entrant__status=CompetitionEntrant.Status.ACTIVE)
+    }
+    return next(
+        (active[s.entry_id] for s in tft_standings(draw) if s.entry_id in active),
+        None,
+    )
+
+
+def update_tft_completion(draw: StageDraw) -> None:
+    stage = draw.stage
+    final = not stage.competition.stages.filter(sequence__gt=stage.sequence).exists()
+    stage.champion_id = None
+    stage.completed_without_champion = False
+    stage.completed_at = None
+    if final and tft_games_all_recorded(draw):
+        stage.status = Stage.Status.COMPLETE
+        stage.champion_id = tft_eligible_leader(draw)
+        stage.completed_without_champion = stage.champion_id is None
+        stage.completed_at = timezone.now()
+    else:
+        # Task 7 adds qualification for a non-final stage; it never completes here.
+        started = LobbyGame.objects.filter(
+            lobby__rotation__in=_published_rotations(draw), recorded_at__isnull=False
+        ).exists()
+        stage.status = Stage.Status.IN_PROGRESS if started else Stage.Status.READY
+    stage.save(
+        update_fields=(
+            "status",
+            "champion",
+            "completed_without_champion",
+            "completed_at",
+        )
+    )
+
+
+def record_tft_game(
+    *, actor, game_id: int, expected_revision: int, placements: Mapping[int, int]
+) -> LobbyGame:
+    require_organizer(actor, "competitions.change_competition")
+    if type(game_id) is not int:
+        raise ValidationError("Choose a game.")
+    competition_id = (
+        LobbyGame.objects.filter(pk=game_id)
+        .values_list("lobby__rotation__draw__stage__competition_id", flat=True)
+        .first()
+    )
+    if competition_id is None:
+        raise ValidationError("Choose a game.")
+    with transaction.atomic():
+        competition = _lock_competition(competition_id)
+        _check_revision(competition, expected_revision)
+        game = (
+            LobbyGame.objects.select_for_update()
+            .select_related("lobby__rotation__draw__stage")
+            .get(pk=game_id)
+        )
+        lobby, rotation = game.lobby, game.lobby.rotation
+        if rotation.state != LobbyRotation.State.PUBLISHED:
+            raise ValidationError(
+                "Only games in the published rotation can be recorded."
+            )
+        if game.recorded_at:
+            raise ValidationError("This game is already recorded.")
+        if (
+            game.number > rotation.first_game
+            and not lobby.games.filter(
+                number=game.number - 1, recorded_at__isnull=False
+            ).exists()
+        ):
+            raise ValidationError("Record the previous game in this lobby first.")
+        seats = {
+            s.pk: s
+            for s in lobby.seats.filter(vacated_at__isnull=True).select_related("entry")
+        }
+        if (
+            not isinstance(placements, Mapping)
+            or set(placements) != set(seats)
+            or any(type(v) is not int for v in placements.values())
+            or sorted(placements.values()) != list(range(1, len(seats) + 1))
+        ):
+            raise ValidationError(
+                f"Place every seated player exactly once, 1 to {len(seats)}."
+            )
+        GamePlacement.objects.bulk_create(
+            GamePlacement(game=game, seat_id=seat_id, in_game_placement=place)
+            for seat_id, place in placements.items()
+        )
+        game.recorded_at = timezone.now()
+        game.save(update_fields=("recorded_at",))
+        draw = rotation.draw
+        update_tft_completion(draw)
+        stage = draw.stage
+        recorded = sorted(
+            (recorded_placement(place, len(seats)), seats[seat_id].entry.entrant_id)
+            for seat_id, place in placements.items()
+        )
+        _record_change(
+            competition,
+            actor=actor,
+            kind="tft_game_recorded",
+            private_data={"game_id": game.pk, "seat_placements": dict(placements)},
+            public_data={
+                "kind": "tft_game_recorded",
+                "stage_id": stage.pk,
+                "lobby_number": lobby.number,
+                "game_number": game.number,
+                "placements": [
+                    {"entrant_id": entrant_id, "recorded": value}
+                    for value, entrant_id in recorded
+                ],
+            },
+        )
+        return game

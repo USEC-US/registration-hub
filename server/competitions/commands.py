@@ -1052,6 +1052,11 @@ def _update_stage_completion(draw: StageDraw) -> None:
 
         update_round_robin_completion(draw)
         return
+    if draw.stage.format == Stage.Format.TFT:
+        from .tft_commands import update_tft_completion
+
+        update_tft_completion(draw)
+        return
     stage = draw.stage
     finals = Match.objects.filter(round__draw=draw)
     if stage.format == Stage.Format.DOUBLE_ELIMINATION:

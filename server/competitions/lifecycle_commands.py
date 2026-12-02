@@ -698,6 +698,8 @@ def _ending_candidates(draw):
     from .swiss_commands import swiss_standings
 
     stage = draw.stage
+    if stage.format == Stage.Format.TFT:
+        return _tft_ending_candidates(draw)
     qualification = stage_qualification(draw)
     entries = list(draw.entries.select_related("entrant__registration"))
     eligibility = entry_eligibility(entries)
@@ -794,6 +796,25 @@ def _ending_candidates(draw):
         else None
     )
     return qualification, reason, champion
+
+
+def _tft_ending_candidates(draw):
+    """An unfinished TFT stage may end early; its final standings leader is the champion."""
+    from .tft import standings_fingerprint
+    from .tft_commands import tft_eligible_leader, tft_games_all_recorded, tft_standings
+
+    if tft_games_all_recorded(draw):
+        raise ValidationError(
+            "Finish viable contests and resolve cutoffs; the locked continuation is still possible."
+        )
+    final = not draw.stage.competition.stages.filter(
+        sequence__gt=draw.stage.sequence
+    ).exists()
+    return (
+        {"fingerprint": standings_fingerprint(tft_standings(draw))},
+        "The remaining TFT games will not be played.",
+        tft_eligible_leader(draw) if final else None,
+    )
 
 
 def _competition_outcome(competition):

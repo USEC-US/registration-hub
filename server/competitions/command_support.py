@@ -205,9 +205,12 @@ def _persist_stage_draw(
 
 
 def _supersede_draws(draws):
-    from .models import Round, StageDraw
+    from .models import LobbyRotation, Round, StageDraw
 
     Round.objects.filter(draw__in=draws).update(state=Round.State.SUPERSEDED)
+    LobbyRotation.objects.filter(draw__in=draws).exclude(
+        state=LobbyRotation.State.SUPERSEDED
+    ).update(state=LobbyRotation.State.SUPERSEDED)
     draws.update(state=StageDraw.State.SUPERSEDED)
 
 
