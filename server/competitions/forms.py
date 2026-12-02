@@ -11,6 +11,7 @@ from .command_support import MAX_ENTRANTS, _validate_series_length
 from .round_robin import DEFAULT_TIEBREAKS
 from .round_robin_commands import group_standings
 from .swiss import DEFAULT_TIEBREAKS as SWISS_DEFAULT_TIEBREAKS
+from .tft import TFT_MAX_ENTRANTS, recorded_placement
 
 TIEBREAK_CHOICES = (
     ("", "No rule"),
@@ -112,14 +113,70 @@ class CompetitionSetupForm(RevisionForm):
         label="Losses to eliminate", required=False, min_value=1, max_value=64
     )
 
+    tft_game_count = forms.IntegerField(
+        label="Games in this stage",
+        required=False,
+        min_value=1,
+        max_value=20,
+        initial=6,
+        help_text="Every lobby plays this many games, 1 to 20.",
+    )
+    tft_reseed_interval = forms.IntegerField(
+        label="Re-seed every N games",
+        required=False,
+        min_value=1,
+        help_text="Leave blank to keep the same lobbies. Must be fewer than the game count.",
+    )
+    tft_placement_method = forms.ChoiceField(
+        label="Seed placement",
+        required=False,
+        choices=Stage.TftPlacementMethod.choices,
+        initial=Stage.TftPlacementMethod.SNAKE,
+    )
+    tft_points = forms.CharField(
+        label="Points for 1st to 8th place",
+        required=False,
+        initial="8, 7, 6, 5, 4, 3, 2, 1",
+        help_text="Eight whole numbers, highest first, separated by commas.",
+    )
+    tft_advancement_mode = forms.ChoiceField(
+        label="How entrants advance",
+        required=False,
+        choices=(("", "None (final stage)"), *Stage.TftAdvancementMode.choices),
+        help_text="Overall takes the top N of the whole stage; per lobby takes the top N (1 to 5) of every lobby and cannot re-seed. Set the number in the advancement field.",
+    )
+    tft_tiebreak_preset = forms.ChoiceField(
+        label="Tiebreak preset",
+        required=False,
+        choices=Stage.TftTiebreakPreset.choices,
+        initial=Stage.TftTiebreakPreset.SIMPLE,
+    )
+    tft_carry_points = forms.BooleanField(
+        label="Carry points from the previous TFT stage", required=False
+    )
+
     def __init__(
-        self, *args, incoming_count=None, is_final=True, group_plans=(), **kwargs
+        self,
+        *args,
+        incoming_count=None,
+        is_final=True,
+        group_plans=(),
+        individual=False,
+        **kwargs,
     ):
         super().__init__(*args, **kwargs)
         self.incoming_count = incoming_count
         self.is_final = is_final
         values = self.data if self.is_bound else self.initial
         format_ = values.get("format", Stage.Format.SINGLE_ELIMINATION)
+        tft = format_ == Stage.Format.TFT
+        if individual:
+            self.fields["format"].choices = [
+                *self.fields["format"].choices,
+                (Stage.Format.TFT, "TFT lobbies"),
+            ]
+        if tft:
+            self.fields["default_series_length"].required = False
         swiss = format_ in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD)
         self.recommended_rounds = (
             (incoming_count - 1).bit_length() if incoming_count else None
@@ -159,6 +216,9 @@ class CompetitionSetupForm(RevisionForm):
             if name != "expected_revision" and name != "stage_sequence"
         ]
         limit = incoming_count or MAX_ENTRANTS
+        advancement_limit = incoming_count or (
+            TFT_MAX_ENTRANTS if tft else MAX_ENTRANTS
+        )
         grouped = (self.data if self.is_bound else self.initial).get(
             "format"
         ) == "ROUND_ROBIN"
@@ -175,7 +235,8 @@ class CompetitionSetupForm(RevisionForm):
                 *(
                     (n, f"Top {n}")
                     for n in range(
-                        2 if format_ == Stage.Format.SWISS_FIXED else 1, limit + 1
+                        2 if format_ == Stage.Format.SWISS_FIXED else 1,
+                        advancement_limit + 1,
                     )
                 ),
             ],
@@ -293,7 +354,7 @@ class CompetitionSetupForm(RevisionForm):
         )
         cleaned["series_mode"] = mode
         length = cleaned.get("default_series_length")
-        if length is not None:
+        if length is not None and format_ != Stage.Format.TFT:
             try:
                 _validate_series_length(mode, length)
             except forms.ValidationError as error:
@@ -324,6 +385,24 @@ class CompetitionSetupForm(RevisionForm):
                 for field in ("win_target", "loss_limit"):
                     if cleaned.get(field) is None:
                         self.add_error(field, "Enter a positive target.")
+        if format_ == Stage.Format.TFT:
+            for name in (
+                "tft_game_count",
+                "tft_placement_method",
+                "tft_tiebreak_preset",
+            ):
+                if not cleaned.get(name):
+                    self.add_error(name, "This field is required for TFT.")
+            try:
+                cleaned["tft_points"] = [
+                    int(part) for part in cleaned.get("tft_points", "").split(",")
+                ]
+            except ValueError:
+                self.add_error(
+                    "tft_points", "Enter eight whole numbers separated by commas."
+                )
+            if not self.is_final and not cleaned.get("tft_advancement_mode"):
+                self.add_error("tft_advancement_mode", "Choose how entrants advance.")
         if format_ == "ROUND_ROBIN":
             for field in ("win_points", "draw_points", "loss_points"):
                 if cleaned.get(field) is None:
@@ -388,6 +467,53 @@ class SwissRoundForm(RevisionForm):
         label="Regenerate the private preview",
         required=False,
         help_text="Explicitly replace an outdated private preview. Earlier previews remain historical.",
+    )
+
+
+class TftGameForm(RevisionForm):
+    """One in-game placement select per seat; the command stays the authority."""
+
+    def __init__(self, *args, seats, points, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.seats = seats
+        count = len(seats)
+        for seat in seats:
+            self.fields[f"seat_{seat.pk}"] = forms.TypedChoiceField(
+                label=f"Seed {seat.seed} · {seat.entry.entrant.display_name}",
+                coerce=int,
+                choices=[
+                    ("", "Choose placement"),
+                    *(
+                        (
+                            n,
+                            f"{n} — recorded {recorded_placement(n, count)}, "
+                            f"{points[recorded_placement(n, count) - 1]} pts",
+                        )
+                        for n in range(1, count + 1)
+                    ),
+                ],
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        values = [cleaned.get(f"seat_{seat.pk}") for seat in self.seats]
+        if None not in values and sorted(values) != list(range(1, len(values) + 1)):
+            raise forms.ValidationError(
+                f"Place every seated player exactly once, 1 to {len(values)}."
+            )
+        if None not in values:
+            cleaned["placements"] = {
+                seat.pk: value for seat, value in zip(self.seats, values, strict=True)
+            }
+        return cleaned
+
+
+class TftMoveForm(RevisionForm):
+    internal_reason = forms.CharField(
+        label="Private organizer reason",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Optional. Only authorized organizers can see this note.",
     )
 
 
