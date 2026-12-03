@@ -14,7 +14,6 @@
 		participant = '',
 		amount,
 		currency,
-		// eslint-disable-next-line no-useless-assignment -- Output binding initializes the parent before the request completes.
 		token = $bindable(''),
 		ready = $bindable(false),
 		errorMessage = ''
