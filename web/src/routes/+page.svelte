@@ -108,6 +108,7 @@
 						</h3>
 						{#if spotlight.description}
 							<p class="mt-3 line-clamp-2 text-sm leading-6 wrap-break-word text-muted-foreground">
+								<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 								{@html spotlight.description}
 							</p>
 						{/if}

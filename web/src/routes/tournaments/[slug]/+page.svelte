@@ -42,6 +42,7 @@
 				</h3>
 				{#if data.tournament.description}
 					<p class="mt-5 max-w-3xl text-base leading-7 text-(--text-muted)">
+						<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 						{@html data.tournament.description}
 					</p>
 				{/if}

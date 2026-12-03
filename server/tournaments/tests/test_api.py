@@ -89,6 +89,32 @@ class PublicTournamentApiTests(APITestCase):
         )
         self.assertTrue(response.data["tournament_games"][0]["is_registration_open"])
 
+    def test_description_html_is_sanitized_but_keeps_formatting(self):
+        self.published.description = (
+            '<p>Join <strong>now</strong><script>alert("x")</script>'
+            '<img src="x" onerror="alert(1)">'
+            '<a href="javascript:alert(1)">bad</a> '
+            '<a href="https://example.com/rules">rules</a></p>'
+        )
+        self.published.save(update_fields=("description",))
+
+        for url in ("/api/tournaments/", "/api/tournaments/usec-summer-2026/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                data = (
+                    response.data[0]
+                    if isinstance(response.data, list)
+                    else response.data
+                )
+                description = data["description"]
+
+                self.assertIn("<strong>now</strong>", description)
+                self.assertIn('href="https://example.com/rules"', description)
+                self.assertNotIn("<script", description)
+                self.assertNotIn("alert", description)
+                self.assertNotIn("onerror", description)
+                self.assertNotIn("javascript:", description)
+
     def test_unpublished_detail_returns_404(self):
         response = self.client.get("/api/tournaments/draft-event/")
 
