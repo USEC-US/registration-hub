@@ -41,7 +41,7 @@ class DivisionRow:
 
 
 def _when(value: datetime) -> str:
-    return date_format(timezone.localtime(value), "SHORT_DATETIME_FORMAT")
+    return date_format(timezone.localtime(value), "DATETIME_FORMAT")
 
 
 _PERMISSIONS = (

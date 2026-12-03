@@ -151,3 +151,17 @@ class DivisionOverviewTests(TestCase):
         with CaptureQueriesContext(connection) as many:
             division_overview([self.tournament], organizer, self.now)
         self.assertEqual(len(many), len(one))
+
+    def test_dates_name_the_month(self):
+        # "12/10/2026" reads as 12 October to day-first readers; name the month.
+        division = self.division(opens_in_days=5)
+        division.registration_opens_at = timezone.make_aware(
+            timezone.datetime(2026, 12, 10, 12, 0)
+        )
+        division.registration_closes_at = division.registration_opens_at + timedelta(
+            days=1
+        )
+        division.save()
+        row = self.row(division)
+        self.assertIn("Dec.", row.window)
+        self.assertNotIn("12/10", row.window)

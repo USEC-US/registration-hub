@@ -38,9 +38,9 @@
         {% endcomponent %}
 
         {% component "unfold/components/card.html" with title="Build a new event" %}
-            <ol class="flex flex-col gap-2 list-decimal pl-5">
+            <ol class="flex flex-col gap-2">
                 {% for step in build_steps %}
-                    <li>{% if step.url %}<a class="text-primary-600 dark:text-primary-500" href="{{ step.url }}">{{ step.label }}</a>{% else %}{{ step.label }}{% endif %}</li>
+                    <li>{{ forloop.counter }}. {% if step.url %}<a class="text-primary-600 dark:text-primary-500" href="{{ step.url }}">{{ step.label }}</a>{% else %}{{ step.label }}{% endif %}</li>
                 {% endfor %}
             </ol>
         {% endcomponent %}
