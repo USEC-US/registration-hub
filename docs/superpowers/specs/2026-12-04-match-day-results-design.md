@@ -1,7 +1,7 @@
 # Match-Day Results Table Design
 
 Date: 2026-12-04
-Status: Draft
+Status: Approved
 
 ## Intent
 
