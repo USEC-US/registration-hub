@@ -20,9 +20,17 @@ run = "uv run ruff check ."
 description = "Format Python code"
 run = "uv run ruff format ."
 
+[tasks."format:check"]
+description = "Check Python code formatting"
+run = "uv run ruff format . --check"
+
 [tasks.test]
 description = "Run Django tests"
-run = "uv run python manage.py test"
+run = "uv run pytest"
+
+[tasks."test:coverage"]
+description = "Run Django tests with code coverage check"
+run = "uv run pytest --cov --cov-report=term-missing:skip-covered"
 
 [tasks.migrate]
 description = "Apply Django migrations"
@@ -31,6 +39,10 @@ run = "uv run python manage.py migrate"
 [tasks.makemigrations]
 description = "Create Django migrations"
 run = "uv run python manage.py makemigrations"
+
+[tasks."migrations:check"]
+description = "Check Django migrations for issues"
+run = "uv run python manage.py makemigrations --check --dry-run"
 
 [tasks.shell]
 description = "Open the Django shell"

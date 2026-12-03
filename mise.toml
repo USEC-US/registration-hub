@@ -55,13 +55,25 @@ run = "mise run -C server lint"
 description = "Format server code"
 run = "mise run -C server format"
 
+[tasks."server:format:check"]
+description = "Check server's code formatting"
+run = "mise run -C server format:check"
+
 [tasks."server:test"]
 description = "Run server tests"
 run = "mise run -C server test"
 
+[tasks."server:test:coverage"]
+description = "Run server tests with code coverage check"
+run = "mise run -C server test:coverage"
+
 [tasks."server:migrate"]
 description = "Apply Django migrations"
 run = "mise run -C server migrate"
+
+[tasks."server:migrations:check"]
+description = "Check Django migrations for any issues"
+run = "mise run -C server migrations:check"
 
 [tasks."server:makemigrations"]
 description = "Create Django migrations"
