@@ -12,6 +12,7 @@ from .admin_workspace import (
     slot_label,
 )
 from .commands import finalize_match
+from .tft_commands import record_tft_game
 from .models import (
     Competition,
     GamePlacement,
@@ -230,6 +231,7 @@ def recorded_rows(draw, user) -> list[dict]:
                 rows.append(
                     {
                         "kind": "tft",
+                        "game_id": game.pk,
                         "label": _game_label(lobby, game),
                         "correct_url": reverse(
                             "admin:competitions_tft_game_correct",
@@ -322,6 +324,57 @@ def record_match_row(
                 side_one_score=side_one_score,
                 side_two_score=side_two_score,
                 winner_position=winner_position,
+            )
+        except ValidationError:
+            current = Competition.objects.values_list("revision", flat=True).get(
+                pk=competition.pk
+            )
+            if attempt or current == competition.revision:
+                raise
+    raise AssertionError("unreachable")
+
+
+def recorded_game_row(draw, game_id: int, user) -> dict | None:
+    return next(
+        (row for row in recorded_rows(draw, user) if row.get("game_id") == game_id),
+        None,
+    )
+
+
+def active_seats(game) -> list[LobbySeat]:
+    return list(
+        game.lobby.seats.filter(vacated_at__isnull=True)
+        .select_related("entry__entrant")
+        .order_by("seed")
+    )
+
+
+def check_tft_row(game_id: int, seat_ids: frozenset[int]) -> LobbyGame:
+    game = LobbyGame.objects.select_related(
+        "lobby__rotation__draw__stage__competition"
+    ).get(pk=game_id)
+    if game.recorded_at is not None:
+        raise RowChanged("This game was already recorded.")
+    if {seat.pk for seat in active_seats(game)} != seat_ids:
+        raise RowChanged(
+            "Players in this lobby changed. Check the placements and save again."
+        )
+    return game
+
+
+def record_tft_row(
+    *, actor, game_id: int, seat_ids: frozenset[int], placements: dict[int, int]
+) -> LobbyGame:
+    """Record against the current revision once the lobby's players still hold."""
+    for attempt in range(2):
+        game = check_tft_row(game_id, seat_ids)
+        competition = game.lobby.rotation.draw.stage.competition
+        try:
+            return record_tft_game(
+                actor=actor,
+                game_id=game_id,
+                expected_revision=competition.revision,
+                placements=placements,
             )
         except ValidationError:
             current = Competition.objects.values_list("revision", flat=True).get(

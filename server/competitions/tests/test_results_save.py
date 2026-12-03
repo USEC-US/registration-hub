@@ -9,7 +9,12 @@ from django.urls import reverse
 from accounts.tests.factories import create_account
 from competitions.commands import finalize_match
 from competitions.models import Competition, Match
-from competitions.tests import test_commands, test_results_tab
+from competitions.tests import (
+    test_commands,
+    test_results_tab,
+    test_tft_checkmate,
+    test_tft_games,
+)
 
 
 class ResultsSaveTests(TestCase):
@@ -201,3 +206,135 @@ class ResultsSaveTests(TestCase):
             )
         )
         self.assertEqual(response.status_code, 405)
+
+
+class TftPostMixin:
+    def _post_game(self, game, places, seats=None, seat_ids=None):
+        seats = seats or self._seats(game)
+        data = {
+            "seats": seat_ids
+            if seat_ids is not None
+            else ",".join(str(seat.pk) for seat in seats)
+        }
+        data.update({f"seat_{seat.pk}": place for seat, place in zip(seats, places)})
+        return self.client.post(
+            reverse(
+                "admin:competitions_results_tft_save",
+                args=[self.competition.pk, game.pk],
+            ),
+            data,
+            HTTP_HX_REQUEST="true",
+        )
+
+
+class ResultsTftSaveTests(TftPostMixin, TestCase):
+    _f = test_tft_games.TftGameTests
+    _registration = _f._registration
+    _competition = _f._competition
+    _tft = _f._tft
+    _revision = _f._revision
+    _published = _f._published
+    _seats = _f._seats
+    _record = _f._record
+    _game = _f._game
+    del _f
+
+    def setUp(self):
+        test_tft_games.TftGameTests.setUp(self)
+        self.client.force_login(self.actor)
+
+    def test_typed_placements_record_the_game_and_show_the_next(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        response = self._post_game(game, range(1, 9))
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertIsNotNone(game.recorded_at)
+        self.assertContains(response, 'id="cw-result-game-%d"' % game.pk)
+        self.assertContains(response, 'id="cw-result-game-%d"' % self._game(draw, 2).pk)
+        self.assertNotContains(
+            response, 'id="cw-result-game-%d"' % self._game(draw, 1, lobby=2).pk
+        )
+
+    def test_duplicate_placement_is_an_error_on_the_block(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        response = self._post_game(game, [1, 1, 3, 4, 5, 6, 7, 8])
+        self.assertContains(response, "Place every seated player exactly once, 1 to 8.")
+        self.assertContains(response, 'value="1"')
+        game.refresh_from_db()
+        self.assertIsNone(game.recorded_at)
+
+    def test_changed_seats_are_refused(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        seats = self._seats(game)
+        response = self._post_game(
+            game,
+            range(1, 8),
+            seats=seats[:7],
+            seat_ids=",".join(str(seat.pk) for seat in seats[:7]),
+        )
+        self.assertContains(response, "Players in this lobby changed")
+        self.assertContains(response, 'name="seat_%d"' % seats[7].pk)
+        game.refresh_from_db()
+        self.assertIsNone(game.recorded_at)
+
+    def test_malformed_seats_value_is_a_row_error(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        response = self._post_game(game, range(1, 9), seat_ids="x")
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertIsNone(game.recorded_at)
+
+    def test_already_recorded_game_is_reported(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        self._record(game)
+        response = self._post_game(game, range(8, 0, -1))
+        self.assertContains(response, "This game was already recorded.")
+
+    def test_change_match_alone_cannot_record_tft(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        organizer = create_account(email="tft-scorer@example.com", is_staff=True)
+        organizer.groups.add(Group.objects.get_or_create(name="Organizers")[0])
+        organizer.user_permissions.set(
+            Permission.objects.filter(
+                codename__in=("view_competition", "view_match", "change_match")
+            )
+        )
+        self.client.force_login(organizer)
+        self.assertEqual(self._post_game(game, range(1, 9)).status_code, 403)
+        game.refresh_from_db()
+        self.assertIsNone(game.recorded_at)
+
+
+class ResultsCheckmateTests(TftPostMixin, TestCase):
+    _f = test_tft_checkmate.CheckmateStageTests
+    _registration = _f._registration
+    _competition = _f._competition
+    _tft = _f._tft
+    _revision = _f._revision
+    _published = _f._published
+    _seats = _f._seats
+    _play = _f._play
+    _game = _f._game
+    _final = _f._final
+    del _f
+
+    def setUp(self):
+        test_tft_checkmate.CheckmateStageTests.setUp(self)
+        self.client.force_login(self.actor)
+
+    def test_checkmate_note_after_deciding_game(self):
+        draw = self._final()
+        self._play(draw, 1)
+        self._play(draw, 2)
+        game = self._game(draw, 3)
+        response = self._post_game(game, range(1, 9))
+        game.refresh_from_db()
+        self.assertIsNotNone(game.recorded_at)
+        self.assertContains(response, 'id="cw-results-note"')
+        self.assertContains(response, "Checkmate decided this stage.")

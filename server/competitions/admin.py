@@ -21,14 +21,19 @@ from tournaments.admin import OrganizerStaffAdmin
 from tournaments.models import TournamentGame
 
 from .admin_results import (
+    active_seats,
+    check_tft_row,
     load_match,
     match_rows,
     ready_game_ids,
     ready_match_ids,
     record_match_row,
+    record_tft_row,
+    recorded_game_row,
     recorded_match_row,
     results_context,
     results_note,
+    tft_blocks,
 )
 from .admin_workspace import (
     correction_display,
@@ -1346,7 +1351,83 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
 
     def results_tft_save_view(self, request, competition_id, game_id):
-        return HttpResponseNotAllowed(["POST"])
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        require_organizer(request.user, "competitions.change_competition")
+        game = get_object_or_404(
+            LobbyGame.objects.select_related("lobby__rotation__draw__stage"),
+            pk=game_id,
+            lobby__rotation__draw__stage__competition_id=competition_id,
+        )
+        draw = game.lobby.rotation.draw
+        before = ready_game_ids(draw)
+        try:
+            seat_ids = frozenset(
+                int(value) for value in request.POST.get("seats", "").split(",")
+            )
+            check_tft_row(game.pk, seat_ids)
+        except ValueError:
+            return self._results_tft_block(
+                request,
+                draw,
+                game.pk,
+                ["This lobby's players could not be read. Refresh and try again."],
+            )
+        except ValidationError as error:
+            return self._results_tft_block(request, draw, game.pk, error.messages)
+        form = TftGameForm(
+            {
+                **request.POST.dict(),
+                "expected_revision": draw.stage.competition.revision,
+            },
+            seats=active_seats(game),
+            points=draw.stage.tft_points,
+        )
+        if not form.is_valid():
+            errors = [e for field in form.errors.values() for e in field]
+            return self._results_tft_block(request, draw, game.pk, errors)
+        try:
+            record_tft_row(
+                actor=request.user,
+                game_id=game.pk,
+                seat_ids=seat_ids,
+                placements=form.cleaned_data["placements"],
+            )
+        except (PermissionDenied, ValidationError) as error:
+            messages_ = (
+                [str(error)] if isinstance(error, PermissionDenied) else error.messages
+            )
+            return self._results_tft_block(request, draw, game.pk, messages_)
+        return self._results_saved(
+            request,
+            draw,
+            game_id=game.pk,
+            recorded=recorded_game_row(draw, game.pk, request.user),
+            new_blocks=tft_blocks(
+                draw, request.user, only=ready_game_ids(draw) - before
+            ),
+        )
+
+    def _results_tft_block(self, request, draw, game_id, errors):
+        """Re-render a lobby from the database, keeping typed placements."""
+        blocks = tft_blocks(draw, request.user, only={game_id})
+        if blocks:
+            block = blocks[0]
+            for seat in block["seats"]:
+                seat["value"] = request.POST.get(f"seat_{seat['id']}", "")
+            return TemplateResponse(
+                request,
+                "admin/competitions/results/tft_block.html",
+                {"block": block, "errors": errors},
+            )
+        return self._results_saved(
+            request,
+            draw,
+            game_id=game_id,
+            recorded=recorded_game_row(draw, game_id, request.user),
+            errors=errors,
+            note=False,
+        )
 
     def tft_game_record_view(self, request, competition_id, game_id):
         competition, game, stage, back = self._tft_game(
