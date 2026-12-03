@@ -837,16 +837,16 @@ def _tft_ending_candidates(draw):
     from .tft import standings_fingerprint
     from .tft_commands import (
         tft_eligible_leader,
-        tft_games_all_recorded,
         tft_outgoing_count,
         tft_qualification,
+        tft_stage_finished,
         tft_standings,
     )
 
     stage = draw.stage
     final = not stage.competition.stages.filter(sequence__gt=stage.sequence).exists()
     reason = "The remaining TFT games will not be played."
-    if tft_games_all_recorded(draw):
+    if tft_stage_finished(draw):
         quota = tft_outgoing_count(stage, draw.entries.count())
         if (
             final

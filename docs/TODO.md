@@ -198,7 +198,8 @@ First usable slice:
   points, fixed-game (BoX) series, cumulative standings, and tiebreakers.
 - [x] Advance configurable Top-N players per lobby or overall to subsequent
   qualification stages and finals, requiring TO confirmation.
-- [ ] Support Checkmate finals with configurable threshold and maximum games:
+- [x] Support Checkmate finals with configurable threshold and maximum games
+  (see the [TFT operating guide](testing/competition-tft.md)):
   - Checked players display above unchecked players, then sort by points.
   - A checked player must finish first in a subsequent game to win.
   - If the game limit is reached without a Checkmate winner, award the title

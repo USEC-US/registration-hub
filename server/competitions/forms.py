@@ -154,6 +154,13 @@ class CompetitionSetupForm(RevisionForm):
     tft_carry_points = forms.BooleanField(
         label="Carry points from the previous TFT stage", required=False
     )
+    tft_checkmate_threshold = forms.IntegerField(
+        label="Checkmate threshold",
+        required=False,
+        min_value=1,
+        max_value=1000,
+        help_text="Leave blank for a points final. When set, a player at or above this many points wins by finishing 1st in a later game; the game count becomes the maximum. Final stage only, one lobby of 8, no re-seeding.",
+    )
 
     def __init__(
         self,
@@ -403,6 +410,11 @@ class CompetitionSetupForm(RevisionForm):
                 )
             if not self.is_final and not cleaned.get("tft_advancement_mode"):
                 self.add_error("tft_advancement_mode", "Choose how entrants advance.")
+            if not self.is_final and cleaned.get("tft_checkmate_threshold"):
+                self.add_error(
+                    "tft_checkmate_threshold",
+                    "Only the final TFT stage can use Checkmate.",
+                )
         if format_ == "ROUND_ROBIN":
             for field in ("win_points", "draw_points", "loss_points"):
                 if cleaned.get(field) is None:

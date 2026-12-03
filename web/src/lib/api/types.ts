@@ -176,6 +176,7 @@ export interface PublicCompetitionTftRules {
 	advancement_count: number | null;
 	tiebreak_preset: 'SIMPLE' | 'RIOT';
 	carry_points: boolean;
+	checkmate_threshold: number | null;
 }
 
 export interface PublicCompetitionTftStanding {
@@ -188,6 +189,8 @@ export interface PublicCompetitionTftStanding {
 	top_fours: number;
 	placements: Array<number | null>;
 	status: 'ACTIVE' | 'QUALIFIED' | 'ELIMINATED' | 'WITHDRAWN' | 'DISQUALIFIED';
+	checked: boolean;
+	checkmate_game: number | null;
 }
 
 export interface PublicCompetitionTftRotation {

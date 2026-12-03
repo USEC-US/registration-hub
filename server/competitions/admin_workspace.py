@@ -381,7 +381,7 @@ def swiss_workspace(draw):
 def tft_workspace(draw, *, actor=None):
     """Read saved lobbies and standings; action links only when an organizer acts."""
     from .tft import LOBBY_MIN, recorded_placement, standings_fingerprint
-    from .tft_commands import preview_tft_move, tft_standings
+    from .tft_commands import preview_tft_move, tft_checkmate, tft_standings
 
     stage = draw.stage
     competition = stage.competition
@@ -390,6 +390,8 @@ def tft_workspace(draw, *, actor=None):
     entrant_names = {e.pk: e.display_name for e in entries.values()}
     standings = tft_standings(draw)
     fingerprint = standings_fingerprint(standings)
+    checkmate = tft_checkmate(draw)
+    threshold = stage.tft_checkmate_threshold
 
     def url(name, *args):
         return reverse(f"admin:competitions_tft_{name}", args=[competition.pk, *args])
@@ -440,7 +442,7 @@ def tft_workspace(draw, *, actor=None):
                         "recorded": recorded,
                         "placements": placements,
                         "record_url": url("game_record", game.pk)
-                        if live and not recorded and previous_recorded
+                        if live and not recorded and previous_recorded and not checkmate
                         else None,
                         "correct_url": url("game_correct", game.pk)
                         if live and recorded
@@ -523,6 +525,7 @@ def tft_workspace(draw, *, actor=None):
                 "name": entries[s.entry_id].display_name,
                 "status": entries[s.entry_id].get_status_display(),
                 "points": s.points,
+                "checked": threshold is not None and s.points >= threshold,
                 "carried_points": s.carried_points,
                 "firsts": s.firsts,
                 "top_fours": s.top_fours,
@@ -533,6 +536,11 @@ def tft_workspace(draw, *, actor=None):
             }
             for s in standings
         ],
+        "checkmate": checkmate
+        and {
+            "name": entries[checkmate[0]].display_name,
+            "game": checkmate[1],
+        },
         "can_generate": can_generate,
         "generate_url": url("rotation_generate", stage.pk)
         if actor and can_generate

@@ -46,7 +46,10 @@ Goals (this slice):
 Non-goals (deferred, in this order of likelihood):
 
 - **Checkmate finals** — next slice, as an option on a final TFT stage
-  (threshold, maximum games). Decided 2026-12-02.
+  (threshold, maximum games). Decided 2026-12-02. Delivered 2026-12-03 as
+  `Stage.tft_checkmate_threshold`: in-game 1st wins (short lobbies too), the
+  threshold uses standings points including carried points, and after a
+  correction the earliest Checkmate decides.
 - **Manual lobby assignment** (organizer swaps seats in a draft rotation
   before publishing) — rare; folded into the Checkmate slice or a third slice
   of its own. Decided 2026-12-02. Until then, seeds stay random per the

@@ -498,5 +498,8 @@
 	"bracket_tft_seat_moved": "Một người chơi đã chuyển từ phòng {from} sang phòng {to}",
 	"bracket_tft_voided_game": "Trận bị hủy: phòng {lobby}, trận {game}",
 	"bracket_tft_stage_points": "Điểm giai đoạn",
-	"bracket_tft_total": "Tổng"
+	"bracket_tft_total": "Tổng",
+	"bracket_tft_checked": "Đã đủ điểm",
+	"bracket_tft_checkmate_win": "Checkmate · trận {game}",
+	"bracket_tft_checkmate_rule": "Checkmate: người chơi đạt từ {threshold} điểm trở lên sẽ được đánh dấu và vô địch khi về hạng 1 ở một trận sau đó. Nếu không ai làm được trong {games} trận, điểm số sẽ quyết định."
 }

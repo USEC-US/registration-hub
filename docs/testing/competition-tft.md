@@ -1,6 +1,6 @@
 # Operating and testing TFT competitions
 
-TFT stages play 8-player lobbies scored by placement points instead of head-to-head matches. This guide covers the first slice from the [engine design](../superpowers/specs/2026-12-02-tft-engine-design.md) and the [seeding design](../superpowers/specs/2026-12-02-tft-seeding-design.md): individual (solo) divisions only, any number of ordered TFT stages, and a points-decided final that names the champion. Checkmate finals are not part of this slice.
+TFT stages play 8-player lobbies scored by placement points instead of head-to-head matches. This guide covers the first slice from the [engine design](../superpowers/specs/2026-12-02-tft-engine-design.md) and the [seeding design](../superpowers/specs/2026-12-02-tft-seeding-design.md): individual (solo) divisions only, any number of ordered TFT stages, and a final that names the champion by points or by Checkmate.
 
 ## Rules in brief
 
@@ -9,6 +9,7 @@ TFT stages play 8-player lobbies scored by placement points instead of head-to-h
 - Stage settings: game count (1–20), optional re-seed interval R (fewer than the game count), snake or stacked seed placement, an eight-value points table (default 8 to 1), Top-N advancement overall or per lobby, tiebreak preset (Simple or Riot) and carried points from a preceding TFT stage.
 - Per-lobby advancement cannot be combined with re-seeding between games.
 - The last stage has no advancement; once every game is recorded it declares the champion from the standings.
+- **Checkmate** (optional, final stage only): set a threshold and the game count becomes the maximum. The stage needs exactly 8 players in one lobby and no re-seeding. A player whose standings points (carried points included) are at or above the threshold before a game is *checked*; a checked player who finishes that game in-game 1st wins at once and the stage completes. The game where a player crosses the threshold does not count. In a short lobby (after a withdrawal) in-game 1st still counts, although it scores as recorded 2nd. If nobody checkmates within the maximum, points and the tiebreak preset decide. The Checkmate winner ranks 1st; everyone else stays in points order, and checked players are always above unchecked ones because points only grow.
 - Rotation 1 is a saved random draw. With R set, rotation N+1 is seeded from current standings after every game of rotation N is recorded, as a private preview that is published separately.
 - The organizer UI is English. Public lobbies, standings, status labels and Changes are English and Vietnamese.
 
@@ -20,8 +21,8 @@ TFT stages play 8-player lobbies scored by placement points instead of head-to-h
 4. **Re-seed.** When every game of the current rotation is recorded, **Generate next TFT rotation** seeds the next rotation from standings as a private preview (regenerating replaces an unpublished preview). **Publish saved TFT rotation** makes it current. A stale preview, or one containing an ineligible player, must be regenerated.
 5. **No-shows and withdrawals.** Withdraw or disqualify the entrant from the Entrants tab. The published rotation is never redrawn: the lobby plays short, and the entrant is excluded from the next re-seed. If a lobby falls below 6 players before its next game, its card offers **Move a player here**, a single targeted move of the lowest-seeded player in the largest lobby (only when that lobby has 7 or more players). Review and confirm it with an optional private reason; the move is never automatic and may be declined.
 6. **Handoff.** When the stage is complete and its cutoff resolves, select the next stage and **Generate next stage draw**. Qualifiers are ordered by stage standing (per-lobby stages: lobby rank first, then standing), become the next stage's seeds and are placed with its own method. Review, then **Publish saved draw**. A mismatch between qualifiers and the quota blocks generation with an explanation.
-7. **Final and champion.** Record the final's games the same way. After the last game the stage completes and the champion is the top of the standings (Riot tiebreaks, carried points included when configured).
-8. **Corrections.** Open **Correct game** on a recorded game, change the placements and **Preview correction**. The impact screen lists standings changes, rotations to be regenerated, qualification and champion changes and games reset in downstream draws. Enter a private reason and **Confirm correction**. Played rotations keep their lobbies; standings, later seeds, qualification and the champion are recalculated. Public Changes shows that the game was corrected (never the reason).
+7. **Final and champion.** Record the final's games the same way. After the last game the stage completes and the champion is the top of the standings (Riot tiebreaks, carried points included when configured). On a Checkmate final the standings mark checked players, a notice names the winner and game, and no further games can be recorded once someone checkmates.
+8. **Corrections.** Open **Correct game** on a recorded game, change the placements and **Preview correction**. The impact screen lists standings changes, rotations to be regenerated, qualification and champion changes and games reset in downstream draws. Enter a private reason and **Confirm correction**. Played rotations keep their lobbies; standings, later seeds, qualification and the champion are recalculated. On a Checkmate final a correction can undo the Checkmate (the stage reopens and play continues) or create an earlier one; the earliest Checkmate always decides, and games recorded after it stay in history and in the points. Public Changes shows that the game was corrected (never the reason).
 
 ## Synthetic browser fixture
 
@@ -65,7 +66,7 @@ pnpm lint
 
 ## Known limits
 
-- **Checkmate finals** (threshold and game cap) and **manual lobby assignment** are deferred. Lobbies are placed from a saved random seed order, snake or stacked.
+- **Manual lobby assignment** is deferred. Lobbies are placed from a saved random seed order, snake or stacked.
 - **Split advancement** (taking different Top-N counts from different lobbies of one overall pool) is deferred; advancement is overall Top-N or per-lobby Top-N.
 - Waitlist and replacement of a vacated seat is outside this slice; a vacated seat is played short, or one targeted move is offered.
 - The organizer interface is English; organizer Vietnamese is future work.

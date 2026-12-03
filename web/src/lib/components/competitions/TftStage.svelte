@@ -103,6 +103,11 @@
 							<Badge variant={row.status === 'QUALIFIED' ? 'default' : 'outline'}>
 								{statusLabel(row.status)}
 							</Badge>
+							{#if row.checkmate_game}
+								<Badge>{m.bracket_tft_checkmate_win({ game: row.checkmate_game })}</Badge>
+							{:else if row.checked}
+								<Badge variant="secondary">{m.bracket_tft_checked()}</Badge>
+							{/if}
 						</td>
 					</tr>{/each}
 			</tbody>
@@ -112,7 +117,13 @@
 			{rules.tiebreak_preset === 'RIOT'
 				? m.bracket_tft_tiebreak_riot()
 				: m.bracket_tft_tiebreak_simple()}
-		</p>{/if}
+		</p>
+		{#if rules.checkmate_threshold !== null}<p class="text-sm text-muted-foreground">
+				{m.bracket_tft_checkmate_rule({
+					threshold: rules.checkmate_threshold,
+					games: rules.game_count
+				})}
+			</p>{/if}{/if}
 </section>
 
 <section class="flex min-w-0 flex-col gap-6" aria-labelledby="tft-lobbies-heading">

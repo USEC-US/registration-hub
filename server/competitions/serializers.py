@@ -315,6 +315,7 @@ class PublicStageSerializer(serializers.Serializer):
             "advancement_count": obj.advancement_count,
             "tiebreak_preset": obj.tft_tiebreak_preset,
             "carry_points": obj.tft_carry_points,
+            "checkmate_threshold": obj.tft_checkmate_threshold,
         }
 
     def get_tft_standings(self, obj):
@@ -334,6 +335,13 @@ class PublicStageSerializer(serializers.Serializer):
             return "ELIMINATED" if resolved else "ACTIVE"
 
         games = obj.tft_game_count
+        threshold = obj.tft_checkmate_threshold
+        # Only a checkmate stage pays for this lookup.
+        checkmate = None
+        if threshold is not None:
+            from .tft_commands import tft_checkmate
+
+            checkmate = tft_checkmate(draw)
         return [
             {
                 "rank": row.rank,
@@ -345,6 +353,10 @@ class PublicStageSerializer(serializers.Serializer):
                 "top_fours": row.top_fours,
                 "placements": list(row.placements[-games:]),
                 "status": status(row.entry_id),
+                "checked": threshold is not None and row.points >= threshold,
+                "checkmate_game": checkmate[1]
+                if checkmate and checkmate[0] == row.entry_id
+                else None,
             }
             for row in standings
         ]
