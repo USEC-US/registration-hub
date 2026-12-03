@@ -21,12 +21,12 @@ from competitions.stage_commands import (
     set_stage_groups,
     validate_stage_plan,
 )
-from competitions.tests.test_commands import CompetitionCommandTests
+from competitions.tests import test_commands
 
 
 class SwissPlanTests(TestCase):
-    setUp = CompetitionCommandTests.setUp
-    _registration = CompetitionCommandTests._registration
+    setUp = test_commands.CompetitionCommandTests.setUp
+    _registration = test_commands.CompetitionCommandTests._registration
 
     def _competition(self, count=8):
         self.competition = create_competition(

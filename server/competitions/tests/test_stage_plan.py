@@ -16,12 +16,12 @@ from competitions.round_robin_commands import (
     configure_round_robin,
     save_round_robin_draw,
 )
-from competitions.tests.test_commands import CompetitionCommandTests
+from competitions.tests import test_commands
 
 
 class StagePlanTests(TestCase):
-    setUp = CompetitionCommandTests.setUp
-    _registration = CompetitionCommandTests._registration
+    setUp = test_commands.CompetitionCommandTests.setUp
+    _registration = test_commands.CompetitionCommandTests._registration
 
     def _configure(self, sizes, quotas):
         from competitions.stage_commands import set_stage_groups

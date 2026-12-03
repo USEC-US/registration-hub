@@ -19,7 +19,6 @@
 
 	// This binding publishes selections to the parent; it is intentionally write-only here.
 	let {
-		// eslint-disable-next-line no-useless-assignment
 		choice = $bindable(),
 		error,
 		initialLabel = '',

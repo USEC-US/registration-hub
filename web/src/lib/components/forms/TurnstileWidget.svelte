@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
+	import { m } from '$lib/paraglide/messages';
 	import { getTurnstileSiteKey, type TurnstileAction } from '$lib/turnstile/config';
-	import * as m from '$lib/paraglide/messages';
 	import { onMount } from 'svelte';
 
 	export const DEVELOPMENT_TURNSTILE_BYPASS_TOKEN = 'development-turnstile-bypass';
@@ -12,7 +12,6 @@
 	}
 
 	// The parent reads the token through this binding.
-	// eslint-disable-next-line no-useless-assignment
 	let { action, token = $bindable('') }: Props = $props();
 	let container: HTMLDivElement | null = $state(null);
 	let siteKey = $state('');

@@ -43,3 +43,7 @@ run = "pnpm --filter @hcmusec-tnmt-registration/web run test:unit"
 [tasks."test:e2e"]
 description = "Run web end-to-end tests"
 run = "pnpm --filter @hcmusec-tnmt-registration/web run test:e2e"
+
+[tasks."test:unit:coverage"]
+description = "Run web tests with code coverage"
+run = "pnpm --filter @hcmusec-tnmt-registration/web run test:unit:coverage"

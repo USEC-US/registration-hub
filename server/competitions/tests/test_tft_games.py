@@ -13,17 +13,17 @@ from competitions.models import (
     Stage,
     StageDraw,
 )
-from competitions.tests.test_commands import CompetitionCommandTests
-from competitions.tests.test_tft_plan import TftPlanTests
+from competitions.tests import test_commands
+from competitions.tests import test_tft_plan
 from competitions.tft_commands import record_tft_game, tft_standings
 from competitions.tft_commands import tft_pool_draws
 
 
 class TftGameTests(TestCase):
-    setUp = CompetitionCommandTests.setUp
-    _registration = CompetitionCommandTests._registration
-    _competition = TftPlanTests._competition
-    _tft = TftPlanTests._tft
+    setUp = test_commands.CompetitionCommandTests.setUp
+    _registration = test_commands.CompetitionCommandTests._registration
+    _competition = test_tft_plan.TftPlanTests._competition
+    _tft = test_tft_plan.TftPlanTests._tft
 
     def _revision(self):
         self.competition.refresh_from_db()
