@@ -1,0 +1,99 @@
+name: CI Pipeline
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:                       # just a label
+        image: postgres:18            # same image as compose.yaml
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: registration_hub
+        ports:
+          - 5432:5432                 # runner's localhost:5432 → container
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_NAME: registration_hub
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: localhost
+      SECRET_KEY: ci-only-not-a-secret
+      TURNSTILE_SECRET_KEY: ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('server/uv.lock') }}
+
+      - name: Collect static files
+        working-directory: server
+        run: uv run python manage.py collectstatic --noinput -v0
+
+      - name: Install server dependencies
+        run: mise run //server:install
+      - name: Lint server project
+        run: mise run //server:lint
+      - name: Check formatting of the server project
+        run: mise run //server:format:check
+      - name: Check for missing migrations
+        run: mise run server:migrations:check
+
+      - name: Run web tests with coverage
+        shell: bash
+        run: |
+          mise run server:test:coverage | tee coverage.txt
+          { echo '### Server coverage'; echo '```'; cat coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+
+      - name: Get pnpm's store path
+        id: get-pnpm-store
+        shell: bash
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.get-pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install web dependencies
+        run: mise run //web:install
+      - name: Install Chromium for browser tests
+        run: pnpm --filter @hcmusec-tnmt-registration/web exec playwright install --with-deps chromium
+
+      - name: Lint web project
+        run: mise run //web:lint
+      - name: Type-check the web project via Svelte-check
+        run: mise run //web:check
+
+      - name: Tests with coverage
+        shell: bash
+        run: |
+          mise run web:test:unit:coverage | tee coverage.txt
+          { echo '### Web coverage'; echo '```'; cat coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
