@@ -18,8 +18,6 @@ from registrations.models import Registration
 
 from .models import Tournament, TournamentGame
 
-_TO_REVIEW = REGISTRATIONS_TO_REVIEW_QUERY["status__in"].split(",")
-
 
 @dataclass(frozen=True)
 class NextStep:
@@ -117,7 +115,8 @@ def division_overview(
         .prefetch_related("competition__stages")
         .annotate(
             _to_review=Count(
-                "registrations", filter=Q(registrations__status__in=_TO_REVIEW)
+                "registrations",
+                filter=Q(registrations__status__in=Registration.review_statuses()),
             ),
             _approved=Count(
                 "registrations",

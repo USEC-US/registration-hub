@@ -62,6 +62,10 @@ class Registration(models.Model):
     def active_statuses(cls) -> tuple[str, ...]:
         return (cls.Status.SUBMITTED, cls.Status.UNDER_REVIEW, cls.Status.APPROVED)
 
+    @classmethod
+    def review_statuses(cls) -> tuple[str, ...]:
+        return (cls.Status.SUBMITTED, cls.Status.UNDER_REVIEW)
+
     def __str__(self) -> str:
         return f"Registration #{self.pk} ({self.team_name or 'individual'})"
 

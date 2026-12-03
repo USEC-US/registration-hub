@@ -4,10 +4,11 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.utils import timezone
 
 from accounts.tests.factories import create_account
-from config.admin_navigation import registrations_badge
+from config.admin_navigation import REGISTRATIONS_TO_REVIEW_QUERY, registrations_badge
 from registrations.models import Registration
 from tournaments.models import Game, Tournament, TournamentGame
 
@@ -107,7 +108,8 @@ class RegistrationsBadgeTests(TestCase):
         make_registrations(Registration.Status.APPROVED)
         self.assertIsNone(registrations_badge(self.request))
 
-    def test_registration_list_accepts_the_review_filter(self):
+    def test_review_filter_is_visible_and_clearable(self):
+        # A hidden URL filter made "Approved" show an empty list with no way out.
         make_registrations(
             Registration.Status.SUBMITTED,
             Registration.Status.UNDER_REVIEW,
@@ -116,7 +118,10 @@ class RegistrationsBadgeTests(TestCase):
         self.client.force_login(self.request.user)
         response = self.client.get(
             reverse("admin:registrations_registration_changelist")
-            + "?status__in=SUBMITTED,UNDER_REVIEW"
+            + "?"
+            + urlencode(REGISTRATIONS_TO_REVIEW_QUERY)
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["cl"].result_count, 2)
+        changelist = response.context["cl"]
+        self.assertEqual(changelist.result_count, 2)
+        self.assertTrue(changelist.has_active_filters)

@@ -19,7 +19,7 @@ from registrations.models import (
 )
 from tournaments.models import Game, Tournament
 
-REGISTRATIONS_TO_REVIEW_QUERY = {"status__in": "SUBMITTED,UNDER_REVIEW"}
+REGISTRATIONS_TO_REVIEW_QUERY = {"review": "waiting"}
 
 
 def can_view(model) -> Callable[[HttpRequest], bool]:
@@ -38,7 +38,7 @@ def is_superuser(request: HttpRequest) -> bool:
 
 def registrations_badge(request: HttpRequest) -> int | None:
     count = Registration.objects.filter(
-        status__in=REGISTRATIONS_TO_REVIEW_QUERY["status__in"].split(",")
+        status__in=Registration.review_statuses()
     ).count()
     return count or None
 

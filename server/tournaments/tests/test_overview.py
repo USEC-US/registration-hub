@@ -56,7 +56,7 @@ class DivisionOverviewTests(TestCase):
         step = self.row(division).next_step
         self.assertEqual(step.label, "Review registrations (2)")
         self.assertIn(f"tournament_game__id__exact={division.pk}", step.url)
-        self.assertIn("status__in=SUBMITTED%2CUNDER_REVIEW", step.url)
+        self.assertIn("review=waiting", step.url)
 
     def test_create_bracket_once_window_opened_and_nothing_waits(self):
         division = self.division(statuses=(S.APPROVED,))

@@ -234,6 +234,19 @@ class PaymentSettingsAdmin(ModelAdmin):
         return False
 
 
+class ReviewFilter(admin.SimpleListFilter):
+    title = "review"
+    parameter_name = "review"
+
+    def lookups(self, request, model_admin):
+        return (("waiting", "Waiting for review"),)
+
+    def queryset(self, request, queryset):
+        if self.value() == "waiting":
+            return queryset.filter(status__in=Registration.review_statuses())
+        return queryset
+
+
 @admin.register(Registration)
 class RegistrationAdmin(GuardedReadOnlyAdmin):
     list_display = (
@@ -249,6 +262,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         "submitted_at",
     )
     list_filter = (
+        ReviewFilter,
         "status",
         "submitter_role",
         "tournament_game__tournament",
