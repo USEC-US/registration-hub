@@ -790,6 +790,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9c/03/850bffad2b581c440ca51c039d74504d5a422c94bda0bdb8a8ba5068d48b/pytest_django-4.14.0-py3-none-any.whl", hash = "sha256:c533b08d89cc675efcd5398eea270b34547e35f9a3608e2c9748dd88428ea187", size = 27067, upload-time = "2026-08-10T14:13:06.998Z" },
 ]
 
+[package.optional-dependencies]
+django = [
+    { name = "django" },
+]
+
 [[package]]
 name = "pytest-xdist"
 version = "3.8.0"
@@ -1040,7 +1045,7 @@ dependencies = [
 dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
-    { name = "pytest-django" },
+    { name = "pytest-django", extra = ["django"] },
     { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "zxing-cpp" },
@@ -1078,7 +1083,7 @@ requires-dist = [
 dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "pytest-django", specifier = ">=4.14.0" },
+    { name = "pytest-django", extras = ["django"], specifier = ">=4.14.0" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff", specifier = ">=0.15.21" },
     { name = "zxing-cpp", specifier = ">=3.1.1" },
