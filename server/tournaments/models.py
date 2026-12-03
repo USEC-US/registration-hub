@@ -86,6 +86,8 @@ class TournamentGame(models.Model):
     fee_currency = models.CharField(max_length=3, default="VND")
 
     class Meta:
+        verbose_name = "division"
+        verbose_name_plural = "divisions"
         constraints = [
             models.UniqueConstraint(
                 fields=("tournament", "game"),

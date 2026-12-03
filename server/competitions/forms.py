@@ -25,7 +25,7 @@ TIEBREAK_CHOICES = (
 
 class NewCompetitionForm(forms.Form):
     tournament_game = forms.ModelChoiceField(
-        label="Tournament division",
+        label="Division",
         queryset=TournamentGame.objects.none(),
         help_text="Choose the tournament and game whose approved entrants will compete.",
     )
