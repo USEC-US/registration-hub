@@ -27,66 +27,6 @@ from tournaments.models import Game, Tournament, TournamentGame
 
 @override_settings(DEBUG=True)
 class SeedDevDataCommandTests(TestCase):
-    def test_lifecycle_seed_retains_ids_results_and_private_history(self):
-        from competitions.models import ChangeSet
-
-        self.run_seed()
-        competitions = Competition.objects.filter(
-            tournament_game__tournament__slug="dev-usec-lifecycle"
-        ).order_by("tournament_game__game__slug")
-        self.assertEqual(competitions.count(), 3)
-        self.assertEqual(
-            [c.ended_at is not None for c in competitions], [True, False, False]
-        )
-        matches = Match.objects.filter(round__draw__stage__competition__in=competitions)
-        snapshot = list(matches.order_by("pk").values())
-        history = list(
-            ChangeSet.objects.filter(competition__in=competitions)
-            .order_by("pk")
-            .values()
-        )
-        self.assertTrue(
-            matches.filter(round__draw__state="SUPERSEDED", outcome="PLAYED").exists()
-        )
-        removed = competitions.get(tournament_game__game__slug="lifecycle-removal")
-        self.assertTrue(
-            removed.entrants.filter(
-                status="WITHDRAWN", removal_change__isnull=False
-            ).exists()
-        )
-        reopened = competitions.get(tournament_game__game__slug="lifecycle-reopened")
-        self.assertFalse(
-            reopened.stages.get(sequence=2).draws.filter(state="PUBLISHED").exists()
-        )
-        client = APIClient()
-        for competition in competitions:
-            response = client.get(
-                f"/api/tournament-games/{competition.tournament_game_id}/competition/"
-            )
-            self.assertEqual(response.status_code, 200)
-            self.assertNotIn("PRIVATE-LIFECYCLE", str(response.data))
-            self.assertNotIn("@example.invalid", str(response.data))
-            changes = client.get(
-                f"/api/tournament-games/{competition.tournament_game_id}/competition/changes/"
-            )
-            self.assertEqual(changes.status_code, 200)
-            self.assertNotIn("PRIVATE-LIFECYCLE", str(changes.data))
-            self.assertNotIn("internal_reason", str(changes.data))
-            self.assertNotIn("private_data", str(changes.data))
-        self.assertTrue(
-            any("PRIVATE-LIFECYCLE" in event["internal_reason"] for event in history)
-        )
-        self.run_seed()
-        self.assertEqual(list(matches.order_by("pk").values()), snapshot)
-        self.assertEqual(
-            list(
-                ChangeSet.objects.filter(competition__in=competitions)
-                .order_by("pk")
-                .values()
-            ),
-            history,
-        )
-
     def test_seed_preserves_existing_payment_configuration_on_reruns(self):
         for enabled in (False, True):
             with self.subTest(enabled=enabled):
@@ -187,8 +127,140 @@ class SeedDevDataCommandTests(TestCase):
             get_user_model().objects.filter(email="player@email.com").exists()
         )
 
+    def test_seed_failure_rolls_back_bootstrap_accounts_and_catalog(self):
+        with patch(
+            "registrations.dev_seed._rebuild_registrations",
+            side_effect=ValidationError("forced failure"),
+        ):
+            with self.assertRaises(CommandError):
+                self.run_seed()
+
+        self.assertFalse(
+            get_user_model()
+            .objects.filter(
+                email__in=(
+                    "player@email.com",
+                    "organizer@email.com",
+                    "admin@email.com",
+                )
+            )
+            .exists()
+        )
+        self.assertFalse(Group.objects.filter(name="Organizers").exists())
+        self.assertFalse(
+            Game.objects.filter(
+                slug__in=(
+                    "valorant",
+                    "chess",
+                    "counter-strike-2",
+                    "league-of-legends",
+                    "rocket-league",
+                    "ea-sports-fc",
+                    "arena-of-valor",
+                )
+            ).exists()
+        )
+        self.assertFalse(
+            Tournament.objects.filter(
+                slug__in=(
+                    "dev-usec-current",
+                    "dev-usec-archive",
+                    "dev-usec-draft",
+                    "dev-sponsor-open",
+                    "dev-sponsor-arena",
+                    "dev-sponsor-expired",
+                    "dev-fpt-shop-uni-tour-2026",
+                )
+            ).exists()
+        )
+        self.assertFalse(Institution.objects.exists())
+
+
+@override_settings(DEBUG=True)
+class SeededDevDataCommandTests(TestCase):
+    """Seeds once per class; each test starts from that state (rolled back after)."""
+
+    @classmethod
+    def setUpClass(cls):
+        media = TemporaryDirectory()
+        cls.addClassCleanup(media.cleanup)
+        media_settings = override_settings(MEDIA_ROOT=media.name)
+        media_settings.enable()
+        cls.addClassCleanup(media_settings.disable)
+        super().setUpClass()
+
+    @classmethod
+    def setUpTestData(cls):
+        output = StringIO()
+        call_command("seed_dev_data", stdout=output)
+        cls.seed_output = output.getvalue()
+
+    def run_seed(self, **options) -> str:
+        output = StringIO()
+        call_command("seed_dev_data", stdout=output, **options)
+        return output.getvalue()
+
+    def test_lifecycle_seed_retains_ids_results_and_private_history(self):
+        from competitions.models import ChangeSet
+
+        competitions = Competition.objects.filter(
+            tournament_game__tournament__slug="dev-usec-lifecycle"
+        ).order_by("tournament_game__game__slug")
+        self.assertEqual(competitions.count(), 3)
+        self.assertEqual(
+            [c.ended_at is not None for c in competitions], [True, False, False]
+        )
+        matches = Match.objects.filter(round__draw__stage__competition__in=competitions)
+        snapshot = list(matches.order_by("pk").values())
+        history = list(
+            ChangeSet.objects.filter(competition__in=competitions)
+            .order_by("pk")
+            .values()
+        )
+        self.assertTrue(
+            matches.filter(round__draw__state="SUPERSEDED", outcome="PLAYED").exists()
+        )
+        removed = competitions.get(tournament_game__game__slug="lifecycle-removal")
+        self.assertTrue(
+            removed.entrants.filter(
+                status="WITHDRAWN", removal_change__isnull=False
+            ).exists()
+        )
+        reopened = competitions.get(tournament_game__game__slug="lifecycle-reopened")
+        self.assertFalse(
+            reopened.stages.get(sequence=2).draws.filter(state="PUBLISHED").exists()
+        )
+        client = APIClient()
+        for competition in competitions:
+            response = client.get(
+                f"/api/tournament-games/{competition.tournament_game_id}/competition/"
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("PRIVATE-LIFECYCLE", str(response.data))
+            self.assertNotIn("@example.invalid", str(response.data))
+            changes = client.get(
+                f"/api/tournament-games/{competition.tournament_game_id}/competition/changes/"
+            )
+            self.assertEqual(changes.status_code, 200)
+            self.assertNotIn("PRIVATE-LIFECYCLE", str(changes.data))
+            self.assertNotIn("internal_reason", str(changes.data))
+            self.assertNotIn("private_data", str(changes.data))
+        self.assertTrue(
+            any("PRIVATE-LIFECYCLE" in event["internal_reason"] for event in history)
+        )
+        self.run_seed()
+        self.assertEqual(list(matches.order_by("pk").values()), snapshot)
+        self.assertEqual(
+            list(
+                ChangeSet.objects.filter(competition__in=competitions)
+                .order_by("pk")
+                .values()
+            ),
+            history,
+        )
+
     def test_command_creates_documented_accounts_and_permissions(self):
-        output = self.run_seed()
+        output = self.seed_output
         user_model = get_user_model()
 
         player = user_model.objects.get(email="player@email.com")
@@ -250,7 +322,6 @@ class SeedDevDataCommandTests(TestCase):
         self.assertIn("Admin: admin@email.com / admin@123", output)
 
     def test_command_seeds_public_availability_and_hides_draft(self):
-        self.run_seed()
         client = APIClient()
 
         list_response = client.get("/api/tournaments/")
@@ -300,7 +371,7 @@ class SeedDevDataCommandTests(TestCase):
         self.assertFalse(Tournament.objects.get(slug="dev-usec-draft").is_published)
 
     def test_command_seeds_sponsor_bracket_fixtures(self):
-        output = self.run_seed()
+        output = self.seed_output
         now = timezone.now()
         tournaments = {
             tournament.slug: tournament
@@ -390,7 +461,7 @@ class SeedDevDataCommandTests(TestCase):
         )
 
     def test_fpt_shop_uni_tour_fixture_matches_workbook_bracket_shape(self):
-        output = self.run_seed()
+        output = self.seed_output
         self.run_seed()
         tournament = Tournament.objects.get(slug="dev-fpt-shop-uni-tour-2026")
         division = TournamentGame.objects.get(
@@ -447,7 +518,7 @@ class SeedDevDataCommandTests(TestCase):
         )
 
     def test_command_seeds_one_rerunnable_published_bracket(self):
-        output = self.run_seed()
+        output = self.seed_output
         self.run_seed()
         competition = Competition.objects.get(
             tournament_game__tournament__slug="dev-usec-current",
@@ -473,7 +544,6 @@ class SeedDevDataCommandTests(TestCase):
         self.assertEqual(len(response.data["stages"][0]["entries"]), 5)
 
     def test_double_elimination_fixtures_are_published_valid_and_stable(self):
-        self.run_seed()
         competitions = Competition.objects.filter(
             tournament_game__tournament__slug="dev-usec-double-elimination"
         ).order_by("tournament_game__game__slug")
@@ -549,7 +619,7 @@ class SeedDevDataCommandTests(TestCase):
             self.assertNotIn("@example.invalid", str(response.data))
 
     def test_command_seeds_registration_status_payment_and_timeline_matrix(self):
-        output = self.run_seed()
+        output = self.seed_output
         player = get_user_model().objects.get(email="player@email.com")
         registrations = {
             registration.tournament_game.game.slug: registration
@@ -664,7 +734,6 @@ class SeedDevDataCommandTests(TestCase):
         )
 
     def test_rerun_restores_seed_owned_data_and_preserves_unrelated_records(self):
-        self.run_seed()
         user_model = get_user_model()
         player = user_model.objects.get(email="player@email.com")
         organizers = Group.objects.get(name="Organizers")
@@ -799,61 +868,12 @@ class SeedDevDataCommandTests(TestCase):
         )
         self.assertTrue(Tournament.objects.filter(pk=outsider_tournament.pk).exists())
 
-    def test_seed_failure_rolls_back_bootstrap_accounts_and_catalog(self):
-        with patch(
-            "registrations.dev_seed._rebuild_registrations",
-            side_effect=ValidationError("forced failure"),
-        ):
-            with self.assertRaises(CommandError):
-                self.run_seed()
-
-        self.assertFalse(
-            get_user_model()
-            .objects.filter(
-                email__in=(
-                    "player@email.com",
-                    "organizer@email.com",
-                    "admin@email.com",
-                )
-            )
-            .exists()
-        )
-        self.assertFalse(Group.objects.filter(name="Organizers").exists())
-        self.assertFalse(
-            Game.objects.filter(
-                slug__in=(
-                    "valorant",
-                    "chess",
-                    "counter-strike-2",
-                    "league-of-legends",
-                    "rocket-league",
-                    "ea-sports-fc",
-                    "arena-of-valor",
-                )
-            ).exists()
-        )
-        self.assertFalse(
-            Tournament.objects.filter(
-                slug__in=(
-                    "dev-usec-current",
-                    "dev-usec-archive",
-                    "dev-usec-draft",
-                    "dev-sponsor-open",
-                    "dev-sponsor-arena",
-                    "dev-sponsor-expired",
-                    "dev-fpt-shop-uni-tour-2026",
-                )
-            ).exists()
-        )
-        self.assertFalse(Institution.objects.exists())
-
     def test_round_robin_fixtures_preserve_schedules_results_and_tie_history_on_rerun(
         self,
     ):
         from collections import Counter
         from competitions.models import TieResolution
 
-        self.run_seed()
         stages = Stage.objects.filter(
             competition__tournament_game__tournament__slug="dev-usec-round-robin"
         ).order_by("pk")
@@ -910,7 +930,6 @@ class SeedDevDataCommandTests(TestCase):
             )
 
     def test_multi_stage_seed_preserves_published_draws_and_unequal_group_rules(self):
-        self.run_seed()
         competitions = list(
             Competition.objects.filter(
                 tournament_game__tournament__slug="dev-usec-multi-stage"
@@ -945,7 +964,6 @@ class SeedDevDataCommandTests(TestCase):
         )
 
     def test_swiss_seed_preserves_complete_chains_rounds_limits_and_scores(self):
-        self.run_seed()
         competitions = list(
             Competition.objects.filter(
                 tournament_game__tournament__slug="dev-usec-swiss"
