@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from datetime import date
 import json
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -86,11 +87,21 @@ ORGANIZER_EMAIL = "organizer@email.com"
 ADMIN_EMAIL = "admin@email.com"
 HCMUS_INSTITUTION_VALUE = "222"
 
-ACCOUNT_CREDENTIALS = (
-    ("Player", PLAYER_EMAIL, "player@123"),
-    ("Organizer", ORGANIZER_EMAIL, "organizer@123"),
-    ("Admin", ADMIN_EMAIL, "admin@123"),
-)
+PLAYER_PASSWORD = "player@123"
+
+
+def account_credentials():
+    # Staging overrides the privileged passwords because its login page is public.
+    return (
+        ("Player", PLAYER_EMAIL, PLAYER_PASSWORD),
+        (
+            "Organizer",
+            ORGANIZER_EMAIL,
+            os.environ.get("SEED_ORGANIZER_PASSWORD", "organizer@123"),
+        ),
+        ("Admin", ADMIN_EMAIL, os.environ.get("SEED_ADMIN_PASSWORD", "admin@123")),
+    )
+
 
 BRACKET_TOURNAMENT_SLUGS = (
     "dev-sponsor-open",
@@ -227,11 +238,12 @@ def _seed_player_institution() -> Institution:
 
 
 def _seed_accounts():
+    credentials = {role: password for role, _, password in account_credentials()}
     organizers = Group.objects.get(name="Organizers")
     player_institution = _seed_player_institution()
     player = _set_account(
         email=PLAYER_EMAIL,
-        password="player@123",
+        password=PLAYER_PASSWORD,
         first_name="Development",
         last_name="Player",
         institution=player_institution,
@@ -242,7 +254,7 @@ def _seed_accounts():
     )
     organizer = _set_account(
         email=ORGANIZER_EMAIL,
-        password="organizer@123",
+        password=credentials["Organizer"],
         first_name="Development",
         last_name="Organizer",
         institution=None,
@@ -253,7 +265,7 @@ def _seed_accounts():
     )
     admin = _set_account(
         email=ADMIN_EMAIL,
-        password="admin@123",
+        password=credentials["Admin"],
         first_name="Development",
         last_name="Administrator",
         institution=None,

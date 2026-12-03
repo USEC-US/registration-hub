@@ -40,6 +40,19 @@ case "${1:-web}" in
         exec /app/server/.venv/bin/python manage.py "$@"
         ;;
 
+    staging-reset)
+        # Weekly demo reset: Sunday 04:00 in $TZ. Sleeping to the *next* slot
+        # (strictly in the future) means a slot can never fire twice.
+        cd /app/server
+        while true; do
+            now=$(date +%s)
+            next=$(date -d "04:00 next sunday" +%s)
+            echo "Next staging reset: $(date -d "@${next}")"
+            sleep "$((next - now))"
+            /app/server/.venv/bin/python manage.py reset_staging || echo "Staging reset failed; retrying next week."
+        done
+        ;;
+
     *)
         exec "$@"
         ;;

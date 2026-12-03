@@ -124,6 +124,18 @@ CREATE DATABASE tnmt_reg_hub_staging WITH OWNER tnmt_reg_hub_staging;
    - TODO: add this as Dotenv variable instead.
 3. Run `docker compose up` to start the containers with logs, or `docker compose up -d` to run them in the background.
 
+### Staging demo reset
+
+The staging stack is a demo: its data is fake and is wiped and reseeded every Sunday 04:00 (Vietnam time) by the `reset` service in `compose.staging.yaml`. The players' login (`player@email.com` / `player@123`) is public; the organizer and admin passwords come from `SEED_ORGANIZER_PASSWORD` / `SEED_ADMIN_PASSWORD` in `.env`.
+
+To reset on demand:
+
+```sh
+docker compose exec api registration-hub manage reset_staging
+```
+
+The command only runs when `STAGING_RESET_ENABLED=true`, which only `compose.staging.yaml` sets.
+
 ## License
 
 This project is licensed under the **Affero General Public License 3 (AGPL-3.0)**.
