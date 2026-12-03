@@ -1,10 +1,19 @@
 """Match-day Results tab: rows that can be recorded now, and recorded results."""
 
+from django.core.exceptions import ValidationError
 from django.db.models import Max, Prefetch
 from django.urls import reverse
 
-from .admin_workspace import match_card, recordable, round_label
+from .admin_workspace import (
+    match_card,
+    recordable,
+    round_label,
+    series_label,
+    slot_label,
+)
+from .commands import finalize_match
 from .models import (
+    Competition,
     GamePlacement,
     Lobby,
     LobbyGame,
@@ -25,16 +34,7 @@ SECTION_ORDER = {section: index for index, section in enumerate(Round.Section)}
 
 
 def _matches(draw):
-    slots = MatchSlot.objects.select_related(
-        "entry__entrant", "resolved_entry__entrant", "source_match"
-    )
-    return (
-        Match.objects.filter(round__draw=draw)
-        .select_related(
-            "round__draw__stage__competition", "round__group", "round__tie_resolution"
-        )
-        .prefetch_related(Prefetch("slots", queryset=slots))
-    )
+    return _matches_for(Match.objects.filter(round__draw=draw))
 
 
 def _ended(draw):
@@ -197,25 +197,26 @@ def _game_label(lobby, game):
     )
 
 
+def recorded_match_row(match, user) -> dict:
+    card = match_card(match, user)
+    return {
+        "kind": "match",
+        "label": _match_label(card, match),
+        "correct_url": card["result_url"]
+        if card["result_label"] == "Correct result"
+        else None,
+        "at": match.completed_at,
+    }
+
+
 def recorded_rows(draw, user) -> list[dict]:
-    rows = []
-    for match in (
-        _matches(draw)
+    rows = [
+        recorded_match_row(match, user)
+        for match in _matches(draw)
         .filter(status=Match.Status.FINAL)
         .exclude(outcome__in=(Match.Outcome.BYE, Match.Outcome.EMPTY))
         .exclude(round__state=Round.State.SUPERSEDED)
-    ):
-        card = match_card(match, user)
-        rows.append(
-            {
-                "kind": "match",
-                "label": _match_label(card, match),
-                "correct_url": card["result_url"]
-                if card["result_label"] == "Correct result"
-                else None,
-                "at": match.completed_at,
-            }
-        )
+    ]
     can_correct = (
         user.has_perm("competitions.change_competition")
         and not _ended(draw)
@@ -264,3 +265,68 @@ def results_context(competition, stage, draw, user) -> dict:
         "result_recorded": recorded_rows(draw, user),
         "results_note": results_note(draw, waiting=bool(matches or lobbies)),
     }
+
+
+class RowChanged(ValidationError):
+    """What the row showed is no longer true; the organizer must look again."""
+
+
+def load_match(match_id: int) -> Match:
+    return _matches_for(Match.objects.filter(pk=match_id)).get()
+
+
+def _matches_for(queryset):
+    slots = MatchSlot.objects.select_related(
+        "entry__entrant", "resolved_entry__entrant", "source_match"
+    )
+    return queryset.select_related(
+        "round__draw__stage__competition", "round__group", "round__tie_resolution"
+    ).prefetch_related(Prefetch("slots", queryset=slots))
+
+
+def _guard_match(match, actor, entry_ids, series_length):
+    if match.status == Match.Status.FINAL:
+        label = recorded_match_row(match, actor)["label"]
+        raise RowChanged(f"This match was already recorded: {label}.")
+    slots = sorted(match.slots.all(), key=lambda slot: slot.position)
+    if tuple(slot.resolved_entry_id for slot in slots) != tuple(entry_ids):
+        names = " vs ".join(slot_label(slot) for slot in slots)
+        raise RowChanged(f"This match is now {names}. Check the result and save again.")
+    if match.effective_series_length != series_length:
+        rule = series_label(match.effective_series_mode, match.effective_series_length)
+        raise RowChanged(f"This match is now {rule}. Check the result and save again.")
+
+
+def record_match_row(
+    *,
+    actor,
+    match_id: int,
+    entry_ids: tuple[int, int],
+    series_length: int,
+    outcome: str,
+    side_one_score: int | None,
+    side_two_score: int | None,
+    winner_position: int | None,
+) -> Match:
+    """Record against the current revision once the row's pairing still holds."""
+    for attempt in range(2):
+        match = load_match(match_id)
+        _guard_match(match, actor, entry_ids, series_length)
+        competition = match.round.draw.stage.competition
+        try:
+            return finalize_match(
+                actor=actor,
+                match_id=match_id,
+                expected_revision=competition.revision,
+                outcome=outcome,
+                side_one_score=side_one_score,
+                side_two_score=side_two_score,
+                winner_position=winner_position,
+            )
+        except ValidationError:
+            current = Competition.objects.values_list("revision", flat=True).get(
+                pk=competition.pk
+            )
+            if attempt or current == competition.revision:
+                raise
+    raise AssertionError("unreachable")

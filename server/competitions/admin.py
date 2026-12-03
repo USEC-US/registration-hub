@@ -20,7 +20,16 @@ from config.organizers import is_organizer_staff, require_organizer
 from tournaments.admin import OrganizerStaffAdmin
 from tournaments.models import TournamentGame
 
-from .admin_results import results_context
+from .admin_results import (
+    load_match,
+    match_rows,
+    ready_game_ids,
+    ready_match_ids,
+    record_match_row,
+    recorded_match_row,
+    results_context,
+    results_note,
+)
 from .admin_workspace import (
     correction_display,
     lifecycle_display,
@@ -54,6 +63,7 @@ from .commands import (
 )
 from .forms import (
     CompetitionSetupForm,
+    ResultRowForm,
     EntrantTransitionForm,
     CompetitionEndForm,
     LifecycleConfirmationForm,
@@ -1240,7 +1250,100 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         return competition, game, stage, back
 
     def results_match_save_view(self, request, competition_id, match_id):
-        return HttpResponseNotAllowed(["POST"])
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        require_organizer(request.user, "competitions.change_match")
+        match = get_object_or_404(
+            Match.objects.select_related("round__draw__stage"),
+            pk=match_id,
+            round__draw__stage__competition_id=competition_id,
+        )
+        draw = match.round.draw
+        before = ready_match_ids(draw)
+        form = ResultRowForm(request.POST)
+        if not form.is_valid():
+            errors = [e for field in form.errors.values() for e in field]
+            return self._results_match_row(request, draw, match.pk, errors)
+        data = form.cleaned_data
+        try:
+            record_match_row(
+                actor=request.user,
+                match_id=match.pk,
+                entry_ids=(data["entry_one"], data["entry_two"]),
+                series_length=data["series_length"],
+                outcome=data["outcome"],
+                side_one_score=data["side_one_score"],
+                side_two_score=data["side_two_score"],
+                winner_position=data["winner_position"],
+            )
+        except (PermissionDenied, ValidationError) as error:
+            messages_ = (
+                [str(error)] if isinstance(error, PermissionDenied) else error.messages
+            )
+            return self._results_match_row(request, draw, match.pk, messages_)
+        return self._results_saved(
+            request,
+            draw,
+            match_id=match.pk,
+            recorded=recorded_match_row(load_match(match.pk), request.user),
+            new_rows=match_rows(
+                draw, request.user, only=ready_match_ids(draw) - before
+            ),
+        )
+
+    def _results_match_row(self, request, draw, match_id, errors):
+        """Re-render a row from the database, keeping what the organizer typed."""
+        rows = match_rows(draw, request.user, only={match_id})
+        if rows:
+            return TemplateResponse(
+                request,
+                "admin/competitions/results/match_row.html",
+                {"row": rows[0], "typed": request.POST, "errors": errors},
+            )
+        match = load_match(match_id)
+        return self._results_saved(
+            request,
+            draw,
+            match_id=match_id,
+            recorded=recorded_match_row(match, request.user)
+            if match.status == Match.Status.FINAL
+            else None,
+            errors=errors,
+            note=False,
+        )
+
+    def _results_saved(
+        self,
+        request,
+        draw,
+        *,
+        match_id=None,
+        game_id=None,
+        recorded=None,
+        new_rows=(),
+        new_blocks=(),
+        errors=(),
+        note=True,
+    ):
+        waiting = bool(ready_match_ids(draw) or ready_game_ids(draw))
+        return TemplateResponse(
+            request,
+            "admin/competitions/results/match_saved.html"
+            if match_id is not None
+            else "admin/competitions/results/tft_saved.html",
+            {
+                "match_id": match_id,
+                "game_id": game_id,
+                "recorded": recorded,
+                "new_rows": new_rows,
+                "new_blocks": new_blocks,
+                "errors": errors,
+                "results_note": results_note(draw, waiting=waiting) if note else None,
+                "bracket_url": workspace_url(
+                    draw.stage.competition_id, "bracket", stage_id=draw.stage_id
+                ),
+            },
+        )
 
     def results_tft_save_view(self, request, competition_id, game_id):
         return HttpResponseNotAllowed(["POST"])
