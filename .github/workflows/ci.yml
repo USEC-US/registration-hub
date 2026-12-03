@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -60,10 +61,23 @@ jobs:
         run: mise run server:migrations:check
 
       - name: Run server tests with coverage
+        id: server-tests
+        run: mise run server:test:coverage
+
+      - name: Build server coverage report
+        if: always() && steps.server-tests.outcome != 'skipped'
+        working-directory: server
         shell: bash
+        # `|| true`: a below-threshold report still exits 1; the test step already failed the job
         run: |
-          mise run server:test:coverage | tee coverage.txt
-          { echo '### Server coverage'; echo '```'; cat coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## Server coverage'; uv run coverage report --format=markdown --skip-covered || true; } > coverage.md
+          cat coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment server coverage on PR
+        if: always() && steps.server-tests.outcome != 'skipped' && github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v3
+        with:
+          header: server-coverage
+          path: server/coverage.md
 
   web:
     runs-on: ubuntu-24.04
@@ -93,7 +107,12 @@ jobs:
         run: mise run //web:check
 
       - name: Tests with coverage
-        shell: bash
-        run: |
-          mise run web:test:unit:coverage | tee coverage.txt
-          { echo '### Web coverage'; echo '```'; cat coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        id: web-tests
+        run: mise run web:test:unit:coverage
+
+      - name: Report web coverage
+        if: always() && steps.web-tests.outcome != 'skipped'
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          working-directory: web
+          name: Web

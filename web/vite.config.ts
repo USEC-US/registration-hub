@@ -57,7 +57,8 @@ export default defineConfig({
 		],
 		coverage: {
 			provider: 'v8',
-			reporter: ['text-summary', 'text'],
+			reporter: ['text', 'json-summary', 'json'],
+			reportOnFailure: true,
 			include: ['src/**/*.{js,ts,svelte}'],
 			exclude: [
 				'src/**/*.test.{js,ts}',
