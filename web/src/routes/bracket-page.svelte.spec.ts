@@ -16,12 +16,14 @@ const competition: PublicCompetition = {
 	tournament_slug: 'summer',
 	tournament_name: 'Summer Cup',
 	game_name: 'Valorant',
+	ending: null,
 	stages: [
 		{
 			id: 2,
 			sequence: 1,
 			name: 'Final bracket',
 			draw_state: 'PUBLISHED',
+			lifecycle_state: 'OPEN',
 			qualification: null,
 			format: 'SINGLE_ELIMINATION',
 			grand_final_policy: '',
@@ -29,6 +31,9 @@ const competition: PublicCompetition = {
 			round_robin_rules: null,
 			swiss_rules: null,
 			swiss_standings: [],
+			tft_rules: null,
+			tft_standings: [],
+			tft_rotations: [],
 			series_mode: 'BEST_OF',
 			default_series_length: 3,
 			status: 'IN_PROGRESS',
@@ -37,8 +42,14 @@ const competition: PublicCompetition = {
 			completed_without_champion: false,
 			champion: null,
 			entries: [
-				{ id: 11, seed: 1, display_name: 'Blue Team', display_tag: 'BLUE' },
-				{ id: 12, seed: 2, display_name: 'Red Team', display_tag: 'RED' }
+				{
+					id: 11,
+					status: 'ACTIVE' as const,
+					seed: 1,
+					display_name: 'Blue Team',
+					display_tag: 'BLUE'
+				},
+				{ id: 12, status: 'ACTIVE' as const, seed: 2, display_name: 'Red Team', display_tag: 'RED' }
 			],
 			rounds: [
 				{
@@ -73,7 +84,13 @@ const competition: PublicCompetition = {
 									is_empty: false,
 									source_match_id: null,
 									source_outcome: '',
-									entry: { id: 11, seed: 1, display_name: 'Blue Team', display_tag: 'BLUE' }
+									entry: {
+										id: 11,
+										status: 'ACTIVE' as const,
+										seed: 1,
+										display_name: 'Blue Team',
+										display_tag: 'BLUE'
+									}
 								},
 								{
 									position: 2,
@@ -81,7 +98,13 @@ const competition: PublicCompetition = {
 									is_empty: false,
 									source_match_id: null,
 									source_outcome: '',
-									entry: { id: 12, seed: 2, display_name: 'Red Team', display_tag: 'RED' }
+									entry: {
+										id: 12,
+										status: 'ACTIVE' as const,
+										seed: 2,
+										display_name: 'Red Team',
+										display_tag: 'RED'
+									}
 								}
 							]
 						}
@@ -501,7 +524,7 @@ function roundRobinCompetition() {
 	const entries = [
 		stage.rounds[0].matches[0].slots[0].entry!,
 		stage.rounds[0].matches[0].slots[1].entry!,
-		{ id: 13, seed: 3, display_name: 'Green Team', display_tag: '' }
+		{ id: 13, status: 'ACTIVE' as const, seed: 3, display_name: 'Green Team', display_tag: '' }
 	];
 	stage.entries = entries;
 	stage.groups = [1, 2].map((id) => ({
@@ -514,8 +537,20 @@ function roundRobinCompetition() {
 				? entries
 				: [
 						...entries,
-						{ id: 14, seed: 4, display_name: 'Gold Team', display_tag: '' },
-						{ id: 15, seed: 5, display_name: 'Silver Team', display_tag: '' }
+						{
+							id: 14,
+							status: 'ACTIVE' as const,
+							seed: 4,
+							display_name: 'Gold Team',
+							display_tag: ''
+						},
+						{
+							id: 15,
+							status: 'ACTIVE' as const,
+							seed: 5,
+							display_name: 'Silver Team',
+							display_tag: ''
+						}
 					],
 		round_ids: id === 1 ? [3, 10] : [],
 		standings: entries.map((entry) => ({
@@ -739,7 +774,13 @@ function swissCompetition(threshold = false) {
 		loss_points: '0.00',
 		tiebreaks: ['OPPONENT_POINTS', 'GAME_DIFFERENCE', 'GAMES_WON']
 	};
-	stage.entries.push({ id: 13, seed: 3, display_name: 'Green Team', display_tag: '' });
+	stage.entries.push({
+		id: 13,
+		status: 'ACTIVE' as const,
+		seed: 3,
+		display_name: 'Green Team',
+		display_tag: ''
+	});
 	const [blue, red, green] = stage.entries;
 	stage.swiss_standings = stage.entries.map((entry, index) => ({
 		entry,
@@ -1114,4 +1155,208 @@ describe('public Swiss qualification', () => {
 			);
 		}
 	);
+});
+
+it.each(['en', 'vi'] as const)(
+	'shows lifecycle availability and frozen historical contests in %s',
+	async (locale) => {
+		overwriteGetLocale(() => locale);
+		const ended = structuredClone(competition);
+		ended.ending = { stage_id: 2, ended_at: '2026-10-26T00:00:00Z', champion: null };
+		ended.stages[0].lifecycle_state = 'CLOSED';
+		ended.stages[0].rounds[0].matches[0].slots[0].entry!.status = 'WITHDRAWN';
+		const rendered = render(BracketPage, { data: data(ended) } as never);
+		await expect
+			.element(page.getByText(locale === 'en' ? 'Competition ended' : 'Giải đấu đã kết thúc'))
+			.toBeVisible();
+		expect(rendered.container.textContent).toContain(locale === 'en' ? 'Withdrawn' : 'Đã rút lui');
+		expect(rendered.container.textContent).toContain(
+			locale === 'en' ? 'Source contests are frozen.' : 'Các trận tại vòng nguồn đã được đóng băng.'
+		);
+	}
+);
+
+it.each(['en', 'vi'] as const)(
+	'keeps retired stages and reopening Changes readable in %s',
+	async (locale) => {
+		overwriteGetLocale(() => locale);
+		const retired = structuredClone(competition);
+		retired.stages[0].lifecycle_state = 'RETIRED';
+		retired.stages[0].draw_state = 'AWAITING_REPLACEMENT';
+		retired.stages[0].rounds[0].matches[0].historical = true;
+		retired.stages[0].rounds[0].matches[0].code = 'M1';
+		const props = data(retired);
+		props.changes = {
+			...props.changes,
+			results: [
+				{
+					revision: 9,
+					created_at: '2026-10-26T00:00:00Z',
+					kind: 'competition_reopened',
+					retired_draws: [7],
+					reset_matches: [
+						{
+							match_id: 4,
+							match_code: 'M1',
+							status: 'FINAL',
+							outcome: 'PLAYED',
+							side_one: 'Blue Team',
+							side_two: 'Red Team',
+							side_one_score: 2,
+							side_two_score: 1,
+							winner: 'Blue Team',
+							applied_series_length: 3,
+							applied_series_mode: 'BEST_OF',
+							started_at: null,
+							completed_at: null
+						}
+					]
+				}
+			]
+		};
+		const rendered = render(BracketPage, { data: props } as never);
+		expect(rendered.container.textContent).toContain(
+			locale === 'en' ? 'Retired' : 'Đã lưu lịch sử'
+		);
+		await expect
+			.element(page.getByText(locale === 'en' ? 'Competition reopened' : 'Giải đấu đã mở lại'))
+			.toBeVisible();
+		expect(rendered.container.querySelector('#change-9-match-4')?.textContent).toContain('M1');
+		expect(rendered.container.querySelector('#change-9-match-4')?.textContent).toContain('2');
+	}
+);
+
+describe('public TFT stage', () => {
+	function tftCompetition() {
+		const value = structuredClone(competition);
+		const stage = value.stages[0];
+		const [blue] = stage.entries;
+		stage.format = 'TFT';
+		stage.rounds = [];
+		stage.tft_rules = {
+			game_count: 1,
+			reseed_interval: null,
+			placement_method: 'SNAKE',
+			points: [8, 7, 6, 5, 4, 3, 2, 1],
+			advancement_mode: 'OVERALL',
+			advancement_count: 1,
+			tiebreak_preset: 'SIMPLE',
+			carry_points: false,
+			checkmate_threshold: null
+		};
+		stage.tft_standings = [
+			{
+				rank: 1,
+				entry: blue,
+				points: 8,
+				carried_points: 0,
+				stage_points: 8,
+				firsts: 1,
+				top_fours: 1,
+				placements: [1],
+				status: 'ACTIVE',
+				checked: false,
+				checkmate_game: null
+			}
+		];
+		stage.tft_rotations = [
+			{
+				number: 1,
+				first_game: 1,
+				last_game: 1,
+				lobbies: [
+					{
+						number: 1,
+						size: 7,
+						missing_top: 1,
+						seats: [{ seed: 1, entry: blue, vacated: false, standing: 1 }],
+						games: [
+							{
+								number: 1,
+								recorded: true,
+								placements: [{ entry_id: blue.id, recorded: 1, points: 8 }]
+							}
+						]
+					}
+				]
+			}
+		];
+		return value;
+	}
+
+	it('renders lobbies and standings instead of bracket rounds, with TFT change labels', async () => {
+		const { container } = render(BracketPage, {
+			data: {
+				...data(tftCompetition()),
+				changes: {
+					...changes,
+					results: [
+						{
+							revision: 11,
+							created_at: '2026-09-25T09:00:00Z',
+							kind: 'tft_game_recorded',
+							lobby_number: 2,
+							game_number: 3
+						},
+						{
+							revision: 10,
+							created_at: '2026-09-25T08:30:00Z',
+							kind: 'tft_rotation_published',
+							number: 2,
+							first_game: 3,
+							last_game: 4
+						},
+						{
+							revision: 9,
+							created_at: '2026-09-25T08:00:00Z',
+							kind: 'tft_game_corrected',
+							lobby_number: 1,
+							game_number: 1,
+							handoff_impact: {
+								retired_draws: [],
+								reset_matches: [],
+								reset_games: [
+									{ stage_id: 3, draw_id: 4, lobby_number: 2, game_number: 1 },
+									{ stage_id: 5, draw_id: 6, lobby_number: 2, game_number: 1 }
+								]
+							}
+						}
+					]
+				}
+			}
+		} as never);
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Rotation 1 · Games 1–1' }))
+			.toBeVisible();
+		expect(container.querySelector('[aria-labelledby="tft-standings-heading"]')).not.toBeNull();
+		expect(container.querySelector('#bracket-rounds-heading')).toBeNull();
+		expect(container.querySelector('.bracket-match')).toBeNull();
+		const feed = container.querySelector('#bracket-changes-heading')!.parentElement!.textContent;
+		expect(feed).toContain('Game 3 recorded in lobby 2');
+		expect(feed).toContain('Rotation 2 published (games 3–4)');
+		expect(feed).toContain('Game 1 in lobby 1 corrected');
+		expect(feed?.match(/Voided: lobby 2, game 1/g)).toHaveLength(2);
+	});
+
+	it('labels the qualification heading per lobby for per-lobby advancement', async () => {
+		const value = tftCompetition();
+		const stage = value.stages[0];
+		stage.tft_rules!.advancement_mode = 'PER_LOBBY';
+		stage.tft_rules!.advancement_count = 2;
+		stage.qualification = {
+			state: 'PENDING',
+			advance_count: 2,
+			qualifiers: [],
+			placement_bands: [],
+			block_reason: null,
+			cutoff_ties: []
+		};
+		render(BracketPage, { data: data(value) } as never);
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Top 2 per lobby advance' }))
+			.toBeVisible();
+		await expect.element(page.getByText('Awaiting qualification resolution')).toBeVisible();
+	});
 });

@@ -14,7 +14,6 @@
 		participant = '',
 		amount,
 		currency,
-		// eslint-disable-next-line no-useless-assignment -- Output binding initializes the parent before the request completes.
 		token = $bindable(''),
 		ready = $bindable(false),
 		errorMessage = ''
@@ -169,9 +168,9 @@
 				{m.transfer_content_start_unpaid()}
 			</Button>
 		{:else if error}
-			<Button type="button" variant="outline" disabled={loading} onclick={initialize}
-				>{m.transfer_content_retry()}</Button
-			>
+			<Button type="button" variant="outline" disabled={loading} onclick={initialize}>
+				{m.transfer_content_retry()}
+			</Button>
 		{/if}
 	{/if}
 </Field.Field>

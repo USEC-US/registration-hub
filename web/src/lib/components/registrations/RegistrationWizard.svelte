@@ -473,11 +473,11 @@
 	}
 </script>
 
-<svelte:head
-	><title
+<svelte:head>
+	<title
 		>{m.registration_form_heading({ game: instanceData.game.game_name })} · {m.app_title()}</title
-	></svelte:head
->
+	>
+</svelte:head>
 <div class="mx-auto flex max-w-6xl flex-col gap-7 sm:gap-8">
 	<header class="flex flex-col gap-5">
 		<a
@@ -512,17 +512,17 @@
 			/><Skeleton class="h-96 w-full rounded-xl" />
 		</div>
 	{:else}
-		{#if warning}<Alert.Root class="mb-4"
-				><Alert.Description>{m.stages_storage()}</Alert.Description></Alert.Root
-			>{/if}
+		{#if warning}<Alert.Root class="mb-4">
+				<Alert.Description>{m.stages_storage()}</Alert.Description>
+			</Alert.Root>{/if}
 		<SavedRegistrationChoices {entries} onrecover={recover} onforget={forget} />
 		{#if confirmation}<h2>{m.registration_confirmed_heading()}</h2>
 			<p>{m.registration_reference({ id: confirmation.id })}</p>
 			<p>{m.registration_corrections()}</p>
-		{:else if legacyBlocked}<Alert.Root class="mb-6"
-				><Alert.Title>{m.stages_legacy_title()}</Alert.Title><Alert.Description
-					>{m.stages_legacy_guidance()}</Alert.Description
-				>
+		{:else if legacyBlocked}<Alert.Root class="mb-6">
+				<Alert.Title>{m.stages_legacy_title()}</Alert.Title><Alert.Description>
+					{m.stages_legacy_guidance()}
+				</Alert.Description>
 				<Button
 					type="button"
 					variant="outline"
@@ -530,20 +530,24 @@
 					disabled={submitting}
 					onclick={() => {
 						legacyUnpaid = true;
-					}}>{m.stages_legacy_start_unpaid()}</Button
-				></Alert.Root
-			>
-		{:else if restore}<Alert.Root
-				><Alert.Title>{m.stages_restore()}</Alert.Title><Alert.Description
-					>{m.stages_saved()}</Alert.Description
+					}}
 				>
+					{m.stages_legacy_start_unpaid()}
+				</Button>
+			</Alert.Root>
+		{:else if restore}<Alert.Root>
+				<Alert.Title>{m.stages_restore()}</Alert.Title><Alert.Description>
+					{m.stages_saved()}
+				</Alert.Description>
 				<div class="flex flex-wrap gap-3">
 					<Button onclick={restoreDraft}>{m.stages_continue()}</Button><Button
 						variant="outline"
-						onclick={discard}>{m.stages_discard()}</Button
+						onclick={discard}
 					>
-				</div></Alert.Root
-			>
+						{m.stages_discard()}
+					</Button>
+				</div>
+			</Alert.Root>
 		{:else if !available}<p role="status">{unavailableMessage}</p>
 		{:else}
 			<RegistrationSteps
@@ -619,20 +623,18 @@
 										variant="outline"
 										disabled={submitting}
 										onclick={() => navigate(stage === 'review' ? 'roster' : 'details')}
-										><ArrowLeft
-											data-icon="inline-start"
-											aria-hidden="true"
-										/>{m.stages_back()}</Button
-									>{/if}<Button type="submit" disabled={submitting}
-									>{#if submitting}<Spinner data-icon="inline-start" />{/if}{submitting
+									>
+										<ArrowLeft data-icon="inline-start" aria-hidden="true" />{m.stages_back()}
+									</Button>{/if}<Button type="submit" disabled={submitting}>
+									{#if submitting}<Spinner data-icon="inline-start" />{/if}{submitting
 										? m.registration_submitting()
 										: stage === 'review'
 											? m.action_submit_registration()
 											: m.stages_continue()}{#if !submitting}<ArrowRight
 											data-icon="inline-end"
 											aria-hidden="true"
-										/>{/if}</Button
-								>
+										/>{/if}
+								</Button>
 							</div>
 						{/if}
 					</form>
@@ -645,9 +647,9 @@
 							>
 								<Check class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{m.stages_saved()}
 							</p>{/if}
-						<Button variant="ghost" size="sm" disabled={submitting} onclick={clearProgress}
-							>{m.stages_clear()}</Button
-						>
+						<Button variant="ghost" size="sm" disabled={submitting} onclick={clearProgress}>
+							{m.stages_clear()}
+						</Button>
 					</div>
 				</div>
 				<aside
@@ -655,17 +657,18 @@
 					aria-label={m.registration_summary_heading()}
 				>
 					<Card.Root class="rounded-xl py-5">
-						<Card.Header
-							><Card.Title>{m.registration_summary_heading()}</Card.Title><Card.Description
-								>{m.registration_summary_intro()}</Card.Description
-							></Card.Header
-						>
+						<Card.Header>
+							<Card.Title>{m.registration_summary_heading()}</Card.Title><Card.Description>
+								{m.registration_summary_intro()}
+							</Card.Description>
+						</Card.Header>
 						<Card.Content class="flex flex-col gap-5">
 							<div class="flex items-center gap-2">
-								<Badge variant="secondary">{instanceData.game.game_name}</Badge
-								>{#if instanceData.tournament.students_only}<Badge variant="outline"
-										>{m.roster_student_id_required_badge()}</Badge
-									>{/if}
+								<Badge variant="secondary">
+									{instanceData.game.game_name}
+								</Badge>{#if instanceData.tournament.students_only}<Badge variant="outline">
+										{m.roster_student_id_required_badge()}
+									</Badge>{/if}
 							</div>
 							<dl class="flex flex-col gap-4">
 								<div class="flex flex-col gap-1">
@@ -695,38 +698,43 @@
 									: m.registration_summary_payment()}
 							</p>
 						</Card.Content>
-						<Card.Footer class="gap-2 border-t"
-							><ShieldCheck class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+						<Card.Footer class="gap-2 border-t">
+							<ShieldCheck class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 							<p class="text-xs leading-relaxed text-muted-foreground">
 								{m.registration_contact_private()}
-							</p></Card.Footer
-						>
+							</p>
+						</Card.Footer>
 					</Card.Root>
 
-					{#if !accessToken}<Alert.Root role="note" class="rounded-xl p-5"
-							><UserRound aria-hidden="true" /><Alert.Title
-								>{m.registration_account_benefits_title()}</Alert.Title
-							><Alert.Description>{m.registration_account_benefits_description()}</Alert.Description
-							>
+					{#if !accessToken}<Alert.Root role="note" class="rounded-xl p-5">
+							<UserRound aria-hidden="true" /><Alert.Title>
+								{m.registration_account_benefits_title()}
+							</Alert.Title><Alert.Description>
+								{m.registration_account_benefits_description()}
+							</Alert.Description>
 							<div
 								class="col-span-full mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
 							>
 								<Button
 									href={`${resolve(localizeInternalHref('/auth/register'))}?redirect=${returnTo}`}
-									>{m.action_create_account()}</Button
-								><Button
+								>
+									{m.action_create_account()}
+								</Button><Button
 									variant="outline"
 									href={`${resolve(localizeInternalHref('/auth/sign-in'))}?redirect=${returnTo}`}
-									>{m.nav_sign_in()}</Button
 								>
-							</div></Alert.Root
-						>{/if}
+									{m.nav_sign_in()}
+								</Button>
+							</div>
+						</Alert.Root>{/if}
 					<p class="px-1 text-xs leading-relaxed text-muted-foreground">
 						{m.registration_summary_help()}
 						<a
 							class="underline underline-offset-4 hover:text-foreground"
-							href="https://facebook.com/hcmusec">{m.registration_contact_organizers()}</a
+							href="https://facebook.com/hcmusec"
 						>
+							{m.registration_contact_organizers()}
+						</a>
 					</p>
 				</aside>
 			</div>

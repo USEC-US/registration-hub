@@ -33,12 +33,12 @@
 	<div class="grid items-center gap-10 py-4 sm:py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-12">
 		<header class="min-w-0">
 			<p
-				class="mb-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-primary"
+				class="mb-6 flex items-center gap-3 text-xs font-semibold tracking-[0.18em] text-primary uppercase"
 			>
 				<span class="h-px w-8 bg-primary" aria-hidden="true"></span>
 				{m.home_welcome_kicker()}
 			</p>
-			<h1 class="max-w-xl text-4xl font-bold leading-[1.15] sm:text-5xl xl:text-6xl">
+			<h1 class="max-w-xl text-4xl leading-[1.15] font-bold sm:text-5xl xl:text-6xl">
 				{m.home_welcome_title()}
 				<span class="mt-2 block text-primary">{m.home_welcome_title_accent()}</span>
 			</h1>
@@ -90,9 +90,9 @@
 									width="112"
 									height="112"
 								/>
-								<span class="font-heading text-xs font-bold tracking-[0.3em] text-primary"
-									>USEC · ESPORTS</span
-								>
+								<span class="font-heading text-xs font-bold tracking-[0.3em] text-primary">
+									USEC · ESPORTS
+								</span>
 							</div>
 						{/if}
 					</div>
@@ -102,49 +102,46 @@
 						{/if}
 						<h3
 							id="home-tournament-title"
-							class="mt-3 wrap-break-word text-2xl font-bold leading-tight sm:text-3xl"
+							class="mt-3 text-2xl leading-tight font-bold wrap-break-word sm:text-3xl"
 						>
 							<a href={spotlightHref}>{spotlight.name}</a>
 						</h3>
 						{#if spotlight.description}
-							<p class="mt-3 line-clamp-2 wrap-break-word text-sm leading-6 text-muted-foreground">
+							<p class="mt-3 line-clamp-2 text-sm leading-6 wrap-break-word text-muted-foreground">
+								<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 								{@html spotlight.description}
 							</p>
 						{/if}
 						<dl class="mt-5 flex flex-col gap-3 text-sm text-muted-foreground">
 							<div class="flex items-start gap-3">
 								<dt>
-									<CalendarDays class="mt-0.5 size-4" aria-hidden="true" /><span class="sr-only"
-										>{m.tournament_dates()}</span
-									>
+									<CalendarDays class="mt-0.5 size-4" aria-hidden="true" /><span class="sr-only">
+										{m.tournament_dates()}
+									</span>
 								</dt>
 								<dd>
 									{#if spotlight.starts_at || spotlight.ends_at}
-										{#if spotlight.starts_at}<time datetime={spotlight.starts_at}
-												>{formatTournamentDate(
+										{#if spotlight.starts_at}<time datetime={spotlight.starts_at}>
+												{formatTournamentDate(
 													spotlight.starts_at,
 													getLocale(),
 													data.displayTimeZone
-												)}</time
-											>{/if}
+												)}
+											</time>{/if}
 										{#if spotlight.starts_at && spotlight.ends_at}
 											—
 										{/if}
-										{#if spotlight.ends_at}<time datetime={spotlight.ends_at}
-												>{formatTournamentDate(
-													spotlight.ends_at,
-													getLocale(),
-													data.displayTimeZone
-												)}</time
-											>{/if}
+										{#if spotlight.ends_at}<time datetime={spotlight.ends_at}>
+												{formatTournamentDate(spotlight.ends_at, getLocale(), data.displayTimeZone)}
+											</time>{/if}
 									{:else}{m.tournament_schedule_tba()}{/if}
 								</dd>
 							</div>
 							<div class="flex items-start gap-3">
 								<dt>
-									<MapPin class="mt-0.5 size-4" aria-hidden="true" /><span class="sr-only"
-										>{m.tournament_location()}</span
-									>
+									<MapPin class="mt-0.5 size-4" aria-hidden="true" /><span class="sr-only">
+										{m.tournament_location()}
+									</span>
 								</dt>
 								<dd class="min-w-0 wrap-break-word">
 									{spotlight.location || m.tournament_location_tba()}
@@ -155,20 +152,17 @@
 							<ul class="mt-5 flex flex-wrap gap-2" aria-label={m.tournament_games()}>
 								{#each spotlight.tournament_games as game (game.id)}
 									<li class="max-w-full">
-										<Badge variant="outline" class="max-w-full"
-											><span class="truncate">{game.game_name}</span></Badge
-										>
+										<Badge variant="outline" class="max-w-full">
+											<span class="truncate">{game.game_name}</span>
+										</Badge>
 									</li>
 								{/each}
 							</ul>
 						{/if}
 						<div class="mt-6">
-							<Button variant="outline" href={spotlightHref} class="w-full justify-between"
-								>{m.action_view_tournament()}<ArrowRight
-									data-icon="inline-end"
-									aria-hidden="true"
-								/></Button
-							>
+							<Button variant="outline" href={spotlightHref} class="w-full justify-between">
+								{m.action_view_tournament()}<ArrowRight data-icon="inline-end" aria-hidden="true" />
+							</Button>
 						</div>
 					</div>
 				</article>
@@ -185,10 +179,11 @@
 						height="112"
 					/>
 				</div>
-				<Alert.Root role="status"
-					><Trophy aria-hidden="true" /><Alert.Title>{m.empty_tournaments()}</Alert.Title
-					><Alert.Description>{m.empty_tournaments_note()}</Alert.Description></Alert.Root
-				>
+				<Alert.Root role="status">
+					<Trophy aria-hidden="true" /><Alert.Title>
+						{m.empty_tournaments()}
+					</Alert.Title><Alert.Description>{m.empty_tournaments_note()}</Alert.Description>
+				</Alert.Root>
 			{/if}
 		</section>
 	</div>
@@ -202,15 +197,16 @@
 			<a
 				class="inline-flex items-center gap-2 text-sm font-semibold"
 				href={resolve(localizeInternalHref('/tournaments'))}
-				>{m.action_view_all_tournaments()}<ArrowRight class="size-4" aria-hidden="true" /></a
 			>
+				{m.action_view_all_tournaments()}<ArrowRight class="size-4" aria-hidden="true" />
+			</a>
 		</div>
 		<ol class="mt-8 grid gap-7 md:grid-cols-3 md:gap-8">
 			{#each steps as step, index (step.title)}
 				<li class="flex items-start gap-4">
-					<span class="font-mono-data pt-1 text-xs text-primary" aria-hidden="true"
-						>0{index + 1}</span
-					>
+					<span class="font-mono-data pt-1 text-xs text-primary" aria-hidden="true">
+						0{index + 1}
+					</span>
 					<div>
 						<h3 class="font-semibold">{step.title}</h3>
 						<p class="mt-2 text-sm leading-6 text-muted-foreground">{step.description}</p>
@@ -221,7 +217,7 @@
 	</section>
 
 	<section
-		class="flex flex-col items-start gap-5 px-2 pb-2 pt-10 sm:flex-row sm:items-center sm:justify-between sm:pt-12"
+		class="flex flex-col items-start gap-5 px-2 pt-10 pb-2 sm:flex-row sm:items-center sm:justify-between sm:pt-12"
 		aria-labelledby="home-community-heading"
 	>
 		<div class="flex items-start gap-4">
@@ -235,9 +231,9 @@
 				</p>
 			</div>
 		</div>
-		<Button variant="outline" href="https://facebook.com/hcmusec"
-			>{m.home_follow_club()}<ArrowUpRight data-icon="inline-end" aria-hidden="true" /></Button
-		>
+		<Button variant="outline" href="https://facebook.com/hcmusec">
+			{m.home_follow_club()}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+		</Button>
 	</section>
 </div>
 

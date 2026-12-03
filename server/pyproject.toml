@@ -20,6 +20,7 @@ dependencies = [
     "drf-spectacular>=0.30.0",
     "markdown>=3.10.2",
     "networkx==3.7",
+    "nh3>=0.3.8",
     "pillow>=12.3.0",
     "psycopg>=3.3.4",
     "python-dotenv>=1.2.2",
@@ -32,6 +33,24 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-django[django]>=4.14.0",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.15.21",
     "zxing-cpp>=3.1.1",
 ]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+addopts = "-n auto"
+testpaths = ["."]
+norecursedirs = [".venv", "staticfiles", "static", "media", "e2e"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["*/migrations/*", "*/tests/*", "e2e/*", "manage.py", "config/asgi.py", "config/wsgi.py"]
+
+[tool.coverage.report]
+fail_under = 90

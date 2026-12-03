@@ -10,19 +10,19 @@ from competitions.commands import (
     select_entrants,
 )
 from competitions.models import Match
-from competitions.tests.test_commands import CompetitionCommandTests
-from competitions.tests.test_round_robin_commands import RoundRobinCommandTests
+from competitions.tests import test_commands
+from competitions.tests import test_round_robin_commands
 
 
 class QualificationTests(TestCase):
-    setUp = CompetitionCommandTests.setUp
-    _registration = CompetitionCommandTests._registration
-    configure = RoundRobinCommandTests.configure
-    setup_stage = RoundRobinCommandTests.setup_stage
-    choose = RoundRobinCommandTests.choose
-    draw = RoundRobinCommandTests.draw
-    publish = RoundRobinCommandTests.publish
-    result = RoundRobinCommandTests.result
+    setUp = test_commands.CompetitionCommandTests.setUp
+    _registration = test_commands.CompetitionCommandTests._registration
+    configure = test_round_robin_commands.RoundRobinCommandTests.configure
+    setup_stage = test_round_robin_commands.RoundRobinCommandTests.setup_stage
+    choose = test_round_robin_commands.RoundRobinCommandTests.choose
+    draw = test_round_robin_commands.RoundRobinCommandTests.draw
+    publish = test_round_robin_commands.RoundRobinCommandTests.publish
+    result = test_round_robin_commands.RoundRobinCommandTests.result
 
     def test_all_qualifying_group_still_waits_for_required_play(self):
         from competitions.qualification import stage_qualification

@@ -62,7 +62,7 @@
 </script>
 
 <a
-	class="fixed left-4 top-4 z-50 -translate-y-24 border border-accent bg-white px-3 py-2 text-sm font-semibold text-accent focus:translate-y-0"
+	class="fixed top-4 left-4 z-50 -translate-y-24 border border-accent bg-white px-3 py-2 text-sm font-semibold text-accent focus:translate-y-0"
 	href="#main-content"
 >
 	{m.skip_to_content()}
@@ -91,11 +91,11 @@
 					/>
 				</picture>
 				<span class="min-w-0">
-					<span class="font-heading block text-lg font-semibold leading-tight sm:text-xl">
+					<span class="block font-heading text-lg leading-tight font-semibold sm:text-xl">
 						{m.app_title()}
 					</span>
 					<span
-						class="mt-1 block text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-(--text-muted)"
+						class="mt-1 block text-[0.68rem] font-semibold tracking-[0.14em] text-(--text-muted) uppercase"
 					>
 						{m.app_kicker()}
 					</span>
@@ -108,7 +108,8 @@
 					style:--nav-cell-min="9rem"
 					href={resolve(localizeInternalHref('/tournaments'))}
 					aria-current={page.url.pathname.includes('/tournaments') ? 'page' : undefined}
-					>{m.nav_tournaments()}
+				>
+					{m.nav_tournaments()}
 				</a>
 				<span
 					class="flex min-w-(--nav-cell-min) flex-1 cursor-not-allowed items-center justify-center px-4 py-2 text-center text-lg font-medium text-(--text-muted)"
@@ -149,12 +150,16 @@
 					{:else if authState.status === 'signed-out'}
 						<a
 							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"
-							href={resolve(localizeInternalHref('/auth/sign-in'))}>{m.nav_sign_in()}</a
+							href={resolve(localizeInternalHref('/auth/sign-in'))}
 						>
+							{m.nav_sign_in()}
+						</a>
 						<a
 							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"
-							href={resolve(localizeInternalHref('/auth/register'))}>{m.nav_register()}</a
+							href={resolve(localizeInternalHref('/auth/register'))}
 						>
+							{m.nav_register()}
+						</a>
 					{:else}
 						<span class="block min-h-11 w-44" aria-hidden="true"></span>
 					{/if}
@@ -206,7 +211,7 @@
 	<footer class=" border-(--line)">
 		<div
 			id="footer-container"
-			class="border-t border-x flex-row mx-auto grid max-w-7xl grid-cols-1 border-(--line) lg:grid-cols-2 p-10 bg-white"
+			class="mx-auto grid max-w-7xl grid-cols-1 flex-row border-x border-t border-(--line) bg-white p-10 lg:grid-cols-2"
 		>
 			<div id="footer-app-id" class="flex flex-col">
 				<picture class="shrink-0">
@@ -220,19 +225,19 @@
 						height="48"
 					/>
 				</picture>
-				<div class="ml-3 mt-3">
-					<p class="font-heading block text-lg font-semibold leading-tight sm:text-xl">
+				<div class="mt-3 ml-3">
+					<p class="block font-heading text-lg leading-tight font-semibold sm:text-xl">
 						{m.app_title()}
 					</p>
 					<p
-						class="mt-1 block text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-(--text-muted)"
+						class="mt-1 block text-[0.68rem] font-semibold tracking-[0.14em] text-(--text-muted) uppercase"
 					>
 						{m.app_kicker()}
 					</p>
 				</div>
 			</div>
 			<div id="contact" class="flex flex-col">
-				<div class="flex flex-wrap gap-3 flex-1 mb-6">
+				<div class="mb-6 flex flex-1 flex-wrap gap-3">
 					{#each Object.entries(socials) as [key, social] (key)}
 						{@const Icon = social.icon}
 						<a

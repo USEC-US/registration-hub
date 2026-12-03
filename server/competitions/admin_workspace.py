@@ -3,8 +3,21 @@
 from urllib.parse import urlencode
 
 from django.urls import reverse
+from django.db.models import Prefetch, Q
 
-from .models import Match, Round, Stage, StageDraw, StageEntry
+from .models import (
+    CompetitionEntrant,
+    GamePlacement,
+    Lobby,
+    LobbyGame,
+    LobbyRotation,
+    LobbySeat,
+    Match,
+    Round,
+    Stage,
+    StageDraw,
+    StageEntry,
+)
 
 
 def series_label(mode, length):
@@ -72,7 +85,8 @@ def match_card(match, user):
         slot.is_resolved and slot.resolved_entry_id for slot in slots
     )
     historical = (
-        match.round.state == Round.State.SUPERSEDED
+        match.round.draw.stage.competition.ended_at is not None
+        or match.round.state == Round.State.SUPERSEDED
         or match.round.draw.state == StageDraw.State.SUPERSEDED
         or (
             match.round.tie_resolution_id
@@ -168,6 +182,11 @@ def match_card(match, user):
             else ""
         ),
         "historical": bool(historical),
+        "closed": bool(
+            match.round.draw.stage.competition.ended_at
+            and match.round.draw.stage.competition.ended_stage_id
+            == match.round.draw.stage_id
+        ),
         "private": match.round.state == Round.State.DRAFT
         or match.round.draw.state == StageDraw.State.DRAFT,
         "can_operate": can_operate,
@@ -355,5 +374,311 @@ def swiss_workspace(draw):
             and not current.matches.exclude(status="FINAL").exists()
             and draw.stage.status != "COMPLETE"
             and published.count() < draw.swiss_round_limit
+        ),
+    }
+
+
+def tft_workspace(draw, *, actor=None):
+    """Read saved lobbies and standings; action links only when an organizer acts."""
+    from .tft import LOBBY_MIN, recorded_placement, standings_fingerprint
+    from .tft_commands import preview_tft_move, tft_checkmate, tft_standings
+
+    stage = draw.stage
+    competition = stage.competition
+    published = draw.state == StageDraw.State.PUBLISHED
+    entries = {e.pk: e.entrant for e in draw.entries.select_related("entrant")}
+    entrant_names = {e.pk: e.display_name for e in entries.values()}
+    standings = tft_standings(draw)
+    fingerprint = standings_fingerprint(standings)
+    checkmate = tft_checkmate(draw)
+    threshold = stage.tft_checkmate_threshold
+
+    def url(name, *args):
+        return reverse(f"admin:competitions_tft_{name}", args=[competition.pk, *args])
+
+    rotations = []
+    for rotation in draw.rotations.exclude(
+        state=LobbyRotation.State.SUPERSEDED
+    ).prefetch_related(
+        Prefetch(
+            "lobbies",
+            Lobby.objects.prefetch_related(
+                Prefetch("seats", LobbySeat.objects.select_related("entry__entrant")),
+                Prefetch(
+                    "games",
+                    LobbyGame.objects.prefetch_related(
+                        Prefetch(
+                            "placements", GamePlacement.objects.select_related("seat")
+                        )
+                    ),
+                ),
+            ),
+        )
+    ):
+        live = bool(actor and published and rotation.state == "PUBLISHED")
+        lobbies = []
+        for lobby in rotation.lobbies.all():
+            seats = {seat.pk: seat for seat in lobby.seats.all()}
+            games, previous_recorded = [], True
+            for game in lobby.games.all():
+                recorded = game.recorded_at is not None
+                rows = list(game.placements.all())
+                placements = []
+                for row in rows:
+                    place = recorded_placement(row.in_game_placement, len(rows))
+                    placements.append(
+                        {
+                            "name": seats[row.seat_id].entry.entrant.display_name,
+                            "seed": seats[row.seat_id].seed,
+                            "in_game": row.in_game_placement,
+                            "recorded": place,
+                            "points": stage.tft_points[place - 1],
+                        }
+                    )
+                games.append(
+                    {
+                        "id": game.pk,
+                        "number": game.number,
+                        "recorded": recorded,
+                        "placements": placements,
+                        "record_url": url("game_record", game.pk)
+                        if live and not recorded and previous_recorded and not checkmate
+                        else None,
+                        "correct_url": url("game_correct", game.pk)
+                        if live and recorded
+                        else None,
+                    }
+                )
+                previous_recorded = recorded
+            lobbies.append(
+                {
+                    "id": lobby.pk,
+                    "number": lobby.number,
+                    "active": sum(seat.vacated_at is None for seat in seats.values()),
+                    "seats": [
+                        {
+                            "id": seat.pk,
+                            "seed": seat.seed,
+                            "name": seat.entry.entrant.display_name,
+                            "vacated": seat.vacated_at is not None,
+                            "moved": seat.moved_from_id is not None,
+                        }
+                        for seat in seats.values()
+                    ],
+                    "games": games,
+                    "move": None,
+                }
+            )
+        short = next((x for x in lobbies if x["active"] < LOBBY_MIN), None)
+        if live and short:
+            # Only the lowest-numbered short lobby is ever offered a move.
+            move = preview_tft_move(
+                actor=actor,
+                lobby_id=short["id"],
+                expected_revision=competition.revision,
+            )
+            if move:
+                short["move"] = {
+                    **move,
+                    "name": entrant_names[move["entrant_id"]],
+                    "url": url("move", short["id"]),
+                }
+        rotations.append(
+            {
+                "id": rotation.pk,
+                "number": rotation.number,
+                "version": rotation.version,
+                "state": rotation.state,
+                "games": (rotation.first_game, rotation.last_game),
+                "lobbies": lobbies,
+                "complete": all(g["recorded"] for x in lobbies for g in x["games"]),
+                "stale": rotation.state == "DRAFT"
+                and rotation.source_fingerprint != fingerprint,
+            }
+        )
+    current = max(
+        (r for r in rotations if r["state"] == "PUBLISHED"),
+        key=lambda r: r["number"],
+        default=None,
+    )
+    draft = next(
+        (
+            r
+            for r in rotations
+            if published and r["state"] == "DRAFT" and r["number"] > 1
+        ),
+        None,
+    )
+    can_generate = bool(
+        published
+        and stage.tft_reseed_interval is not None
+        and current
+        and current["complete"]
+        and current["games"][1] < stage.tft_game_count
+    )
+    return {
+        "rotations": rotations,
+        "draft": draft,
+        "standings": [
+            {
+                "rank": s.rank,
+                "name": entries[s.entry_id].display_name,
+                "status": entries[s.entry_id].get_status_display(),
+                "points": s.points,
+                "checked": threshold is not None and s.points >= threshold,
+                "carried_points": s.carried_points,
+                "firsts": s.firsts,
+                "top_fours": s.top_fours,
+                "placements": [
+                    "—" if p is None else p
+                    for p in s.placements[-stage.tft_game_count :]
+                ],
+            }
+            for s in standings
+        ],
+        "checkmate": checkmate
+        and {
+            "name": entries[checkmate[0]].display_name,
+            "game": checkmate[1],
+        },
+        "can_generate": can_generate,
+        "generate_url": url("rotation_generate", stage.pk)
+        if actor and can_generate
+        else None,
+        "publish_url": url("rotation_publish", stage.pk)
+        if actor and draft and not draft["stale"]
+        else None,
+    }
+
+
+def tft_correction_display(impact):
+    """Readable names for a signed TFT correction impact."""
+    handoff = impact["handoff"] or {}
+    entrant_ids = {row["entrant_id"] for row in impact["standings_changed"]} | {
+        impact["champion_before"],
+        impact["champion_after"],
+    }
+    stage_ids = (
+        {row["stage_id"] for row in impact["standings_changed"]}
+        | {row["stage_id"] for row in handoff.get("retired_draws", [])}
+        | {row["stage_id"] for row in handoff.get("reset_games", [])}
+    )
+    names = dict(
+        CompetitionEntrant.objects.filter(pk__in=entrant_ids).values_list(
+            "pk", "display_name"
+        )
+    )
+    stages = dict(Stage.objects.filter(pk__in=stage_ids).values_list("pk", "name"))
+
+    def standing(row):
+        return f"#{row['rank']} · {row['points']} pts"
+
+    return {
+        "standings": [
+            {
+                "stage": stages[row["stage_id"]],
+                "name": names[row["entrant_id"]],
+                "before": standing(row["before"]),
+                "after": standing(row["after"]),
+            }
+            for row in impact["standings_changed"]
+        ],
+        "superseded": [
+            {
+                "label": f"{r.draw.stage.name} · Rotation {r.number}, version {r.version}",
+                "state": r.get_state_display(),
+                "republished": r.pk in impact["published_rotations_to_republish"],
+            }
+            for r in LobbyRotation.objects.filter(pk__in=impact["superseded_rotations"])
+            .select_related("draw__stage")
+            .order_by("draw__stage__sequence", "number")
+        ],
+        "qualification_changed": impact["qualification_changed"],
+        "champion_before": names.get(impact["champion_before"], "None"),
+        "champion_after": names.get(impact["champion_after"], "None"),
+        "champion_changed": impact["champion_before"] != impact["champion_after"],
+        "retired_stages": [
+            stages[row["stage_id"]] for row in handoff.get("retired_draws", [])
+        ],
+        "reset_games": [
+            f"{stages[row['stage_id']]} · Lobby {row['lobby_number']} · Game {row['game_number']}"
+            for row in handoff.get("reset_games", [])
+        ],
+        "reset_matches": [result_summary(m) for m in handoff.get("reset_matches", [])],
+    }
+
+
+def lifecycle_display(impact, competition, user):
+    """Resolve signed IDs within this competition into readable impact lists."""
+    affected = [i["match_id"] for i in impact.get("match_impacts", [])]
+    ids = set(
+        affected
+        + impact.get("reset_match_ids", [])
+        + impact.get("preserved_corrections", [])
+    )
+    matches = (
+        Match.objects.filter(round__draw__stage__competition=competition)
+        .filter(
+            Q(pk__in=ids)
+            | Q(round__draw_id__in=impact.get("retired_draws", []))
+            | Q(round_id__in=impact.get("retired_rounds", []))
+        )
+        .select_related("round__draw__stage__competition")
+        .prefetch_related(
+            "slots__entry__entrant",
+            "slots__resolved_entry__entrant",
+            "slots__source_match",
+        )
+    )
+    by_id = {m.pk: m for m in matches}
+
+    def describe(ids):
+        rows = []
+        for pk in sorted(set(ids)):
+            m = by_id.get(pk)
+            if m:
+                card = match_card(m, user)
+                rows.append(
+                    f"{m.round.draw.stage.name} · {m.code} — {card['title']} · {m.get_status_display()} · {m.side_one_score if m.side_one_score is not None else '—'}–{m.side_two_score if m.side_two_score is not None else '—'} · {m.get_outcome_display()}"
+                )
+        return rows
+
+    retired_matches = [
+        m.pk
+        for m in by_id.values()
+        if m.round.draw_id in impact.get("retired_draws", [])
+        or m.round_id in impact.get("retired_rounds", [])
+    ]
+
+    def outcome(snapshot):
+        if "status" in snapshot:
+            return snapshot["status"].replace("_", " ").capitalize()
+        stage = competition.stages.filter(pk=snapshot.get("stage_id")).first()
+        champion = competition.entrants.filter(pk=snapshot.get("champion_id")).first()
+        ended = snapshot.get("ended", bool(snapshot.get("ended_at")))
+        return f"{'Ended' if ended else 'Open'}{f' · {stage.name}' if stage else ''} · {'Champion: ' + champion.display_name if champion else 'Without a champion'}"
+
+    effects = {i["match_id"]: i["after"] for i in impact.get("match_impacts", [])}
+    return {
+        "before": outcome(impact["before"]),
+        "after": outcome(impact["after"]),
+        "effects": [
+            f"{by_id[pk].code}: {'Closed / frozen' if after.get('frozen') else 'Reopened' if 'frozen' in after else result_summary(after)}"
+            for pk, after in effects.items()
+            if pk in by_id
+        ],
+        "affected": describe(affected),
+        "resets": describe(impact.get("reset_match_ids", [])),
+        "preserved": describe(impact.get("preserved_corrections", [])),
+        "historical": describe(retired_matches),
+        "stages": list(
+            competition.stages.filter(draws__pk__in=impact.get("retired_draws", []))
+            .values_list("name", flat=True)
+            .distinct()
+        ),
+        "blocked": list(
+            competition.stages.filter(
+                pk__in=impact.get("blocked_handoffs", [])
+            ).values_list("name", flat=True)
         ),
     }

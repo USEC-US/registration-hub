@@ -235,6 +235,10 @@ def _configured_incoming_count(competition, sequence):
             incoming = sum(p.qualifying_places for p in plans) if plans else None
         elif previous.format == Stage.Format.SWISS_THRESHOLD:
             incoming = None
+        elif previous.format == Stage.Format.TFT:
+            from .tft_commands import tft_outgoing_count
+
+            incoming = tft_outgoing_count(previous, incoming)
         else:
             incoming = previous.advancement_count
     return incoming
@@ -248,7 +252,30 @@ def validate_stage_field(
     from .command_support import _validate_best_of
     from .round_robin_commands import _rules
     from .swiss_commands import _swiss_rules
+    from .tft_commands import tft_lobby_sizes, tft_outgoing_count
 
+    if stage.format == Stage.Format.TFT:
+        if (
+            stage.tft_checkmate_threshold is not None
+            and incoming_count is not None
+            and incoming_count != 8
+        ):
+            raise ValidationError(
+                f"{stage.name}: Checkmate needs exactly 8 entrants (one full lobby)."
+            )
+        sizes = (
+            None if incoming_count is None else tft_lobby_sizes(stage, incoming_count)
+        )
+        outgoing = tft_outgoing_count(stage, incoming_count)
+        if (
+            incoming_count is not None
+            and outgoing is not None
+            and outgoing > incoming_count
+        ):
+            raise ValidationError(
+                f"{stage.name}: set a valid advancement count for this field."
+            )
+        return outgoing, None if sizes is None else len(sizes) * stage.tft_game_count
     if incoming_count is not None and (
         type(incoming_count) is not int or not 2 <= incoming_count <= MAX_ENTRANTS
     ):
@@ -320,9 +347,29 @@ def validate_stage_plan(competition) -> list[dict]:
     if not stages or [s.sequence for s in stages] != list(range(1, len(stages) + 1)):
         raise ValidationError("Configure a contiguous ordered stage plan.")
     _require_swiss_successor(stages)
+    if any(s.format == Stage.Format.TFT for s in stages):
+        if any(s.format != Stage.Format.TFT for s in stages):
+            raise ValidationError("A TFT plan cannot mix in other formats.")
+        if not competition.tournament_game.is_individual:
+            raise ValidationError("TFT requires an individual division.")
     for index, stage in enumerate(stages):
         final = index == len(stages) - 1
         outgoing, count = validate_stage_field(stage, incoming)
+        if stage.format == Stage.Format.TFT:
+            if final and (stage.tft_advancement_mode or stage.advancement_count):
+                raise ValidationError(
+                    f"{stage.name}: the final TFT stage has no advancement."
+                )
+            if not final and stage.tft_checkmate_threshold is not None:
+                raise ValidationError(
+                    f"{stage.name}: only the final TFT stage can use Checkmate."
+                )
+            if not final and not (
+                stage.tft_advancement_mode and stage.advancement_count
+            ):
+                raise ValidationError(
+                    f"{stage.name}: set an advancement mode and count."
+                )
         if stage.format in (
             Stage.Format.SINGLE_ELIMINATION,
             Stage.Format.DOUBLE_ELIMINATION,

@@ -36,11 +36,14 @@ def _source_field(stage):
         .select_related("entrant__registration")
         .order_by("pk")
     )
-    expected = (
-        sum(p.qualifying_places for p in previous.group_plans.all())
-        if previous.format == Stage.Format.ROUND_ROBIN
-        else previous.advancement_count
-    )
+    if previous.format == Stage.Format.ROUND_ROBIN:
+        expected = sum(p.qualifying_places for p in previous.group_plans.all())
+    elif previous.format == Stage.Format.TFT:
+        from .tft_commands import tft_outgoing_count
+
+        expected = tft_outgoing_count(previous, source.entries.count())
+    else:
+        expected = previous.advancement_count
     if (
         len(entries) != len(snapshot["qualifier_entry_ids"])
         or expected is not None
@@ -124,8 +127,13 @@ def generate_next_stage_draw(
                     current.rounds.get(state="DRAFT"), verify_pairing=False
                 )
             return current
+        is_tft = stage.format == Stage.Format.TFT
+        if is_tft:
+            rank = {pk: i for i, pk in enumerate(snapshot["qualifier_entry_ids"])}
+            entries.sort(key=lambda e: rank[e.pk])
         order = [e.entrant_id for e in entries]
-        secrets.SystemRandom().shuffle(order)
+        if not is_tft:
+            secrets.SystemRandom().shuffle(order)
         plans = list(stage.group_plans.all())
         from .stage_commands import resolve_group_sizes
 
@@ -144,7 +152,7 @@ def generate_next_stage_draw(
         draw = _persist_stage_draw(
             stage,
             order,
-            randomized=True,
+            randomized=not is_tft,
             source_draw=source,
             source_fingerprint=snapshot["fingerprint"],
             source_entries={e.entrant_id: e.pk for e in entries},
@@ -173,15 +181,23 @@ def generate_next_stage_draw(
 
 
 def project_handoff_corrections(
-    source_draw, *, projected_qualification, source_needs_replay
+    source_draw,
+    *,
+    projected_qualification,
+    source_needs_replay,
+    entrant_statuses=None,
+    tft_overrides=None,
 ):
+    """tft_overrides: corrected TFT placements, carried into later TFT snapshots."""
     from .command_support import _match_snapshot
-    from .models import Match, StageDraw
+    from .models import LobbyGame, Match, StageDraw
 
+    entrant_statuses = entrant_statuses or {}
     impact = {
         "retained_draw_ids": [],
         "superseded_draw_ids": [],
         "reset_matches": [],
+        "reset_games": [],
         "retained_draws": [],
         "retired_draws": [],
     }
@@ -202,14 +218,25 @@ def project_handoff_corrections(
     )
     for draw in draws:
         entries = list(draw.entries.select_related("entrant__registration"))
+        recorded_games = LobbyGame.objects.filter(
+            lobby__rotation__draw=draw, recorded_at__isnull=False
+        ).select_related("lobby")
+        # An unplayed TFT successor is seeded in qualifier order, so order counts too.
+        seeded_in_order = (
+            draw.stage.format != Stage.Format.TFT
+            or recorded_games.exists()
+            or [e.source_entry_id for e in sorted(entries, key=lambda e: e.seed)]
+            == snapshot["qualifier_entry_ids"]
+        )
         valid = (
-            not retire
+            seeded_in_order
+            and not retire
             and snapshot["qualification_state"] == "RESOLVED"
             and draw.source_draw_id == current_source.pk
             and {e.source_entry_id for e in entries}
             == set(snapshot["qualifier_entry_ids"])
             and all(
-                e.entrant.status == "ACTIVE"
+                entrant_statuses.get(e.entrant_id, e.entrant.status) == "ACTIVE"
                 and e.entrant.registration.status == "APPROVED"
                 and e.entrant.registration.tournament_game_id
                 == source_draw.stage.competition.tournament_game_id
@@ -222,7 +249,14 @@ def project_handoff_corrections(
                 {"draw_id": draw.pk, "source_fingerprint": snapshot["fingerprint"]}
             )
             current_source = draw
-            snapshot = stage_qualification(draw)
+            if draw.stage.format == Stage.Format.TFT:
+                from .tft_commands import tft_qualification
+
+                snapshot = tft_qualification(
+                    draw, entrant_statuses=entrant_statuses, overrides=tft_overrides
+                )
+            else:
+                snapshot = stage_qualification(draw, entrant_statuses=entrant_statuses)
         else:
             retire = True
             impact["superseded_draw_ids"].append(draw.pk)
@@ -233,6 +267,16 @@ def project_handoff_corrections(
                     "was_published": draw.published_at is not None,
                 }
             )
+            impact["reset_games"] += [
+                {
+                    "stage_id": draw.stage_id,
+                    "draw_id": draw.pk,
+                    "lobby_number": game.lobby.number,
+                    "game_number": game.number,
+                    "was_published": draw.published_at is not None,
+                }
+                for game in recorded_games.order_by("lobby__number", "number")
+            ]
             for match in (
                 Match.objects.filter(round__draw=draw, status__in=("LIVE", "FINAL"))
                 .exclude(outcome__in=("BYE", "EMPTY"))
@@ -281,5 +325,10 @@ def public_handoff_impact(impact):
             {k: v for k, v in m.items() if k != "was_published"}
             for m in impact["reset_matches"]
             if m["was_published"]
+        ],
+        "reset_games": [
+            {k: v for k, v in g.items() if k != "was_published"}
+            for g in impact["reset_games"]
+            if g["was_published"]
         ],
     }

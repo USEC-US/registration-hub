@@ -6,20 +6,29 @@ MAX_ENTRANTS = 256
 MAX_MATCHES = 16_384
 
 
-def _lock_competition(competition_id: int) -> Competition:
+def require_competition_open(competition: Competition) -> None:
+    if competition.ended_at is not None:
+        raise ValidationError("Reopen the competition before making changes.")
+
+
+def _lock_competition(competition_id: int, *, require_open: bool = True) -> Competition:
     division_id = Competition.objects.values_list("tournament_game_id", flat=True).get(
         pk=competition_id
     )
     # ponytail: one division lock serializes competition and registration writes;
     # use finer locks only if measured event throughput requires them.
     TournamentGame.objects.select_for_update().get(pk=division_id)
-    return (
+    competition = (
         Competition.objects.select_for_update()
         .select_related(
             "tournament_game", "tournament_game__tournament", "tournament_game__game"
         )
         .get(pk=competition_id)
     )
+
+    if require_open:
+        require_competition_open(competition)
+    return competition
 
 
 def _check_revision(competition: Competition, expected_revision: int) -> None:
@@ -184,6 +193,10 @@ def _persist_stage_draw(
         from .swiss_commands import _persist_swiss_fixtures
 
         _persist_swiss_fixtures(draw, entries)
+    elif stage.format == Stage.Format.TFT:
+        from .tft_commands import _persist_tft_fixtures
+
+        _persist_tft_fixtures(draw, entries)
     else:
         from .commands import _persist_elimination_fixtures
 
@@ -192,9 +205,12 @@ def _persist_stage_draw(
 
 
 def _supersede_draws(draws):
-    from .models import Round, StageDraw
+    from .models import LobbyRotation, Round, StageDraw
 
     Round.objects.filter(draw__in=draws).update(state=Round.State.SUPERSEDED)
+    LobbyRotation.objects.filter(draw__in=draws).exclude(
+        state=LobbyRotation.State.SUPERSEDED
+    ).update(state=LobbyRotation.State.SUPERSEDED)
     draws.update(state=StageDraw.State.SUPERSEDED)
 
 

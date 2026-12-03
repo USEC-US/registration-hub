@@ -19,6 +19,7 @@ RUN apt-get update \
         ca-certificates \
         curl \
         git \
+        libatomic1 \
         libpq5 \
         tzdata \
     && rm -rf /var/lib/apt/lists/*

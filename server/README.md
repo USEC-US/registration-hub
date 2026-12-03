@@ -11,7 +11,7 @@ uv run python manage.py sync_banks
 uv run python manage.py makemigrations --check --dry-run
 uv run python manage.py import_institutions
 uv run python manage.py check
-uv run python manage.py test -v 2
+uv run pytest
 uv run ruff check .
 ```
 

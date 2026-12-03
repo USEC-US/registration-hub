@@ -22,6 +22,7 @@ from tournaments.models import TournamentGame
 
 from .admin_workspace import (
     correction_display,
+    lifecycle_display,
     grand_final_policy_label,
     match_card,
     reset_final_changes_display,
@@ -30,6 +31,8 @@ from .admin_workspace import (
     series_label,
     workspace_url,
     swiss_workspace,
+    tft_correction_display,
+    tft_workspace,
 )
 
 from .commands import (
@@ -50,6 +53,9 @@ from .commands import (
 )
 from .forms import (
     CompetitionSetupForm,
+    EntrantTransitionForm,
+    CompetitionEndForm,
+    LifecycleConfirmationForm,
     CorrectionReasonForm,
     DrawForm,
     EntrantSelectionForm,
@@ -66,11 +72,16 @@ from .forms import (
     NextStageDrawForm,
     SwissRoundForm,
     SwissRematchForm,
+    TftGameForm,
+    TftMoveForm,
 )
 from .models import (
     ChangeSet,
     Competition,
     CompetitionEntrant,
+    Lobby,
+    LobbyGame,
+    LobbyRotation,
     Match,
     MatchSlot,
     Round,
@@ -102,10 +113,35 @@ from .swiss_commands import (
     publish_swiss_round,
 )
 from .handoff_commands import generate_next_stage_draw
+from .tft_commands import (
+    apply_tft_correction,
+    apply_tft_move,
+    configure_tft,
+    generate_tft_rotation,
+    preview_tft_correction,
+    preview_tft_move,
+    publish_tft_rotation,
+    record_tft_game,
+    review_tft_correction,
+    save_tft_draw,
+    tft_outgoing_count,
+    tft_points_warning,
+)
 from .qualification import (
     stage_qualification,
     preview_qualification_tie,
     confirm_qualification_tie,
+)
+
+
+from .lifecycle_commands import (
+    preview_entrant_transition,
+    apply_entrant_transition,
+    preview_competition_end,
+    apply_competition_end,
+    preview_competition_reopen,
+    apply_competition_reopen,
+    review_lifecycle_preview,
 )
 
 
@@ -251,12 +287,17 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
         entrants = list(competition.entrants.filter(is_selected=True).order_by("pk"))
         published = bool(stage and stage.published_at)
-        can_manage = self.has_change_permission(request, competition)
+        can_manage = (
+            self.has_change_permission(request, competition)
+            and not competition.ended_at
+        )
         can_view_matches = admin.site.get_model_admin(Match).has_view_permission(
             request
         )
-        can_operate = can_view_matches and request.user.has_perm(
-            "competitions.change_match"
+        can_operate = (
+            not competition.ended_at
+            and can_view_matches
+            and request.user.has_perm("competitions.change_match")
         )
         can_view_changes = request.user.has_perm("competitions.view_changeset")
         selected_stage_id = _stage_context_id(request, stage)
@@ -271,6 +312,12 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             and stage.format in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD)
         )
         swiss_display = swiss_workspace(draw) if draw and is_swiss else None
+        is_tft = bool(stage and stage.format == Stage.Format.TFT)
+        tft_display = (
+            tft_workspace(draw, actor=request.user if can_manage else None)
+            if draw and is_tft and can_view_matches
+            else None
+        )
         groups = list(draw.groups.all()) if draw else []
         selected_group = None
         if groups:
@@ -340,6 +387,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 "seed": None,
                 "name": item.display_name,
                 "status": item.get_status_display(),
+                "entrant": item,
             }
             for item in entrants
         ]
@@ -353,6 +401,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                     "seed": item.seed,
                     "name": item.entrant.display_name,
                     "status": item.entrant.get_status_display(),
+                    "entrant": item.entrant,
                 }
                 for item in draw.entries.select_related("entrant").order_by("seed")
             ]
@@ -361,7 +410,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 "entry__entrant", "resolved_entry__entrant", "source_match"
             )
             matches = Match.objects.select_related(
-                "round__draw__stage"
+                "round__draw__stage__competition"
             ).prefetch_related(Prefetch("slots", queryset=slots))
             draw_rounds = list(
                 draw.rounds.select_related(
@@ -612,10 +661,25 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 source_qualification
                 and source_qualification["qualification_state"] == "RESOLVED"
             ):
+                qualified = len(source_qualification["qualifier_entry_ids"])
+                quota = (
+                    tft_outgoing_count(previous, source.entries.count())
+                    if previous.format == Stage.Format.TFT
+                    else None
+                )
                 try:
-                    validate_stage_field(
-                        stage, len(source_qualification["qualifier_entry_ids"])
-                    )
+                    if quota is not None and qualified != quota:
+                        short = (
+                            "A lobby could not fill its cutoff"
+                            if previous.tft_advancement_mode
+                            == Stage.TftAdvancementMode.PER_LOBBY
+                            else "Too few eligible entrants to fill the quota"
+                        )
+                        raise ValidationError(
+                            f"{short}: {qualified} entrants "
+                            f"qualified but {previous.name} advances {quota}."
+                        )
+                    validate_stage_field(stage, qualified)
                 except ValidationError as error:
                     waiting_reason = " ".join(error.messages)
                     primary_action = None
@@ -683,6 +747,26 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                         args=[competition.pk, stage.pk],
                     ),
                 }
+        if tft_display and can_manage and draw.state == StageDraw.State.PUBLISHED:
+            if tft_display["publish_url"]:
+                primary_action = {
+                    "label": "Publish saved TFT rotation",
+                    "url": tft_display["publish_url"],
+                }
+            elif tft_display["generate_url"]:
+                primary_action = {
+                    "label": "Generate next TFT rotation",
+                    "url": tft_display["generate_url"],
+                }
+        for entry in entries:
+            entry["transition_url"] = (
+                reverse(
+                    "admin:competitions_entrant_transition",
+                    args=[competition.pk, entry["entrant"].pk],
+                )
+                if can_manage
+                else None
+            )
         return TemplateResponse(
             request,
             "admin/competitions/workspace.html",
@@ -692,8 +776,23 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 "original": competition,
                 "title": f"{competition.tournament_game.tournament.name} · {competition.tournament_game.game.name}",
                 "competition": competition,
+                "end_url": reverse(
+                    "admin:competitions_competition_end",
+                    args=[competition.pk, stage.pk],
+                )
+                if can_manage and stage and stage.published_at
+                else None,
+                "reopen_url": reverse(
+                    "admin:competitions_competition_reopen", args=[competition.pk]
+                )
+                if competition.ended_at
+                and self.has_change_permission(request, competition)
+                and request.user.has_perm("competitions.change_match")
+                else None,
                 "stage": stage,
                 "swiss_display": swiss_display,
+                "tft_display": tft_display,
+                "tft_points_warning": tft_points_warning(stage) if is_tft else "",
                 "swiss_generate_url": reverse(
                     "admin:competitions_swiss_generate", args=[competition.pk, stage.pk]
                 )
@@ -773,6 +872,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                         tab != "standings"
                         or groups
                         or is_swiss
+                        or is_tft
                         or (stage and stage.advancement_count)
                     )
                 ],
@@ -1017,6 +1117,278 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             },
         )
 
+    def _tft_competition(self, request, competition_id):
+        require_organizer(request.user, "competitions.change_competition")
+        return get_object_or_404(Competition, pk=competition_id)
+
+    def _tft_form_view(
+        self,
+        request,
+        competition,
+        back,
+        *,
+        title,
+        description,
+        form_class,
+        command,
+        form_kwargs=None,
+        initial=None,
+    ):
+        if request.method not in ("GET", "POST"):
+            return HttpResponseNotAllowed(["GET", "POST"])
+        form = form_class(
+            request.POST if request.method == "POST" else None,
+            initial={**(initial or {}), "expected_revision": competition.revision},
+            **(form_kwargs or {}),
+        )
+        if request.method == "POST" and form.is_valid():
+            try:
+                data = form.cleaned_data.copy()
+                command(data.pop("expected_revision"), data)
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                self.message_user(request, f"{title} completed.", messages.SUCCESS)
+                return HttpResponseRedirect(back)
+        return _action_response(
+            request,
+            title=title,
+            form=form,
+            opts=self.model._meta,
+            change_url=back,
+            extra={"description": description, "submit_label": title},
+        )
+
+    def tft_rotation_generate_view(self, request, competition_id, stage_id):
+        competition, stage = self._plan_stage(request, competition_id, stage_id)
+        if stage.format != Stage.Format.TFT:
+            raise Http404
+        return self._tft_form_view(
+            request,
+            competition,
+            workspace_url(competition.pk, "bracket", stage_id=stage.pk),
+            title="Generate next TFT rotation",
+            description="Seed the next rotation from current standings as a private preview, then publish it separately. A saved unpublished preview is replaced.",
+            form_class=RevisionForm,
+            command=lambda revision, data: generate_tft_rotation(
+                actor=request.user, stage_id=stage.pk, expected_revision=revision
+            ),
+        )
+
+    def tft_rotation_publish_view(self, request, competition_id, stage_id):
+        competition, stage = self._plan_stage(request, competition_id, stage_id)
+        if stage.format != Stage.Format.TFT:
+            raise Http404
+
+        def publish(revision, data):
+            rotation = LobbyRotation.objects.filter(
+                draw__stage=stage,
+                draw__state=StageDraw.State.PUBLISHED,
+                state=LobbyRotation.State.DRAFT,
+                number__gt=1,
+            ).first()
+            if rotation is None:
+                raise ValidationError(
+                    "Generate a private re-seed before publishing it."
+                )
+            publish_tft_rotation(
+                actor=request.user, rotation_id=rotation.pk, expected_revision=revision
+            )
+
+        return self._tft_form_view(
+            request,
+            competition,
+            workspace_url(competition.pk, "bracket", stage_id=stage.pk),
+            title="Publish saved TFT rotation",
+            description="Publishing makes the previewed lobbies current and opens their games for scoring.",
+            form_class=RevisionForm,
+            command=publish,
+        )
+
+    def _tft_game(self, request, competition_id, game_id):
+        competition = self._tft_competition(request, competition_id)
+        game = get_object_or_404(
+            LobbyGame.objects.select_related("lobby__rotation__draw__stage"),
+            pk=game_id,
+            lobby__rotation__draw__stage__competition=competition,
+        )
+        stage = game.lobby.rotation.draw.stage
+        back = workspace_url(competition.pk, "bracket", stage_id=stage.pk)
+        return competition, game, stage, back
+
+    def tft_game_record_view(self, request, competition_id, game_id):
+        competition, game, stage, back = self._tft_game(
+            request, competition_id, game_id
+        )
+        seats = list(
+            game.lobby.seats.filter(vacated_at__isnull=True)
+            .select_related("entry__entrant")
+            .order_by("seed")
+        )
+        shift = 8 - len(seats)
+        return self._tft_form_view(
+            request,
+            competition,
+            back,
+            title="Record TFT game",
+            description=(
+                f"Lobby {game.lobby.number} · Game {game.number} · {len(seats)} players. "
+                f"Choose each player's in-game placement, 1 to {len(seats)}, once each."
+                + (
+                    f" Recorded placement is in-game placement + {shift}."
+                    if shift
+                    else ""
+                )
+            ),
+            form_class=TftGameForm,
+            form_kwargs={"seats": seats, "points": stage.tft_points},
+            command=lambda revision, data: record_tft_game(
+                actor=request.user,
+                game_id=game.pk,
+                expected_revision=revision,
+                placements=data["placements"],
+            ),
+        )
+
+    def tft_game_correct_view(self, request, competition_id, game_id):
+        competition, game, stage, back = self._tft_game(
+            request, competition_id, game_id
+        )
+        if request.method not in ("GET", "POST"):
+            return HttpResponseNotAllowed(["GET", "POST"])
+        if game.recorded_at is None:
+            raise Http404
+        context = {
+            "description": f"Lobby {game.lobby.number} · Game {game.number}",
+            "token": None,
+        }
+        if request.method == "POST" and request.POST.get("token"):
+            token = request.POST["token"]
+            form = CorrectionReasonForm(request.POST)
+            if form.is_valid():
+                try:
+                    apply_tft_correction(
+                        actor=request.user,
+                        token=token,
+                        internal_reason=form.cleaned_data["internal_reason"],
+                    )
+                except ValidationError as error:
+                    form.add_error(None, error)
+                else:
+                    self.message_user(request, "Correction applied.", messages.SUCCESS)
+                    return HttpResponseRedirect(back)
+            try:
+                impact = review_tft_correction(actor=request.user, token=token)[
+                    "impact"
+                ]
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                context.update(
+                    token=token,
+                    tft_impact=tft_correction_display(impact),
+                    submit_label="Confirm correction",
+                )
+            return _action_response(
+                request,
+                title="Confirm TFT game correction",
+                form=form,
+                opts=self.model._meta,
+                change_url=back,
+                extra=context,
+            )
+        seats = [
+            row.seat
+            for row in game.placements.select_related("seat__entry__entrant").order_by(
+                "seat__seed"
+            )
+        ]
+        form = TftGameForm(
+            request.POST if request.method == "POST" else None,
+            seats=seats,
+            points=stage.tft_points,
+            initial={
+                "expected_revision": competition.revision,
+                **{
+                    f"seat_{row.seat_id}": row.in_game_placement
+                    for row in game.placements.all()
+                },
+            },
+        )
+        if request.method == "POST" and form.is_valid():
+            try:
+                preview = preview_tft_correction(
+                    actor=request.user,
+                    game_id=game.pk,
+                    expected_revision=form.cleaned_data["expected_revision"],
+                    placements=form.cleaned_data["placements"],
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                return _action_response(
+                    request,
+                    title="Confirm TFT game correction",
+                    form=CorrectionReasonForm(),
+                    opts=self.model._meta,
+                    change_url=back,
+                    extra={
+                        **context,
+                        "token": preview["token"],
+                        "tft_impact": tft_correction_display(preview["impact"]),
+                        "submit_label": "Confirm correction",
+                    },
+                )
+        return _action_response(
+            request,
+            title="Correct TFT game",
+            form=form,
+            opts=self.model._meta,
+            change_url=back,
+            extra={**context, "submit_label": "Preview correction"},
+        )
+
+    def tft_move_view(self, request, competition_id, lobby_id):
+        competition = self._tft_competition(request, competition_id)
+        lobby = get_object_or_404(
+            Lobby.objects.select_related("rotation__draw__stage"),
+            pk=lobby_id,
+            rotation__draw__stage__competition=competition,
+        )
+        stage = lobby.rotation.draw.stage
+        back = workspace_url(competition.pk, "bracket", stage_id=stage.pk)
+        try:
+            move = preview_tft_move(
+                actor=request.user,
+                lobby_id=lobby.pk,
+                expected_revision=competition.revision,
+            )
+        except ValidationError:
+            move = None
+        if move is None:
+            self.message_user(
+                request, "No move is available for this lobby.", messages.ERROR
+            )
+            return HttpResponseRedirect(back)
+        mover = competition.entrants.get(pk=move["entrant_id"])
+        return self._tft_form_view(
+            request,
+            competition,
+            back,
+            title="Move a player to a short lobby",
+            description=(
+                f"Move {mover.display_name} (seed {move['seed']}) from lobby "
+                f"{move['from_lobby']} to lobby {move['to_lobby']} for the next game."
+            ),
+            form_class=TftMoveForm,
+            command=lambda revision, data: apply_tft_move(
+                actor=request.user,
+                lobby_id=lobby.pk,
+                expected_revision=revision,
+                internal_reason=data["internal_reason"],
+            ),
+        )
+
     def stage_remove_view(self, request, competition_id, stage_id):
         competition, stage = self._plan_stage(request, competition_id, stage_id)
         return self._competition_form_view(
@@ -1059,8 +1431,183 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
         return self._tie_confirm_view(request, draw)
 
+    def entrant_transition_view(self, request, competition_id, entrant_id):
+        competition = get_object_or_404(Competition, pk=competition_id)
+        entrant = get_object_or_404(competition.entrants, pk=entrant_id)
+        return self._lifecycle_view(
+            request, competition, "entrant_transition", entrant=entrant
+        )
+
+    def competition_end_view(self, request, competition_id, stage_id):
+        competition = get_object_or_404(Competition, pk=competition_id)
+        stage = get_object_or_404(competition.stages, pk=stage_id)
+        return self._lifecycle_view(
+            request, competition, "competition_end", stage=stage
+        )
+
+    def competition_reopen_view(self, request, competition_id):
+        competition = get_object_or_404(Competition, pk=competition_id)
+        return self._lifecycle_view(request, competition, "competition_reopen")
+
+    def _lifecycle_view(self, request, competition, kind, *, entrant=None, stage=None):
+        require_organizer(request.user, "competitions.change_competition")
+        if kind == "competition_reopen":
+            require_organizer(request.user, "competitions.change_match")
+        if request.method not in ("GET", "POST"):
+            return HttpResponseNotAllowed(["GET", "POST"])
+        titles = {
+            "entrant_transition": "Change entrant availability",
+            "competition_end": "End competition",
+            "competition_reopen": "Reopen competition",
+        }
+        title = titles[kind]
+        token = request.POST.get("token") if request.method == "POST" else None
+        impact = None
+        form_class = (
+            EntrantTransitionForm
+            if entrant
+            else CompetitionEndForm
+            if stage
+            else RevisionForm
+        )
+        form = form_class(
+            request.POST if request.method == "POST" else None,
+            initial={
+                "expected_revision": competition.revision,
+                **({"status": entrant.status} if entrant else {}),
+            },
+        )
+        if token:
+            try:
+                impact = review_lifecycle_preview(actor=request.user, token=token)
+                if (
+                    impact["kind"]
+                    not in (
+                        {
+                            "entrant_withdrawn",
+                            "entrant_disqualified",
+                            "entrant_restored",
+                            "entrant_status_changed",
+                        }
+                        if entrant
+                        else {"competition_ended"}
+                        if stage
+                        else {"competition_reopened"}
+                    )
+                    or impact["competition_id"] != competition.pk
+                    or (entrant and impact.get("entrant_id") != entrant.pk)
+                    or (stage and impact.get("stage_id") != stage.pk)
+                ):
+                    raise ValidationError(
+                        "This preview belongs to a different operation or subject."
+                    )
+            except (PermissionDenied, ValidationError) as error:
+                impact = None
+                form = LifecycleConfirmationForm(request.POST)
+                form.add_error(None, error)
+            else:
+                form = LifecycleConfirmationForm(request.POST, impact=impact)
+                if form.is_valid():
+                    data = form.cleaned_data
+                    try:
+                        common = dict(
+                            actor=request.user,
+                            token=token,
+                            internal_reason=data["internal_reason"],
+                            confirm_resets=data.get("confirm_resets", False),
+                        )
+                        if entrant:
+                            apply_entrant_transition(
+                                **common,
+                                confirm_live_forfeits=data.get(
+                                    "confirm_live_forfeits", False
+                                ),
+                            )
+                        elif stage:
+                            apply_competition_end(**common)
+                        else:
+                            apply_competition_reopen(**common)
+                    except (PermissionDenied, ValidationError) as error:
+                        form.add_error(None, error)
+                    else:
+                        self.message_user(
+                            request, f"{title} completed.", messages.SUCCESS
+                        )
+                        return HttpResponseRedirect(
+                            workspace_url(
+                                competition.pk, "entrants" if entrant else None
+                            )
+                        )
+        elif request.method == "POST" and form.is_valid():
+            try:
+                common = dict(
+                    actor=request.user,
+                    expected_revision=form.cleaned_data["expected_revision"],
+                )
+                if entrant:
+                    impact = preview_entrant_transition(
+                        **common,
+                        entrant_id=entrant.pk,
+                        status=form.cleaned_data["status"],
+                    )
+                elif stage:
+                    impact = preview_competition_end(
+                        **common,
+                        stage_id=stage.pk,
+                        award_sole_survivor=form.cleaned_data["award_sole_survivor"],
+                    )
+                else:
+                    impact = preview_competition_reopen(
+                        **common, competition_id=competition.pk
+                    )
+            except (PermissionDenied, ValidationError) as error:
+                form.add_error(None, error)
+            else:
+                token = impact["token"]
+                form = LifecycleConfirmationForm(impact=impact)
+        return _action_response(
+            request,
+            title=title,
+            form=form,
+            opts=self.model._meta,
+            change_url=workspace_url(competition.pk),
+            extra={
+                "workspace_url": workspace_url(competition.pk),
+                "token": token,
+                "description": f"{entrant.display_name} · Current status: {entrant.get_status_display()}"
+                if entrant
+                else "Reopening keeps retired fixtures historical. Generate fresh replacement previews and explicitly publish them."
+                if kind == "competition_reopen"
+                else "End only when the locked continuation is impossible. Source results remain recorded.",
+                "lifecycle_impact": impact,
+                "lifecycle_display": lifecycle_display(
+                    impact, competition, request.user
+                )
+                if impact
+                else None,
+                "submit_label": "Confirm lifecycle change"
+                if impact
+                else "Preview impact",
+            },
+        )
+
     def get_urls(self):
         return [
+            path(
+                "<int:competition_id>/entrant/<int:entrant_id>/transition/",
+                self.admin_site.admin_view(self.entrant_transition_view),
+                name="competitions_entrant_transition",
+            ),
+            path(
+                "<int:competition_id>/stage/<int:stage_id>/end/",
+                self.admin_site.admin_view(self.competition_end_view),
+                name="competitions_competition_end",
+            ),
+            path(
+                "<int:competition_id>/reopen/",
+                self.admin_site.admin_view(self.competition_reopen_view),
+                name="competitions_competition_reopen",
+            ),
             path(
                 "<int:competition_id>/stage/<int:stage_id>/swiss/generate/",
                 self.admin_site.admin_view(self.swiss_generate_view),
@@ -1075,6 +1622,31 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 "<int:competition_id>/stage/<int:stage_id>/swiss/rematch/",
                 self.admin_site.admin_view(self.swiss_rematch_view),
                 name="competitions_swiss_rematch",
+            ),
+            path(
+                "<int:competition_id>/stage/<int:stage_id>/tft/generate/",
+                self.admin_site.admin_view(self.tft_rotation_generate_view),
+                name="competitions_tft_rotation_generate",
+            ),
+            path(
+                "<int:competition_id>/stage/<int:stage_id>/tft/publish/",
+                self.admin_site.admin_view(self.tft_rotation_publish_view),
+                name="competitions_tft_rotation_publish",
+            ),
+            path(
+                "<int:competition_id>/tft/game/<int:game_id>/record/",
+                self.admin_site.admin_view(self.tft_game_record_view),
+                name="competitions_tft_game_record",
+            ),
+            path(
+                "<int:competition_id>/tft/game/<int:game_id>/correct/",
+                self.admin_site.admin_view(self.tft_game_correct_view),
+                name="competitions_tft_game_correct",
+            ),
+            path(
+                "<int:competition_id>/tft/lobby/<int:lobby_id>/move/",
+                self.admin_site.admin_view(self.tft_move_view),
+                name="competitions_tft_move",
             ),
             path(
                 "<int:competition_id>/stage/<int:stage_id>/rules/",
@@ -1412,6 +1984,17 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             if stage
             else {"stage_sequence": request.GET.get("sequence", 1)}
         )
+        if stage and stage.format == Stage.Format.TFT:
+            initial.update(
+                tft_game_count=stage.tft_game_count,
+                tft_reseed_interval=stage.tft_reseed_interval,
+                tft_placement_method=stage.tft_placement_method,
+                tft_points=", ".join(str(p) for p in stage.tft_points),
+                tft_advancement_mode=stage.tft_advancement_mode,
+                tft_tiebreak_preset=stage.tft_tiebreak_preset,
+                tft_carry_points=stage.tft_carry_points,
+                tft_checkmate_threshold=stage.tft_checkmate_threshold,
+            )
         raw_sequence = str(initial["stage_sequence"])
         sequence = int(raw_sequence) if raw_sequence.isdecimal() else 1
         incoming = (
@@ -1427,6 +2010,9 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             form_kwargs={
                 "initial": initial,
                 "incoming_count": incoming,
+                "individual": competition.tournament_game.is_individual
+                if competition
+                else False,
                 "is_final": not competition.stages.filter(
                     sequence__gt=sequence
                 ).exists()
@@ -1437,10 +2023,30 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             command=lambda item, expected_revision, data: self._save_setup(
                 request, item, expected_revision, data
             ),
+            description=tft_points_warning(stage)
+            if stage and stage.format == Stage.Format.TFT
+            else None,
         )
 
     @transaction.atomic
     def _save_setup(self, request, competition, expected_revision, data):
+        if data["format"] == Stage.Format.TFT:
+            return configure_tft(
+                actor=request.user,
+                competition_id=competition.pk,
+                expected_revision=expected_revision,
+                stage_sequence=data["stage_sequence"] or 1,
+                name=data["name"],
+                game_count=data["tft_game_count"],
+                reseed_interval=data["tft_reseed_interval"],
+                placement_method=data["tft_placement_method"],
+                points=data["tft_points"],
+                advancement_mode=data["tft_advancement_mode"],
+                advancement_count=data["advancement_count"],
+                tiebreak_preset=data["tft_tiebreak_preset"],
+                carry_points=data["tft_carry_points"],
+                checkmate_threshold=data["tft_checkmate_threshold"],
+            )
         if data["format"] in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD):
             command = configure_swiss
             fields = (
@@ -1536,6 +2142,21 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         stage = _selected_stage(request, competition)
         if stage and stage.sequence > 1:
             return self.stage_generate_view(request, competition.pk, stage.pk)
+        if stage and stage.format == Stage.Format.TFT:
+            return self._competition_form_view(
+                request,
+                object_id,
+                title="Save bracket draw",
+                form_class=RevisionForm,
+                stage=stage,
+                description="Entrants are shuffled once at random into rotation 1 lobbies. Review the saved lobbies, then publish separately.",
+                command=lambda item, expected_revision, data: save_tft_draw(
+                    actor=request.user,
+                    competition_id=item.pk,
+                    expected_revision=expected_revision,
+                    stage_id=stage.pk,
+                ),
+            )
         is_round_robin = stage and stage.format == "ROUND_ROBIN"
         is_swiss = stage and stage.format in (
             Stage.Format.SWISS_FIXED,
@@ -1644,6 +2265,17 @@ class RoundAdmin(ReadOnlyCompetitionAdmin):
         return is_organizer_staff(request.user) and request.user.has_perm(
             "competitions.change_match"
         )
+
+    def get_actions_detail(self, request, object_id):
+        round_ = self.get_object(request, object_id)
+        if (
+            round_ is None
+            or round_.draw.stage.competition.ended_at
+            or round_.state == Round.State.SUPERSEDED
+            or round_.draw.state == StageDraw.State.SUPERSEDED
+        ):
+            return []
+        return super().get_actions_detail(request, object_id)
 
     @action(permissions=["operate"], description="Set series length")
     def series_detail(self, request, object_id):
@@ -1837,7 +2469,10 @@ class MatchAdmin(ReadOnlyCompetitionAdmin):
         match = self.get_object(request, object_id)
         if match is None:
             return []
-        if match.round.draw.state != StageDraw.State.PUBLISHED:
+        if (
+            match.round.draw.stage.competition.ended_at
+            or match.round.draw.state != StageDraw.State.PUBLISHED
+        ):
             return []
         if (
             match.round.tie_resolution_id

@@ -37,15 +37,17 @@
 	<Card.Header>
 		<div class="flex items-start gap-3">
 			<span
-				class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono-data text-sm font-semibold text-primary"
-				aria-hidden="true">01</span
+				class="font-mono-data flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+				aria-hidden="true"
 			>
+				01
+			</span>
 			<div class="flex flex-col gap-1">
-				<Card.Title
-					><h2 id="registration-details-heading">
+				<Card.Title>
+					<h2 id="registration-details-heading">
 						{m.registration_details_heading()}
-					</h2></Card.Title
-				>
+					</h2>
+				</Card.Title>
 				<Card.Description>{m.registration_details_intro()}</Card.Description>
 			</div>
 		</div>
@@ -67,12 +69,12 @@
 						class="mt-1 shrink-0"
 					/>
 					<span class="flex flex-col gap-1.5">
-						<span class="flex items-center gap-2 font-semibold"
-							><UserRound class="size-4" aria-hidden="true" />{m.registration_role_captain()}</span
-						>
-						<span class="text-sm font-normal text-muted-foreground"
-							>{m.registration_captain_hint()}</span
-						>
+						<span class="flex items-center gap-2 font-semibold">
+							<UserRound class="size-4" aria-hidden="true" />{m.registration_role_captain()}
+						</span>
+						<span class="text-sm font-normal text-muted-foreground">
+							{m.registration_captain_hint()}
+						</span>
 					</span>
 				</FormField.Label>
 				<FormField.Label
@@ -84,15 +86,12 @@
 						class="mt-1 shrink-0"
 					/>
 					<span class="flex flex-col gap-1.5">
-						<span class="flex items-center gap-2 font-semibold"
-							><ClipboardList
-								class="size-4"
-								aria-hidden="true"
-							/>{m.registration_role_manager()}</span
-						>
-						<span class="text-sm font-normal text-muted-foreground"
-							>{m.registration_manager_hint()}</span
-						>
+						<span class="flex items-center gap-2 font-semibold">
+							<ClipboardList class="size-4" aria-hidden="true" />{m.registration_role_manager()}
+						</span>
+						<span class="text-sm font-normal text-muted-foreground">
+							{m.registration_manager_hint()}
+						</span>
 					</span>
 				</FormField.Label>
 			</RadioGroup.Root>
@@ -127,12 +126,12 @@
 		{/if}
 		<FormField.Set class="border-t pt-6">
 			<FormField.Legend>{m.registration_contact_heading()}</FormField.Legend>
-			<FormField.Description class="flex items-start gap-2"
-				><ShieldCheck
+			<FormField.Description class="flex items-start gap-2">
+				<ShieldCheck
 					class="mt-0.5 size-4 shrink-0"
 					aria-hidden="true"
-				/>{m.registration_contact_private()}</FormField.Description
-			>
+				/>{m.registration_contact_private()}
+			</FormField.Description>
 			<FormField.Group class="sm:grid sm:grid-cols-2">
 				{#if submitterRole === 'manager'}<Field
 						label={m.registration_manager_name()}

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
+	import { m } from '$lib/paraglide/messages';
 	import { getTurnstileSiteKey, type TurnstileAction } from '$lib/turnstile/config';
-	import * as m from '$lib/paraglide/messages';
 	import { onMount } from 'svelte';
 
 	export const DEVELOPMENT_TURNSTILE_BYPASS_TOKEN = 'development-turnstile-bypass';
@@ -12,7 +12,6 @@
 	}
 
 	// The parent reads the token through this binding.
-	// eslint-disable-next-line no-useless-assignment
 	let { action, token = $bindable('') }: Props = $props();
 	let container: HTMLDivElement | null = $state(null);
 	let siteKey = $state('');
@@ -117,10 +116,10 @@
 <div class="grid gap-2">
 	<div bind:this={container} data-turnstile-action={action}></div>
 	{#if warning}
-		<p class="text-xs text-warning" role="status">{warning}</p>
+		<p class="text-warning text-xs" role="status">{warning}</p>
 	{/if}
 	{#if error}
-		<p class="text-sm text-error" role="alert">{error}</p>
+		<p class="text-error text-sm" role="alert">{error}</p>
 		<button class="btn btn-sm btn-outline w-fit" type="button" onclick={retryWidget}>
 			{m.turnstile_retry()}
 		</button>

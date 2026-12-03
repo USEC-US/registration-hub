@@ -31,10 +31,7 @@ export function getCurrentUser(accessToken: string) {
 	return requestJson<CurrentUser>('/account/me/', { accessToken });
 }
 
-export function updateCurrentUser(
-	accessToken: string,
-	payload: AccountIdentityInput
-) {
+export function updateCurrentUser(accessToken: string, payload: AccountIdentityInput) {
 	return requestJson<CurrentUser>('/account/me/', {
 		method: 'PATCH',
 		accessToken,

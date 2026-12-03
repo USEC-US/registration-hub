@@ -126,11 +126,12 @@ it('does not choose a stale active result when Enter is pressed after changing t
 });
 
 it('does not reopen search results when Escape is pressed during an in-flight search', async () => {
-	let resolveSearch!: (institutions: typeof institution[]) => void;
+	let resolveSearch!: (institutions: (typeof institution)[]) => void;
 	vi.mocked(searchInstitutions).mockImplementation(
-		() => new Promise((resolve) => {
-			resolveSearch = resolve;
-		})
+		() =>
+			new Promise((resolve) => {
+				resolveSearch = resolve;
+			})
 	);
 	render(InstitutionCombobox);
 

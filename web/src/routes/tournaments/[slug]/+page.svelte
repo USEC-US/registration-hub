@@ -17,7 +17,7 @@
 	/>
 </svelte:head>
 
-<h1 class="font-heading mt-3 max-w-4xl text-3xl font-semibold leading-tight sm:text-5xl mb-6">
+<h1 class="mt-3 mb-6 max-w-4xl font-heading text-3xl leading-tight font-semibold sm:text-5xl">
 	{m.tournament_detail_title()}
 </h1>
 <article>
@@ -34,21 +34,22 @@
 		{/if}
 		<div class="grid lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.45fr)]">
 			<div class="p-5 sm:p-7 lg:p-9">
-				<p class="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+				<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 					{m.tournament_label()}
 				</p>
-				<h3 class="font-heading mt-3 text-2xl font-semibold leading-tight sm:text-5xl">
+				<h3 class="mt-3 font-heading text-2xl leading-tight font-semibold sm:text-5xl">
 					{data.tournament.name}
 				</h3>
 				{#if data.tournament.description}
 					<p class="mt-5 max-w-3xl text-base leading-7 text-(--text-muted)">
+						<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 						{@html data.tournament.description}
 					</p>
 				{/if}
 			</div>
 
 			<dl
-				class="grid gap-px border-t border-(--line) bg-(--line) text-sm sm:grid-cols-3 lg:grid-cols-1 lg:border-l lg:border-t-0"
+				class="grid gap-px border-t border-(--line) bg-(--line) text-sm sm:grid-cols-3 lg:grid-cols-1 lg:border-t-0 lg:border-l"
 			>
 				<div class="bg-(--surface-muted) p-4 sm:p-5">
 					<dt class="text-xs text-(--text-muted)">{m.tournament_location()}</dt>
@@ -96,10 +97,10 @@
 		<header class="flex items-center gap-3 pb-4">
 			<span class="bracket-node" aria-hidden="true"></span>
 			<div>
-				<p class="text-xs font-semibold uppercase tracking-[0.14em] text-(--text-muted)">
+				<p class="text-xs font-semibold tracking-[0.14em] text-(--text-muted) uppercase">
 					{m.tournament_games()}
 				</p>
-				<h2 class="font-heading mt-1 text-2xl font-semibold" id="configured-games-heading">
+				<h2 class="mt-1 font-heading text-2xl font-semibold" id="configured-games-heading">
 					{m.configured_games_heading()}
 				</h2>
 			</div>

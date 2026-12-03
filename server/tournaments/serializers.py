@@ -1,3 +1,4 @@
+import nh3
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from registrations.models import PaymentSettings
@@ -105,8 +106,13 @@ class PublicTournamentGameSerializer(serializers.ModelSerializer):
 
 class PublicTournamentSerializer(serializers.ModelSerializer):
     tournament_games = PublicTournamentGameSerializer(many=True, read_only=True)
+    description = serializers.SerializerMethodField()
     cover_image = serializers.SerializerMethodField()
     is_featured = serializers.BooleanField(read_only=True)
+
+    def get_description(self, obj: Tournament) -> str:
+        # Organizer-authored HTML is rendered with {@html} on public pages.
+        return nh3.clean(obj.description)
 
     def get_cover_image(self, obj: Tournament) -> str | None:
         if not obj.cover_image:

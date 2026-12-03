@@ -2,10 +2,10 @@
 monorepo_root = true
 
 [tools]
-pnpm = "12.5.1"
-node = "24.18.0"
-python = "3.14"
-uv = "0.12.17"
+pnpm = "12.25.1"
+node = "26.13"
+python = "3.15"
+uv = "0.13.11"
 
 [monorepo]
 config_roots = ["server", "web"]
@@ -55,13 +55,25 @@ run = "mise run -C server lint"
 description = "Format server code"
 run = "mise run -C server format"
 
+[tasks."server:format:check"]
+description = "Check server's code formatting"
+run = "mise run -C server format:check"
+
 [tasks."server:test"]
 description = "Run server tests"
 run = "mise run -C server test"
 
+[tasks."server:test:coverage"]
+description = "Run server tests with code coverage check"
+run = "mise run -C server test:coverage"
+
 [tasks."server:migrate"]
 description = "Apply Django migrations"
 run = "mise run -C server migrate"
+
+[tasks."server:migrations:check"]
+description = "Check Django migrations for any issues"
+run = "mise run -C server migrations:check"
 
 [tasks."server:makemigrations"]
 description = "Create Django migrations"
@@ -110,6 +122,10 @@ run = "mise run -C web test"
 [tasks."web:test:unit"]
 description = "Run web unit tests"
 run = "mise run -C web test:unit"
+
+[tasks."web:test:unit:coverage"]
+description = "Run web unit tests with code coverage"
+run = "mise run -C web test:unit:coverage"
 
 [tasks."web:test:e2e"]
 description = "Run web end-to-end tests"
