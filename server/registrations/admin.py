@@ -223,6 +223,8 @@ class PaymentSettingsAdmin(ModelAdmin):
             raise PermissionDenied
         settings = PaymentSettings.objects.first()
         if settings is None:
+            if not self.has_add_permission(request):
+                return super().changelist_view(request, extra_context)
             return HttpResponseRedirect(
                 reverse("admin:registrations_paymentsettings_add")
             )

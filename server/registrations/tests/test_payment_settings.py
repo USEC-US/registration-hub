@@ -209,3 +209,15 @@ class PaymentSettingsChangelistRedirectTests(TestCase):
         outsider = create_account(email="payments-outsider@example.com", is_staff=True)
         self.client.force_login(outsider)
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_view_only_user_without_settings_keeps_the_list(self):
+        viewer = create_account(email="payments-viewer@example.com", is_staff=True)
+        viewer.groups.add(Group.objects.get(name="Organizers"))
+        viewer.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="registrations",
+                codename="view_paymentsettings",
+            )
+        )
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
