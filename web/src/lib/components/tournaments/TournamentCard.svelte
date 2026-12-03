@@ -53,6 +53,7 @@
 					</Card.Title>
 					{#if tournament.description}
 						<Card.Description class="max-w-2xl leading-6">
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 							{@html tournament.description}
 						</Card.Description>
 					{/if}
@@ -132,6 +133,7 @@
 					</Card.Title>
 					{#if tournament.description}
 						<Card.Description class="line-clamp-3 leading-6">
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 							{@html tournament.description}
 						</Card.Description>
 					{/if}
