@@ -54,7 +54,7 @@
 				aria-current={index === events.length - 1 ? 'step' : undefined}
 			>
 				<span
-					class="absolute -left-1.25 top-1 size-2.25 border border-primary bg-background"
+					class="absolute top-1 -left-1.25 size-2.25 border border-primary bg-background"
 					aria-hidden="true"
 				></span>
 				<Badge

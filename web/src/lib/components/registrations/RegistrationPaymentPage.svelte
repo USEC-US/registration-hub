@@ -70,12 +70,12 @@
 	}
 </script>
 
-<svelte:head
-	><title>{m.payment_page()} | {m.app_title()}</title><meta
+<svelte:head>
+	<title>{m.payment_page()} | {m.app_title()}</title><meta
 		name="robots"
 		content="noindex,nofollow"
-	/></svelte:head
->
+	/>
+</svelte:head>
 <div class="mx-auto flex max-w-6xl flex-col gap-7 sm:gap-8">
 	<header class="flex items-start gap-4">
 		<div
@@ -137,9 +137,9 @@
 	{:else}
 		<Alert.Root>
 			<Alert.Description>{m.payment_recovery()}</Alert.Description>
-			<a class="mt-3 underline underline-offset-4" href="https://facebook.com/hcmusec"
-				>{m.registration_contact_organizers()}</a
-			>
+			<a class="mt-3 underline underline-offset-4" href="https://facebook.com/hcmusec">
+				{m.registration_contact_organizers()}
+			</a>
 		</Alert.Root>
 	{/if}
 </div>

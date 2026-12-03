@@ -390,9 +390,9 @@
 					>
 						<span class="flex min-w-0 flex-col items-start gap-1">
 							<span class="max-w-full truncate">{slotLabel(slot)}</span>
-							{#if slot.entry && slot.entry.status !== 'ACTIVE'}<Badge variant="outline"
-									>{availabilityLabel(slot.entry.status)}</Badge
-								>{/if}
+							{#if slot.entry && slot.entry.status !== 'ACTIVE'}<Badge variant="outline">
+									{availabilityLabel(slot.entry.status)}
+								</Badge>{/if}
 							{#if isWinner(match, slot)}
 								<span class="sr-only"> · {m.bracket_winner()}</span>
 							{/if}
@@ -404,14 +404,16 @@
 			<footer
 				class="flex flex-wrap justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground"
 			>
-				<span
-					>{match.effective_series_mode === 'FIXED_GAMES'
+				<span>
+					{match.effective_series_mode === 'FIXED_GAMES'
 						? m.bracket_fixed_games({ count: match.effective_series_length })
-						: m.bracket_best_of({ count: match.effective_series_length })}</span
-				>
+						: m.bracket_best_of({ count: match.effective_series_length })}
+				</span>
 				{#if match.status === 'FINAL' && match.outcome === 'PLAYED' && !match.winner && match.effective_series_mode === 'FIXED_GAMES'}<Badge
-						variant="secondary">{m.bracket_draw()}</Badge
-					>{/if}
+						variant="secondary"
+					>
+						{m.bracket_draw()}
+					</Badge>{/if}
 				{#if match.scheduled_at}
 					<time datetime={match.scheduled_at}>
 						{formatTournamentDateTime(match.scheduled_at, getLocale(), data.displayTimeZone)}
@@ -428,8 +430,8 @@
 	rounds: PublicCompetitionRound[],
 	selectedRound: PublicCompetitionRound | undefined
 )}
-	<Field.Field
-		><Field.FieldLabel for="round-select">{m.bracket_round_selection()}</Field.FieldLabel>
+	<Field.Field>
+		<Field.FieldLabel for="round-select">{m.bracket_round_selection()}</Field.FieldLabel>
 		<select
 			id="round-select"
 			aria-label={m.bracket_round_selection()}
@@ -440,15 +442,13 @@
 			}}
 			class="w-full rounded-md border bg-background px-3 py-2 sm:max-w-sm"
 		>
-			{#each rounds as item (item.id)}<option value={String(item.id)}
-					>{item.section === 'TIEBREAK' ? m.bracket_extra_contests() + ' · ' : ''}{roundLabel(
+			{#each rounds as item (item.id)}<option value={String(item.id)}>
+					{item.section === 'TIEBREAK' ? m.bracket_extra_contests() + ' · ' : ''}{roundLabel(
 						item
-					)}{item.matches.some((match) => match.historical)
-						? ' · ' + m.bracket_historical()
-						: ''}</option
-				>{/each}
-		</select></Field.Field
-	>
+					)}{item.matches.some((match) => match.historical) ? ' · ' + m.bracket_historical() : ''}
+				</option>{/each}
+		</select>
+	</Field.Field>
 {/snippet}
 
 {#snippet roundPairings(round: PublicCompetitionRound)}
@@ -465,7 +465,7 @@
 	</section>
 {/snippet}
 
-<main class="mx-auto flex min-w-0 max-w-7xl flex-col gap-8">
+<main class="mx-auto flex max-w-7xl min-w-0 flex-col gap-8">
 	<a
 		class="w-fit text-sm font-medium text-primary underline underline-offset-4"
 		href={tournamentHref}
@@ -494,7 +494,7 @@
 		<header class="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
 			<div>
 				<p class="text-sm font-medium text-muted-foreground">{data.competition.tournament_name}</p>
-				<h1 class="font-heading mt-1 text-3xl font-semibold sm:text-5xl">
+				<h1 class="mt-1 font-heading text-3xl font-semibold sm:text-5xl">
 					{data.competition.game_name} · {m.bracket_title()}
 				</h1>
 				<p class="mt-2 text-muted-foreground">{stage.name}</p>
@@ -502,13 +502,15 @@
 			<div class="flex items-center gap-3">
 				<Badge variant="outline" class="w-fit">{stageStatusLabel(stage.status)}</Badge><Button
 					variant="outline"
-					href={bracketHref}>{m.bracket_refresh()}</Button
+					href={bracketHref}
 				>
+					{m.bracket_refresh()}
+				</Button>
 			</div>
 		</header>
 
-		<Field.FieldGroup
-			><Field.Field>
+		<Field.FieldGroup>
+			<Field.Field>
 				<Field.FieldLabel for="stage-select">{m.bracket_stage_selection()}</Field.FieldLabel>
 				<select
 					id="stage-select"
@@ -521,24 +523,24 @@
 						roundId = '';
 					}}
 				>
-					{#each data.competition.stages as item (item.id)}<option value={String(item.id)}
-							>{item.sequence}. {item.name} · {lifecycleLabel(item.lifecycle_state)}</option
-						>{/each}
+					{#each data.competition.stages as item (item.id)}<option value={String(item.id)}>
+							{item.sequence}. {item.name} · {lifecycleLabel(item.lifecycle_state)}
+						</option>{/each}
 				</select>
-			</Field.Field></Field.FieldGroup
-		>
+			</Field.Field>
+		</Field.FieldGroup>
 		<Badge variant="outline" class="w-fit">{lifecycleLabel(stage.lifecycle_state)}</Badge>
 		{#if data.competition.ending}<Alert.Root>
 				<Alert.Title>{m.bracket_competition_ended()}</Alert.Title>
-				<Alert.Description
-					>{data.competition.ending.champion?.display_name ?? m.bracket_no_champion()} · {m.bracket_frozen_contests()}</Alert.Description
-				>
+				<Alert.Description>
+					{data.competition.ending.champion?.display_name ?? m.bracket_no_champion()} · {m.bracket_frozen_contests()}
+				</Alert.Description>
 			</Alert.Root>{/if}
-		{#if stage.draw_state === 'AWAITING_REPLACEMENT'}<Alert.Root
-				><Alert.Title>{m.bracket_awaiting_replacement()}</Alert.Title><Alert.Description
-					>{m.bracket_replacement_help()}</Alert.Description
-				></Alert.Root
-			>{/if}
+		{#if stage.draw_state === 'AWAITING_REPLACEMENT'}<Alert.Root>
+				<Alert.Title>{m.bracket_awaiting_replacement()}</Alert.Title><Alert.Description>
+					{m.bracket_replacement_help()}
+				</Alert.Description>
+			</Alert.Root>{/if}
 		{#if stage.qualification && stage.format !== 'ROUND_ROBIN'}
 			{@const qualification = stage.qualification}
 			<section class="flex flex-col gap-4" aria-labelledby="qualification-heading">
@@ -550,11 +552,11 @@
 							: m.bracket_top_n({ count: qualification.advance_count })}
 				</h2>
 				<Badge variant="outline" class="w-fit">{qualificationLabel(qualification.state)}</Badge>
-				{#if qualification.block_reason}<Alert.Root
-						><Alert.Title>{m.bracket_awaiting_qualification()}</Alert.Title><Alert.Description
-							>{m.bracket_awaiting_qualification()}</Alert.Description
-						></Alert.Root
-					>{/if}
+				{#if qualification.block_reason}<Alert.Root>
+						<Alert.Title>{m.bracket_awaiting_qualification()}</Alert.Title><Alert.Description>
+							{m.bracket_awaiting_qualification()}
+						</Alert.Description>
+					</Alert.Root>{/if}
 				{#if qualification.qualifiers.length && !isTft}<p>
 						{m.bracket_qualifiers({
 							names: qualification.qualifiers.map((entry) => entry.display_name).join(', ')
@@ -562,39 +564,43 @@
 					</p>{/if}
 				{#if qualification.placement_bands.length}<div class="overflow-x-auto">
 						<table class="w-full text-sm">
-							<thead
-								><tr
-									><th scope="col" class="px-4 py-3 text-left">{m.bracket_placement()}</th><th
+							<thead>
+								<tr>
+									<th scope="col" class="px-4 py-3 text-left">{m.bracket_placement()}</th><th
 										scope="col"
-										class="px-4 py-3 text-left">{m.bracket_entrant()}</th
-									></tr
-								></thead
-							><tbody
-								>{#each qualification.placement_bands as band, index (band[0].id)}<tr
+										class="px-4 py-3 text-left"
+									>
+										{m.bracket_entrant()}
+									</th>
+								</tr>
+							</thead><tbody>
+								{#each qualification.placement_bands as band, index (band[0].id)}<tr
 										class="border-t"
-										><th scope="row" class="px-4 py-3 text-left"
-											>{qualification.placement_bands
+									>
+										<th scope="row" class="px-4 py-3 text-left">
+											{qualification.placement_bands
 												.slice(0, index)
-												.reduce((count, prior) => count + prior.length, 1)}</th
-										><td class="px-4 py-3">{band.map((entry) => entry.display_name).join(', ')}</td
-										></tr
-									>{/each}</tbody
-							>
+												.reduce((count, prior) => count + prior.length, 1)}
+										</th><td class="px-4 py-3">
+											{band.map((entry) => entry.display_name).join(', ')}
+										</td>
+									</tr>{/each}
+							</tbody>
 						</table>
 					</div>{/if}
-				{#each qualification.cutoff_ties as tie, index (tie.resolution_id ?? `pending-${index}`)}<Alert.Root
-						><Alert.Title
-							>{tie.method === 'MANUAL'
+				{#each qualification.cutoff_ties as tie, index (tie.resolution_id ?? `pending-${index}`)}<Alert.Root>
+						<Alert.Title>
+							{tie.method === 'MANUAL'
 								? m.bracket_organizer_decision()
 								: tie.method === 'EXTRA_MATCHES'
 									? m.bracket_extra_contests()
-									: m.bracket_awaiting_qualification()}</Alert.Title
-						><Alert.Description
-							>{tie.tied_entries.map((entry) => entry.display_name).join(', ')} · {m.bracket_qualifying_places(
+									: m.bracket_awaiting_qualification()}
+						</Alert.Title><Alert.Description>
+							{tie.tied_entries.map((entry) => entry.display_name).join(', ')} · {m.bracket_qualifying_places(
 								{ count: tie.places }
-							)} · {qualificationLabel(tie.state)}</Alert.Description
-						></Alert.Root
-					>{/each}
+							)} · {qualificationLabel(tie.state)}
+						</Alert.Description>
+					</Alert.Root>{/each}
 			</section>
 		{/if}
 		{#if stage.format !== 'ROUND_ROBIN' && !isSwiss && !isTft && (stage.champion || stage.completed_without_champion)}
@@ -605,7 +611,7 @@
 				<h2 id="champion-heading" class="text-sm font-semibold text-primary">
 					{m.bracket_champion()}
 				</h2>
-				<p class="font-heading mt-2 text-2xl font-semibold">
+				<p class="mt-2 font-heading text-2xl font-semibold">
 					{stage.champion?.display_name ?? m.bracket_no_champion()}
 				</p>
 			</section>
@@ -673,65 +679,72 @@
 				>
 					<table class="w-full text-left text-sm whitespace-nowrap">
 						<caption class="sr-only">{stage.name} · {m.bracket_standings()}</caption>
-						<thead class="border-b bg-muted/30"
-							><tr>
+						<thead class="border-b bg-muted/30">
+							<tr>
 								<th scope="col" class="px-4 py-3">{m.bracket_rank()}</th>
 								<th scope="col" class="px-4 py-3">{m.bracket_entrant()}</th>
 								{#if !threshold}<th scope="col" class="px-4 py-3">{m.bracket_played()}</th>{/if}
 								<th scope="col" class="px-4 py-3">{m.bracket_wins()}</th>
 								{#if !threshold && stage.series_mode === 'FIXED_GAMES'}<th
 										scope="col"
-										class="px-4 py-3">{m.bracket_draws()}</th
-									>{/if}
+										class="px-4 py-3"
+									>
+										{m.bracket_draws()}
+									</th>{/if}
 								<th scope="col" class="px-4 py-3">{m.bracket_losses()}</th>
 								{#if !threshold}
 									<th scope="col" class="px-4 py-3">{m.bracket_points()}</th>
 									<th scope="col" class="px-4 py-3">{m.bracket_opponent_points()}</th>
-									{#if rules.tiebreaks.includes('GAME_DIFFERENCE')}<th scope="col" class="px-4 py-3"
-											>{m.bracket_game_difference()}</th
-										>{/if}
-									{#if rules.tiebreaks.includes('GAMES_WON')}<th scope="col" class="px-4 py-3"
-											>{m.bracket_games_won()}</th
-										>{/if}
+									{#if rules.tiebreaks.includes('GAME_DIFFERENCE')}<th
+											scope="col"
+											class="px-4 py-3"
+										>
+											{m.bracket_game_difference()}
+										</th>{/if}
+									{#if rules.tiebreaks.includes('GAMES_WON')}<th scope="col" class="px-4 py-3">
+											{m.bracket_games_won()}
+										</th>{/if}
 								{/if}
 								<th scope="col" class="px-4 py-3">{m.bracket_swiss_byes()}</th>
-								{#if threshold}<th scope="col" class="px-4 py-3">{m.bracket_qualification()}</th
-									>{/if}
-							</tr></thead
-						>
-						<tbody
-							>{#each stage.swiss_standings as row (row.entry.id)}<tr
-									class="border-b last:border-0"
-								>
-									<td class="px-4 py-3 font-mono-data">{row.rank}</td><th
+								{#if threshold}<th scope="col" class="px-4 py-3">
+										{m.bracket_qualification()}
+									</th>{/if}
+							</tr>
+						</thead>
+						<tbody>
+							{#each stage.swiss_standings as row (row.entry.id)}<tr class="border-b last:border-0">
+									<td class="font-mono-data px-4 py-3">{row.rank}</td><th
 										scope="row"
 										class="px-4 py-3"
-										>{row.entry.display_name}
-										<Badge variant="outline">{availabilityLabel(row.entry.status)}</Badge></th
 									>
+										{row.entry.display_name}
+										<Badge variant="outline">{availabilityLabel(row.entry.status)}</Badge>
+									</th>
 									{#if !threshold}<td class="px-4 py-3">{row.played}</td>{/if}
 									<td class="px-4 py-3">{row.wins}</td>
-									{#if !threshold && stage.series_mode === 'FIXED_GAMES'}<td class="px-4 py-3"
-											>{row.draws}</td
-										>{/if}
+									{#if !threshold && stage.series_mode === 'FIXED_GAMES'}<td class="px-4 py-3">
+											{row.draws}
+										</td>{/if}
 									<td class="px-4 py-3">{row.losses}</td>
 									{#if !threshold}
-										<td class="px-4 py-3 font-mono-data">{row.points}</td><td
-											class="px-4 py-3 font-mono-data">{row.opponent_points}</td
+										<td class="font-mono-data px-4 py-3">{row.points}</td><td
+											class="font-mono-data px-4 py-3"
 										>
-										{#if rules.tiebreaks.includes('GAME_DIFFERENCE')}<td class="px-4 py-3"
-												>{row.game_difference}</td
-											>{/if}
-										{#if rules.tiebreaks.includes('GAMES_WON')}<td class="px-4 py-3"
-												>{row.games_won}</td
-											>{/if}
+											{row.opponent_points}
+										</td>
+										{#if rules.tiebreaks.includes('GAME_DIFFERENCE')}<td class="px-4 py-3">
+												{row.game_difference}
+											</td>{/if}
+										{#if rules.tiebreaks.includes('GAMES_WON')}<td class="px-4 py-3">
+												{row.games_won}
+											</td>{/if}
 									{/if}
 									<td class="px-4 py-3">{row.bye_count}</td>
-									{#if threshold}<td class="px-4 py-3"
-											><Badge variant="outline">{qualificationLabel(row.status)}</Badge></td
-										>{/if}
-								</tr>{/each}</tbody
-						>
+									{#if threshold}<td class="px-4 py-3">
+											<Badge variant="outline">{qualificationLabel(row.status)}</Badge>
+										</td>{/if}
+								</tr>{/each}
+						</tbody>
 					</table>
 				</div>
 			</section>
@@ -767,14 +780,14 @@
 				</p>
 				<p class="text-sm text-muted-foreground">{m.bracket_rules_help()}</p>
 			</section>
-			{#if stage.status === 'COMPLETE'}<Alert.Root
-					><Alert.Title>{m.bracket_group_complete()}</Alert.Title><Alert.Description
-						>{m.bracket_qualification_resolved()}</Alert.Description
-					></Alert.Root
-				>{/if}
-			<Field.FieldGroup
-				><Field.Field
-					><Field.FieldLabel for="group-select">{m.bracket_group()}</Field.FieldLabel>
+			{#if stage.status === 'COMPLETE'}<Alert.Root>
+					<Alert.Title>{m.bracket_group_complete()}</Alert.Title><Alert.Description>
+						{m.bracket_qualification_resolved()}
+					</Alert.Description>
+				</Alert.Root>{/if}
+			<Field.FieldGroup>
+				<Field.Field>
+					<Field.FieldLabel for="group-select">{m.bracket_group()}</Field.FieldLabel>
 					<select
 						id="group-select"
 						disabled={!hydrated}
@@ -786,21 +799,21 @@
 						class="w-full rounded-md border bg-background px-3 py-2 sm:max-w-sm"
 						aria-label={m.bracket_group()}
 					>
-						{#each stage.groups as item (item.id)}<option value={String(item.id)}
-								>{item.name} · {m.bracket_entries({ count: item.entries.length })}</option
-							>{/each}
+						{#each stage.groups as item (item.id)}<option value={String(item.id)}>
+								{item.name} · {m.bracket_entries({ count: item.entries.length })}
+							</option>{/each}
 					</select>
-				</Field.Field></Field.FieldGroup
-			>
+				</Field.Field>
+			</Field.FieldGroup>
 			{#if group}
 				<section class="flex min-w-0 flex-col gap-4" aria-labelledby="group-standings-heading">
 					<h2 id="group-standings-heading" class="font-heading text-2xl font-semibold">
 						{group.name} · {m.bracket_standings()}
 					</h2>
 					<div class="flex flex-wrap gap-3">
-						<Badge variant="outline">{qualificationLabel(group.qualification_state)}</Badge><span
-							>{m.bracket_qualifying_places({ count: group.qualifying_places })}</span
-						>
+						<Badge variant="outline">{qualificationLabel(group.qualification_state)}</Badge><span>
+							{m.bracket_qualifying_places({ count: group.qualifying_places })}
+						</span>
 					</div>
 					<p class="text-sm text-muted-foreground">{m.bracket_provisional_help()}</p>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to a wide standings table) -->
@@ -812,32 +825,37 @@
 					>
 						<table class="w-full text-left text-sm whitespace-nowrap">
 							<caption class="sr-only">{group.name} · {m.bracket_standings()}</caption>
-							<thead class="border-b bg-muted/30"
-								><tr
-									>{#each [m.bracket_rank(), m.bracket_entrant(), m.bracket_played(), m.bracket_wins(), m.bracket_draws(), m.bracket_losses(), m.bracket_points(), m.bracket_games_won(), m.bracket_game_difference(), m.bracket_qualification()] as label (label)}<th
+							<thead class="border-b bg-muted/30">
+								<tr>
+									{#each [m.bracket_rank(), m.bracket_entrant(), m.bracket_played(), m.bracket_wins(), m.bracket_draws(), m.bracket_losses(), m.bracket_points(), m.bracket_games_won(), m.bracket_game_difference(), m.bracket_qualification()] as label (label)}<th
 											scope="col"
-											class="px-4 py-3">{label}</th
-										>{/each}</tr
-								></thead
-							>
-							<tbody
-								>{#each group.standings as row (row.entry.id)}<tr class="border-b last:border-0"
-										><td class="px-4 py-3 font-mono-data">{row.rank}</td><th
+											class="px-4 py-3"
+										>
+											{label}
+										</th>{/each}
+								</tr>
+							</thead>
+							<tbody>
+								{#each group.standings as row (row.entry.id)}<tr class="border-b last:border-0">
+										<td class="font-mono-data px-4 py-3">{row.rank}</td><th
 											scope="row"
 											class="px-4 py-3"
-											>{row.entry.display_name}
-											<Badge variant="outline">{availabilityLabel(row.entry.status)}</Badge></th
-										><td class="px-4 py-3">{row.played}</td><td class="px-4 py-3">{row.wins}</td><td
-											class="px-4 py-3">{row.draws}</td
-										><td class="px-4 py-3">{row.losses}</td><td class="px-4 py-3 font-mono-data"
-											>{row.points}</td
-										><td class="px-4 py-3">{row.games_won}</td><td class="px-4 py-3"
-											>{row.game_difference}</td
-										><td class="px-4 py-3"
-											><Badge variant="outline">{qualificationLabel(row.qualification)}</Badge></td
-										></tr
-									>{/each}</tbody
-							>
+										>
+											{row.entry.display_name}
+											<Badge variant="outline">{availabilityLabel(row.entry.status)}</Badge>
+										</th><td class="px-4 py-3">{row.played}</td><td class="px-4 py-3">
+											{row.wins}
+										</td><td class="px-4 py-3">{row.draws}</td><td class="px-4 py-3">
+											{row.losses}
+										</td><td class="font-mono-data px-4 py-3">{row.points}</td><td
+											class="px-4 py-3"
+										>
+											{row.games_won}
+										</td><td class="px-4 py-3">{row.game_difference}</td><td class="px-4 py-3">
+											<Badge variant="outline">{qualificationLabel(row.qualification)}</Badge>
+										</td>
+									</tr>{/each}
+							</tbody>
 						</table>
 					</div>
 					{#if group.qualifiers.length}<p>
@@ -851,11 +869,11 @@
 						<h3 class="font-semibold">{m.bracket_tie_history()}</h3>
 						<ul class="flex flex-col gap-3">
 							{#each group.tie_resolutions as tie (tie.id)}<li>
-									<Badge variant="outline"
-										>{tie.method === 'MANUAL'
+									<Badge variant="outline">
+										{tie.method === 'MANUAL'
 											? m.bracket_organizer_decision()
-											: m.bracket_extra_contests()}</Badge
-									> · {qualificationLabel(tie.state)}
+											: m.bracket_extra_contests()}
+									</Badge> · {qualificationLabel(tie.state)}
 									<p class="text-sm text-muted-foreground">
 										{tie.tied_entries.map((e) => e.display_name).join(', ')}
 									</p>
@@ -898,7 +916,7 @@
 							<section class="mb-8" aria-labelledby={`section-${section.toLowerCase()}`}>
 								<h3
 									id={`section-${section.toLowerCase()}`}
-									class="font-heading mb-4 text-xl font-semibold"
+									class="mb-4 font-heading text-xl font-semibold"
 								>
 									{sectionLabel(section)}
 								</h3>
@@ -909,7 +927,7 @@
 									aria-label={sectionLabel(section)}
 									tabindex="0"
 								>
-									<div class="grid min-w-max grid-flow-col auto-cols-[18rem] gap-10 pr-8">
+									<div class="grid min-w-max auto-cols-[18rem] grid-flow-col gap-10 pr-8">
 										{#each rounds as round (round.id)}
 											<section class="bracket-round flex min-h-[28rem] flex-col">
 												<h4 class="mb-4 text-center font-semibold">{roundLabel(round)}</h4>
@@ -945,7 +963,7 @@
 						aria-label={m.bracket_rounds()}
 						tabindex="0"
 					>
-						<div class="grid min-w-max grid-flow-col auto-cols-[18rem] gap-10 pr-8">
+						<div class="grid min-w-max auto-cols-[18rem] grid-flow-col gap-10 pr-8">
 							{#each stage.rounds as round, index (round.id)}
 								<section
 									class="bracket-round flex min-h-[28rem] flex-col"
@@ -1087,8 +1105,9 @@
 									<a
 										class="w-fit text-primary underline underline-offset-4"
 										href={`#change-${change.revision}-impact-${impact.match_id}`}
-										>{matchLabels.get(impact.match_id)?.code ?? impact.before.match_code}</a
 									>
+										{matchLabels.get(impact.match_id)?.code ?? impact.before.match_code}
+									</a>
 									{#if impact.before.match_id}<p>
 											{m.bracket_change_before({
 												summary: snapshotSummary(impact.before as PublicCompetitionMatchSnapshot)

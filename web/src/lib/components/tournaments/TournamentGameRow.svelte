@@ -70,9 +70,9 @@
 				<h3 id={`game-${game.id}-title`}>{game.game_name}</h3>
 			</Card.Title>
 			<Card.Description class="font-mono-data text-xs">{game.game_slug}</Card.Description>
-			{#if tournament.students_only}<Badge variant="secondary" class="w-fit"
-					>{m.tournament_students_only()}</Badge
-				>{/if}
+			{#if tournament.students_only}<Badge variant="secondary" class="w-fit">
+					{m.tournament_students_only()}
+				</Badge>{/if}
 			<Card.Action>
 				<Badge
 					variant={game.registration_state === 'closed' ? 'destructive' : 'outline'}
@@ -112,7 +112,7 @@
 			</dl>
 		</Card.Content>
 
-		<Card.Footer class="border-t px-4 py-4 lg:row-span-2 lg:border-l lg:border-t-0">
+		<Card.Footer class="border-t px-4 py-4 lg:row-span-2 lg:border-t-0 lg:border-l">
 			<div class="flex w-full flex-col gap-3 lg:min-w-36">
 				<a
 					class="flex items-center justify-between gap-4 text-sm font-semibold text-primary"
@@ -134,9 +134,9 @@
 						<span class="bracket-node" aria-hidden="true"></span>
 					</a>
 				{:else}
-					<span class="border-t pt-3 text-sm font-semibold text-muted-foreground"
-						>{stateLabel(game.registration_state)}</span
-					>
+					<span class="border-t pt-3 text-sm font-semibold text-muted-foreground">
+						{stateLabel(game.registration_state)}
+					</span>
 				{/if}
 			</div>
 		</Card.Footer>

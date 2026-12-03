@@ -118,7 +118,7 @@
 	</FileDropZone.Root>
 	{#if file}
 		<div class="flex min-w-0 items-center justify-between gap-3 rounded-lg border px-4 py-3">
-			<p class="min-w-0 break-all text-sm" role="status">{file.name}</p>
+			<p class="min-w-0 text-sm break-all" role="status">{file.name}</p>
 			<Button
 				type="button"
 				variant="ghost"

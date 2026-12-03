@@ -117,10 +117,10 @@
 <div class="grid gap-2">
 	<div bind:this={container} data-turnstile-action={action}></div>
 	{#if warning}
-		<p class="text-xs text-warning" role="status">{warning}</p>
+		<p class="text-warning text-xs" role="status">{warning}</p>
 	{/if}
 	{#if error}
-		<p class="text-sm text-error" role="alert">{error}</p>
+		<p class="text-error text-sm" role="alert">{error}</p>
 		<button class="btn btn-sm btn-outline w-fit" type="button" onclick={retryWidget}>
 			{m.turnstile_retry()}
 		</button>

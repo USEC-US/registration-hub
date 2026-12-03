@@ -169,9 +169,9 @@
 				{m.transfer_content_start_unpaid()}
 			</Button>
 		{:else if error}
-			<Button type="button" variant="outline" disabled={loading} onclick={initialize}
-				>{m.transfer_content_retry()}</Button
-			>
+			<Button type="button" variant="outline" disabled={loading} onclick={initialize}>
+				{m.transfer_content_retry()}
+			</Button>
 		{/if}
 	{/if}
 </Field.Field>

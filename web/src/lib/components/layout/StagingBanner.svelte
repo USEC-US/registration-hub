@@ -19,9 +19,9 @@
 			class="sticky top-0 z-40 w-full border-b border-amber-600/40 bg-amber-400 text-amber-950 shadow-xs"
 		>
 			<Dialog.Trigger
-				class="group flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2 text-center font-bold tracking-wider uppercase transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-950 focus-visible:ring-offset-2 sm:text-sm"
+				class="group flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2 text-center font-bold tracking-wider uppercase transition-colors hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-amber-950 focus-visible:ring-offset-2 focus-visible:outline-none sm:text-sm"
 			>
-				<span class="font-bold text-xl">{m.staging_banner_text()}</span>
+				<span class="text-xl font-bold">{m.staging_banner_text()}</span>
 			</Dialog.Trigger>
 		</div>
 

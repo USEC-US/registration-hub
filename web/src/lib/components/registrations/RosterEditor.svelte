@@ -172,9 +172,11 @@
 	<header class="mb-6 flex flex-col gap-4">
 		<div class="flex items-start gap-3">
 			<span
-				class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono-data text-sm font-semibold text-primary"
-				aria-hidden="true">02</span
+				class="font-mono-data flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+				aria-hidden="true"
 			>
+				02
+			</span>
 			<div class="flex flex-col gap-1">
 				<h2 class="font-semibold" id="roster-heading">{m.roster_heading()}</h2>
 				<p class="text-sm text-muted-foreground">
@@ -189,17 +191,18 @@
 					aria-hidden="true"
 				/>{m.roster_identity_private()}
 			</p>
-			{#if studentsOnly}<Badge variant="secondary">{m.roster_student_id_required_badge()}</Badge
-				>{/if}
+			{#if studentsOnly}<Badge variant="secondary">
+					{m.roster_student_id_required_badge()}
+				</Badge>{/if}
 		</div>
 		<p class="text-xs leading-5 text-muted-foreground">{m.registration_gamer_tag_hint()}</p>
 	</header>
 	{#if errors.length}
-		<Alert.Root variant="destructive" class="mb-4 rounded-lg"
-			><Alert.Description
-				>{#each errors as error (error)}<p>{error}</p>{/each}</Alert.Description
-			></Alert.Root
-		>
+		<Alert.Root variant="destructive" class="mb-4 rounded-lg">
+			<Alert.Description>
+				{#each errors as error (error)}<p>{error}</p>{/each}
+			</Alert.Description>
+		</Alert.Root>
 	{/if}
 	<RadioGroup.Root
 		value={captainValue}
@@ -226,12 +229,14 @@
 					<div class="flex items-center gap-3">
 						<span
 							class={cn(
-								'flex size-8 items-center justify-center rounded-full font-mono-data text-xs font-semibold',
+								'font-mono-data flex size-8 items-center justify-center rounded-full text-xs font-semibold',
 								member.is_captain
 									? 'bg-primary text-primary-foreground'
 									: 'bg-muted text-muted-foreground'
-							)}>{String(index + 1).padStart(2, '0')}</span
+							)}
 						>
+							{String(index + 1).padStart(2, '0')}
+						</span>
 						<span class="text-sm font-medium">{m.roster_member_number({ number: index + 1 })}</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-3">
@@ -253,8 +258,10 @@
 								size="icon"
 								aria-label={m.roster_remove_member({ number: index + 1 })}
 								disabled={submitterRole === 'captain' && index === 0}
-								onclick={() => removeMember(index)}><Trash2 aria-hidden="true" /></Button
+								onclick={() => removeMember(index)}
 							>
+								<Trash2 aria-hidden="true" />
+							</Button>
 						{/if}
 					</div>
 				</div>
@@ -271,8 +278,9 @@
 						/>
 					</Field.Field>
 					<Field.Field>
-						<Field.Label for={`member-${index + 1}-first-name`}>{m.roster_first_name()}</Field.Label
-						>
+						<Field.Label for={`member-${index + 1}-first-name`}>
+							{m.roster_first_name()}
+						</Field.Label>
 						<Input
 							id={`member-${index + 1}-first-name`}
 							name={`member-${index + 1}-first-name`}
@@ -283,9 +291,9 @@
 						/>
 					</Field.Field>
 					<Field.Field>
-						<Field.Label for={`member-${index + 1}-birth-date`}
-							>{m.roster_date_of_birth()}</Field.Label
-						>
+						<Field.Label for={`member-${index + 1}-birth-date`}>
+							{m.roster_date_of_birth()}
+						</Field.Label>
 						<DatePicker
 							id={`member-${index + 1}-birth-date`}
 							name={`member-${index + 1}-birth-date`}
@@ -303,8 +311,9 @@
 						/>
 					</Field.Field>
 					<Field.Field>
-						<Field.Label for={`member-${index + 1}-student-id`}>{m.roster_student_id()}</Field.Label
-						>
+						<Field.Label for={`member-${index + 1}-student-id`}>
+							{m.roster_student_id()}
+						</Field.Label>
 						<Input
 							id={`member-${index + 1}-student-id`}
 							name={`member-${index + 1}-student-id`}
@@ -337,7 +346,7 @@
 				</Field.Group>
 			</Field.Set>
 			{#if !studentsOnly}
-				<p class="whitespace-pre-line px-1 text-sm leading-6 text-muted-foreground">
+				<p class="px-1 text-sm leading-6 whitespace-pre-line text-muted-foreground">
 					{m.roster_non_student_note()}
 				</p>
 			{/if}
@@ -346,8 +355,10 @@
 	{#if members.filter((m) => m.roster_role === 'main').length < mainRosterSize}<Button
 			type="button"
 			variant="outline"
-			onclick={() => addMember('main')}>{m.stages_add_main()}</Button
-		>{/if}
+			onclick={() => addMember('main')}
+		>
+			{m.stages_add_main()}
+		</Button>{/if}
 	{#if substituteLimit > 0}
 		{#if !members.some((member) => member.roster_role === 'substitute')}
 			<h3 class="mt-4 font-semibold">{m.roster_substitutes_heading({ count: substituteLimit })}</h3>
@@ -360,7 +371,8 @@
 			disabled={members.filter((member) => member.roster_role === 'substitute').length >=
 				substituteLimit}
 			onclick={() => addMember()}
-			><UserPlus data-icon="inline-start" aria-hidden="true" />{m.roster_add_substitute()}</Button
 		>
+			<UserPlus data-icon="inline-start" aria-hidden="true" />{m.roster_add_substitute()}
+		</Button>
 	{/if}
 </section>

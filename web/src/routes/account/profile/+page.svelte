@@ -98,10 +98,10 @@
 
 <header class="grid border border-(--line) lg:grid-cols-[minmax(0,1.35fr)_minmax(15rem,0.65fr)]">
 	<div class="p-5 sm:p-7 lg:p-9">
-		<p class="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+		<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 			{m.profile_kicker()}
 		</p>
-		<h1 class="font-heading mt-3 text-3xl font-semibold leading-tight sm:text-5xl">
+		<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
 			{m.profile_heading()}
 		</h1>
 		<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
@@ -109,7 +109,7 @@
 		</p>
 	</div>
 	<div
-		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-l lg:border-t-0 lg:p-7"
+		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-t-0 lg:border-l lg:p-7"
 	>
 		<p class="text-xs leading-5 text-(--text-muted)">{m.profile_defaults_note()}</p>
 	</div>
@@ -124,10 +124,10 @@
 		<Card.Header class="bg-muted p-5 sm:p-6 lg:border-r">
 			<Card.Title role="heading" aria-level={2}>{m.profile_identity_heading()}</Card.Title>
 			<dl class="mt-5 border-y border-(--line) py-4">
-				<dt class="text-xs font-semibold uppercase tracking-[0.12em] text-(--text-muted)">
+				<dt class="text-xs font-semibold tracking-[0.12em] text-(--text-muted) uppercase">
 					{m.field_email()}
 				</dt>
-				<dd class="font-mono-data mt-2 break-all text-sm">{authState.currentUser.email}</dd>
+				<dd class="font-mono-data mt-2 text-sm break-all">{authState.currentUser.email}</dd>
 			</dl>
 			<Card.Description class="mt-4 text-xs leading-5">{m.profile_email_note()}</Card.Description>
 		</Card.Header>
@@ -157,16 +157,14 @@
 				</FormField.Group>
 				<InstitutionCombobox
 					initialLabel={authState.currentUser.institution?.label ?? ''}
-					error={
-						fieldErrors.institution?.[0] ??
+					error={fieldErrors.institution?.[0] ??
 						fieldErrors.institution_id?.[0] ??
-						fieldErrors.institution_label?.[0]
-					}
+						fieldErrors.institution_label?.[0]}
 					bind:choice={institutionChoice}
 				/>
 			</Card.Content>
 			<Card.Footer class="flex flex-wrap justify-between gap-4 border-t">
-				<p class="text-sm text-success" role={saved ? 'status' : undefined}>
+				<p class="text-success text-sm" role={saved ? 'status' : undefined}>
 					{saved ? m.profile_saved() : ''}
 				</p>
 				<Button class="min-h-11" type="submit" disabled={saving}>

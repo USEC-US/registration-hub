@@ -95,8 +95,10 @@
 					variant="outline"
 					size="icon"
 					class="shrink-0"
-					aria-label={m.date_open_calendar()}><CalendarIcon aria-hidden="true" /></Button
+					aria-label={m.date_open_calendar()}
 				>
+					<CalendarIcon aria-hidden="true" />
+				</Button>
 			{/snippet}
 		</Popover.Trigger>
 		<Popover.Content class="w-auto max-w-[calc(100vw-2rem)] p-0" align="end">

@@ -2,10 +2,7 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/public';
 
 export type TurnstileAction =
-	| 'sign-in'
-	| 'account-register'
-	| 'registration-submit'
-	| 'payment-proof-submit';
+	'sign-in' | 'account-register' | 'registration-submit' | 'payment-proof-submit';
 
 export function getTurnstileSiteKey(): string {
 	const siteKey = env.PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? '';

@@ -65,10 +65,10 @@
 
 <header class="grid border border-(--line) lg:grid-cols-[minmax(0,1.25fr)_minmax(16rem,0.75fr)]">
 	<div class="p-5 sm:p-7 lg:p-9">
-		<p class="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+		<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 			{m.auth_sign_in_kicker()}
 		</p>
-		<h1 class="font-heading mt-3 text-3xl font-semibold leading-tight sm:text-5xl">
+		<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
 			{m.auth_sign_in_heading()}
 		</h1>
 		<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
@@ -76,9 +76,9 @@
 		</p>
 	</div>
 	<div
-		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-l lg:border-t-0 lg:p-7"
+		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-t-0 lg:border-l lg:p-7"
 	>
-		<p class="text-xs font-semibold uppercase tracking-[0.14em] text-(--text-muted)">
+		<p class="text-xs font-semibold tracking-[0.14em] text-(--text-muted) uppercase">
 			{m.auth_access_note()}
 		</p>
 		<span class="bracket-node mt-4" aria-hidden="true"></span>
@@ -89,9 +89,9 @@
 
 <Card.Root class="mt-8 grid gap-0 lg:grid-cols-[minmax(13rem,0.42fr)_minmax(0,1fr)]">
 	<Card.Header class="bg-muted p-5 sm:p-6 lg:border-r">
-		<Card.Title class="font-heading font-bold text-2xl" role="heading" aria-level={2}
-			>{m.auth_credentials_heading()}</Card.Title
-		>
+		<Card.Title class="font-heading text-2xl font-bold" role="heading" aria-level={2}>
+			{m.auth_credentials_heading()}
+		</Card.Title>
 		<Card.Description class="mt-3 leading-6">{m.auth_credentials_intro()}</Card.Description>
 	</Card.Header>
 
@@ -125,9 +125,12 @@
 		<Card.Footer class="flex flex-wrap justify-between gap-4 border-t">
 			<p class="text-sm text-muted-foreground">
 				{m.auth_need_account()}
-				<a class="font-semibold text-primary" href={resolve(localizeInternalHref('/auth/register'))}
-					>{m.action_create_account()}</a
+				<a
+					class="font-semibold text-primary"
+					href={resolve(localizeInternalHref('/auth/register'))}
 				>
+					{m.action_create_account()}
+				</a>
 			</p>
 			<Button class="min-h-11" type="submit" disabled={!ready || submitting}>
 				{#if submitting}<Spinner aria-hidden="true" />{/if}

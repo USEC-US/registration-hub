@@ -45,20 +45,20 @@
 						<Stepper.Indicator class="size-9 ring-4" aria-hidden="true">
 							{#if index + 1 < current}<Check />{:else}{index + 1}{/if}
 						</Stepper.Indicator>
-						<Stepper.Title
-							>{item === 'details'
+						<Stepper.Title>
+							{item === 'details'
 								? m.registration_details_heading()
 								: item === 'roster'
 									? m.roster_heading()
-									: m.stages_review()}</Stepper.Title
-						>
-						<Stepper.Description class="hidden sm:block"
-							>{item === 'details'
+									: m.stages_review()}
+						</Stepper.Title>
+						<Stepper.Description class="hidden sm:block">
+							{item === 'details'
 								? m.registration_step_details_hint()
 								: item === 'roster'
 									? m.registration_step_roster_hint()
-									: m.registration_step_review_hint()}</Stepper.Description
-						>
+									: m.registration_step_review_hint()}
+						</Stepper.Description>
 					</Stepper.Trigger>
 					<Stepper.Separator aria-hidden="true" />
 				</Stepper.Item>

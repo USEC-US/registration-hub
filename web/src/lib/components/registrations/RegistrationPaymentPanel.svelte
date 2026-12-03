@@ -299,40 +299,42 @@
 		<Card.Header>
 			<div class="flex items-start gap-3">
 				<span
-					class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono-data text-sm font-semibold text-primary"
-					aria-hidden="true">04</span
+					class="font-mono-data flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+					aria-hidden="true"
 				>
+					04
+				</span>
 				<div class="flex min-w-0 flex-col gap-1">
-					<Card.Title
-						><h2 id="payment-panel-heading">
+					<Card.Title>
+						<h2 id="payment-panel-heading">
 							{session.payment_state === 'PENDING'
 								? m.registration_confirmed_heading()
 								: m.payment_page()}
-						</h2></Card.Title
-					>
-					<Card.Description class="wrap-break-word"
-						>{m.registration_reference({
+						</h2>
+					</Card.Title>
+					<Card.Description class="wrap-break-word">
+						{m.registration_reference({
 							id: session.registration.id
 						})}{#if session.registration.team_name}
-							- {session.registration.team_name}{/if}</Card.Description
-					>
+							- {session.registration.team_name}{/if}
+					</Card.Description>
 				</div>
 			</div>
 		</Card.Header>
 		<Card.Content class="flex min-w-0 flex-col gap-6 wrap-break-word">
 			<ErrorSummary {errors} />
-			{#if storageWarning}<Alert.Root
-					><Alert.Description>{m.stages_storage()}</Alert.Description></Alert.Root
-				>{/if}
+			{#if storageWarning}<Alert.Root>
+					<Alert.Description>{m.stages_storage()}</Alert.Description>
+				</Alert.Root>{/if}
 
 			{#if terminal}
 				<Alert.Root variant="destructive">
 					<Alert.Title>{m.payment_expired()}</Alert.Title>
 					<Alert.Description>
 						<p>{m.payment_terminal_contact()}</p>
-						<a class="underline underline-offset-4" href="https://facebook.com/hcmusec"
-							>{m.registration_contact_organizers()}</a
-						>
+						<a class="underline underline-offset-4" href="https://facebook.com/hcmusec">
+							{m.registration_contact_organizers()}
+						</a>
 					</Alert.Description>
 				</Alert.Root>
 			{:else if session.payment_state === 'PENDING'}
@@ -348,9 +350,9 @@
 					</Alert.Description>
 				</Alert.Root>
 			{:else if session.payment_state === 'VERIFIED' || session.payment_state === 'NOT_REQUIRED'}
-				<Alert.Root role="status"
-					><Alert.Title>{paymentStatusMessage(session.registration)}</Alert.Title></Alert.Root
-				>
+				<Alert.Root role="status">
+					<Alert.Title>{paymentStatusMessage(session.registration)}</Alert.Title>
+				</Alert.Root>
 			{/if}
 
 			{#if !terminal && session.payment_state === 'UNPAID'}
@@ -370,13 +372,15 @@
 				<div class="flex flex-col gap-3 rounded-lg bg-muted/30 p-4 sm:flex-row sm:items-center">
 					<span
 						class="flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-primary"
-						aria-hidden="true"><Clock3 class="size-5" /></span
+						aria-hidden="true"
 					>
+						<Clock3 class="size-5" />
+					</span>
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<p class="text-xs font-medium text-muted-foreground">{m.payment_deadline()}</p>
-						<time class="font-mono-data text-sm font-semibold" datetime={session.payment_due_at}
-							>{new Date(session.payment_due_at).toLocaleString(getLocale())}</time
-						>
+						<time class="font-mono-data text-sm font-semibold" datetime={session.payment_due_at}>
+							{new Date(session.payment_due_at).toLocaleString(getLocale())}
+						</time>
 					</div>
 					{#if actionable}
 						<p class="font-mono-data text-base font-semibold text-primary" role="timer">
@@ -404,18 +408,16 @@
 										>
 											<div class="min-w-0">
 												<dt class="text-xs text-muted-foreground">{label}</dt>
-												<dd class="mt-1 whitespace-pre-wrap break-all font-medium">{value}</dd>
+												<dd class="mt-1 font-medium break-all whitespace-pre-wrap">{value}</dd>
 											</div>
 											<Button
 												size="sm"
 												variant="outline"
 												aria-label={`${m.payment_copy()} ${label}`}
 												onclick={() => copy(value)}
-												><Copy
-													data-icon="inline-start"
-													aria-hidden="true"
-												/>{m.payment_copy()}</Button
 											>
+												<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
+											</Button>
 										</div>
 									{/each}
 								</dl>
@@ -423,7 +425,7 @@
 									<div>
 										<p class="text-xs text-muted-foreground">{m.field_transfer_content()}</p>
 										<p
-											class="mt-1 whitespace-pre-wrap wrap-break-word font-mono-data font-semibold"
+											class="font-mono-data mt-1 font-semibold wrap-break-word whitespace-pre-wrap"
 										>
 											{instructions.transfer_content}
 										</p>
@@ -434,8 +436,9 @@
 										variant="outline"
 										aria-label={`${m.payment_copy()} ${m.field_transfer_content()}`}
 										onclick={() => copy(instructions.transfer_content)}
-										><Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}</Button
 									>
+										<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
+									</Button>
 								</div>
 								{#if !instructions.qr_contains_transfer_content}
 									<Alert.Root>
@@ -460,12 +463,12 @@
 										/>
 									</Card.Content>
 									<Card.Footer>
-										<Button class="w-full" variant="outline" onclick={download}
-											><Download
+										<Button class="w-full" variant="outline" onclick={download}>
+											<Download
 												data-icon="inline-start"
 												aria-hidden="true"
-											/>{m.payment_qr_download()}</Button
-										>
+											/>{m.payment_qr_download()}
+										</Button>
 									</Card.Footer>
 								</Card.Root>
 							{/if}
@@ -473,7 +476,7 @@
 					{:else}
 						<p>{m.payment_historical()}</p>
 						{#if session.instructions?.transfer_content}
-							<p class="whitespace-pre-wrap wrap-break-word font-mono-data">
+							<p class="font-mono-data wrap-break-word whitespace-pre-wrap">
 								{session.instructions.transfer_content}
 							</p>
 						{/if}
@@ -492,9 +495,9 @@
 					<form onsubmit={upload} class="flex flex-col gap-4">
 						<PaymentProofField required disabled={busy} bind:file bind:selectionError />
 						<TurnstileWidget action="payment-proof-submit" bind:this={widget} bind:token />
-						<Button type="submit" disabled={busy || Boolean(selectionError)}
-							>{busy ? m.payment_uploading() : m.action_upload_payment_proof()}</Button
-						>
+						<Button type="submit" disabled={busy || Boolean(selectionError)}>
+							{busy ? m.payment_uploading() : m.action_upload_payment_proof()}
+						</Button>
 					</form>
 				</section>
 			{/if}
@@ -509,9 +512,9 @@
 			{/if}
 		</Card.Content>
 		<Card.Footer class="border-t">
-			<Button variant="outline" disabled={busy} onclick={refresh}
-				><RefreshCw data-icon="inline-start" aria-hidden="true" />{m.payment_refresh()}</Button
-			>
+			<Button variant="outline" disabled={busy} onclick={refresh}>
+				<RefreshCw data-icon="inline-start" aria-hidden="true" />{m.payment_refresh()}
+			</Button>
 		</Card.Footer>
 	</Card.Root>
 

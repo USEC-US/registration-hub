@@ -63,15 +63,12 @@ describe('auth api', () => {
 	});
 
 	it('requires Turnstile tokens for protected auth requests', () => {
-		expectTypeOf(registerAccount).parameters.toEqualTypeOf<[
-			payload: Parameters<typeof registerAccount>[0],
-			turnstileToken: string
-		]>();
-		expectTypeOf(signIn).parameters.toEqualTypeOf<[
-			email: string,
-			password: string,
-			turnstileToken: string
-		]>();
+		expectTypeOf(registerAccount).parameters.toEqualTypeOf<
+			[payload: Parameters<typeof registerAccount>[0], turnstileToken: string]
+		>();
+		expectTypeOf(signIn).parameters.toEqualTypeOf<
+			[email: string, password: string, turnstileToken: string]
+		>();
 		expect(registerAccount).toBeTypeOf('function');
 	});
 });

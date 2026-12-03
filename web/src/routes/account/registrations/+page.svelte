@@ -107,10 +107,10 @@
 
 <header class="grid border border-(--line) lg:grid-cols-[minmax(0,1.55fr)_minmax(15rem,0.45fr)]">
 	<div class="p-5 sm:p-7 lg:p-9">
-		<p class="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+		<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 			{m.registrations_kicker()}
 		</p>
-		<h1 class="font-heading mt-3 text-3xl font-semibold leading-tight sm:text-5xl">
+		<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
 			{m.registrations_heading()}
 		</h1>
 		<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
@@ -118,7 +118,7 @@
 		</p>
 	</div>
 	<div
-		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-l lg:border-t-0 lg:p-7"
+		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-t-0 lg:border-l lg:p-7"
 	>
 		<span class="bracket-node" aria-hidden="true"></span>
 	</div>
@@ -136,9 +136,9 @@
 	<section class="mt-8"><ErrorSummary errors={formErrors} /></section>
 {:else if registrations.length === 0}
 	<Card.Root class="mt-8">
-		<Card.Content role="status" class="text-muted-foreground"
-			>{m.empty_registrations()}</Card.Content
-		>
+		<Card.Content role="status" class="text-muted-foreground">
+			{m.empty_registrations()}
+		</Card.Content>
 	</Card.Root>
 {:else}
 	<section class="mt-8 flex flex-col gap-4" aria-label={m.registrations_heading()}>
@@ -149,9 +149,9 @@
 			>
 				<Card.Root class="grid gap-0 py-0 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(13rem,0.42fr)]">
 					<Card.Header class="grid content-center bg-muted p-4 lg:row-span-2 lg:border-r">
-						<span class="font-mono-data text-2xl font-semibold text-primary"
-							>{String(index + 1).padStart(2, '0')}</span
-						>
+						<span class="font-mono-data text-2xl font-semibold text-primary">
+							{String(index + 1).padStart(2, '0')}
+						</span>
 					</Card.Header>
 					<Card.Content class="p-5">
 						<div class="flex flex-wrap items-center gap-3">
@@ -161,18 +161,18 @@
 							>
 								{statusLabel(registration.status)}
 							</Badge>
-							<span class="text-xs text-muted-foreground"
-								>{registration.tournament_game.game_name}</span
-							>
+							<span class="text-xs text-muted-foreground">
+								{registration.tournament_game.game_name}
+							</span>
 						</div>
-						<Card.Title class="mt-3"
-							><h2>{registration.tournament_game.tournament_name}</h2></Card.Title
-						>
+						<Card.Title class="mt-3">
+							<h2>{registration.tournament_game.tournament_name}</h2>
+						</Card.Title>
 						{#if registration.team_name}
-							<Card.Description class="mt-2"
-								>{#if registration.team_tag}[{registration.team_tag}]
-								{/if}{registration.team_name}</Card.Description
-							>
+							<Card.Description class="mt-2">
+								{#if registration.team_tag}[{registration.team_tag}]
+								{/if}{registration.team_name}
+							</Card.Description>
 						{/if}
 					</Card.Content>
 					<Card.Footer class="block p-0 lg:row-span-2 lg:border-l">
@@ -180,9 +180,9 @@
 							<div class="bg-card p-4">
 								<dt class="text-xs text-muted-foreground">{m.registration_submitted_label()}</dt>
 								<dd class="font-mono-data mt-1 text-xs font-semibold">
-									<time datetime={registration.submitted_at}
-										>{formatDate(registration.submitted_at)}</time
-									>
+									<time datetime={registration.submitted_at}>
+										{formatDate(registration.submitted_at)}
+									</time>
 								</dd>
 							</div>
 							<div class="bg-card p-4">
@@ -196,8 +196,9 @@
 			<a
 				class="text-sm underline"
 				href={resolve(localizeInternalHref(`/registrations/${registration.id}/payment`))}
-				>{m.payment_page()}</a
 			>
+				{m.payment_page()}
+			</a>
 			<p class="text-sm">
 				{paymentStatusMessage(registration)}
 			</p>

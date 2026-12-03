@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="card-footer"
 	class={cn(
-		'rounded-b-xl px-(--card-spacing) [.border-t]:py-(--card-spacing) flex items-center',
+		'flex items-center rounded-b-xl px-(--card-spacing) [.border-t]:py-(--card-spacing)',
 		className
 	)}
 	{...restProps}
