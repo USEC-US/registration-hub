@@ -54,6 +54,11 @@ services:
       DB_HOST: db
       DB_PORT: 5432
 
+      # Lets `manage reset_staging` run here; privileged demo accounts are never public.
+      STAGING_RESET_ENABLED: "true"
+      SEED_ORGANIZER_PASSWORD: ${SEED_ORGANIZER_PASSWORD}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+
     expose:
       - "8000"
 
@@ -67,6 +72,42 @@ services:
     networks:
       - backend
       - swag
+
+
+  # Wipes and reseeds the demo data every Sunday 04:00 (Vietnam time).
+  reset:
+    image: *app-image
+    restart: unless-stopped
+    init: true
+
+    command: ["staging-reset"]
+
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY}
+
+      DB_NAME: registration
+      DB_USER: registration
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_HOST: db
+      DB_PORT: 5432
+
+      STAGING_RESET_ENABLED: "true"
+      SEED_ORGANIZER_PASSWORD: ${SEED_ORGANIZER_PASSWORD}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+
+    volumes:
+      - registration-media:/app/server/media
+
+    depends_on:
+      api:
+        condition: service_started
+
+    networks:
+      - backend
 
 
   db:

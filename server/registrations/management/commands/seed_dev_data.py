@@ -8,7 +8,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from registrations.dev_seed import (
-    ACCOUNT_CREDENTIALS,
+    account_credentials,
     SCENARIO_SUMMARY,
     seed_development_data,
 )
@@ -42,7 +42,7 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS("Development seed data is ready."))
         self.stdout.write("Accounts:")
-        for role, email, password in ACCOUNT_CREDENTIALS:
+        for role, email, password in account_credentials():
             self.stdout.write(f"  {role}: {email} / {password}")
         if result.tournament_slugs:
             self.stdout.write("Tournaments:")
