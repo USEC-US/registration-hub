@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -104,3 +104,12 @@ class DashboardTests(TestCase):
         self.assertTrue(
             all(step["url"] is None for step in response.context["build_steps"])
         )
+
+    def test_create_tournament_step_needs_add_permission(self):
+        Group.objects.get(name="Organizers").permissions.remove(
+            Permission.objects.get(codename="add_tournament")
+        )
+        response = self.client.get(reverse("admin:index"))
+        steps = {step["label"]: step["url"] for step in response.context["build_steps"]}
+        self.assertIsNone(steps["Create the tournament and its divisions"])
+        self.assertNotContains(response, reverse("admin:tournaments_tournament_add"))

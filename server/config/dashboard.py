@@ -1,5 +1,6 @@
 """Admin home page: what needs attention, current events, and how to build one."""
 
+from django.contrib import admin
 from django.db.models import Exists, F, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
@@ -64,28 +65,36 @@ def _events(request, now) -> list[tuple]:
     return [(tournament, rows[tournament.pk]) for tournament in tournaments]
 
 
+def _can_add(model):
+    return lambda request: admin.site.get_model_admin(model).has_add_permission(request)
+
+
 def _build_steps(request) -> list[dict]:
     steps = (
-        ("Add the game", Game, reverse("admin:tournaments_game_changelist")),
+        (
+            "Add the game",
+            can_view(Game),
+            reverse("admin:tournaments_game_changelist"),
+        ),
         (
             "Create the tournament and its divisions",
-            Tournament,
+            _can_add(Tournament),
             reverse("admin:tournaments_tournament_add"),
         ),
         (
             "Review registrations",
-            Registration,
+            can_view(Registration),
             reverse("admin:registrations_registration_changelist"),
         ),
         (
             "Create the bracket",
-            Competition,
+            can_view(Competition),
             reverse("admin:competitions_competition_changelist"),
         ),
     )
     return [
-        {"label": label, "url": url if can_view(model)(request) else None}
-        for label, model, url in steps
+        {"label": label, "url": url if allowed(request) else None}
+        for label, allowed, url in steps
     ]
 
 
