@@ -33,7 +33,10 @@ class ResetStagingTests(TransactionTestCase):
 
     def test_refuses_without_enable_flag(self):
         get_user_model().objects.create_user(
-            email="tester@example.com", password="x", first_name="Tester", last_name="One"
+            email="tester@example.com",
+            password="x",
+            first_name="Tester",
+            last_name="One",
         )
         with patch.dict(os.environ, {"STAGING_RESET_ENABLED": ""}):
             with self.assertRaisesMessage(CommandError, "STAGING_RESET_ENABLED"):
@@ -53,7 +56,10 @@ class ResetStagingTests(TransactionTestCase):
     def test_wipes_data_and_media_then_reseeds_with_env_passwords(self):
         users = get_user_model().objects
         users.create_user(
-            email="tester@example.com", password="x", first_name="Tester", last_name="One"
+            email="tester@example.com",
+            password="x",
+            first_name="Tester",
+            last_name="One",
         )
         (self.media / "old").mkdir()
         (self.media / "old" / "proof.png").write_bytes(b"x")
@@ -61,12 +67,18 @@ class ResetStagingTests(TransactionTestCase):
         output = self.reset()
 
         self.assertFalse(users.filter(email="tester@example.com").exists())
-        self.assertFalse((self.media / "old").exists())  # the seed re-creates its own files
-        self.assertTrue(users.get(email="admin@email.com").check_password("admin-secret"))
+        self.assertFalse(
+            (self.media / "old").exists()
+        )  # the seed re-creates its own files
+        self.assertTrue(
+            users.get(email="admin@email.com").check_password("admin-secret")
+        )
         self.assertTrue(
             users.get(email="organizer@email.com").check_password("org-secret")
         )
-        self.assertTrue(users.get(email="player@email.com").check_password("player@123"))
+        self.assertTrue(
+            users.get(email="player@email.com").check_password("player@123")
+        )
         self.assertIn("player@email.com / player@123", output)
         self.assertNotIn("admin-secret", output)
         self.assertNotIn("org-secret", output)

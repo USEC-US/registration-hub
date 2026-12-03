@@ -102,6 +102,7 @@ def account_credentials():
         ("Admin", ADMIN_EMAIL, os.environ.get("SEED_ADMIN_PASSWORD", "admin@123")),
     )
 
+
 BRACKET_TOURNAMENT_SLUGS = (
     "dev-sponsor-open",
     "dev-sponsor-arena",
