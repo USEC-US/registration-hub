@@ -217,6 +217,19 @@ class PaymentSettingsAdmin(ModelAdmin):
             and not PaymentSettings.objects.exists()
         )
 
+    def changelist_view(self, request, extra_context=None):
+        # A singleton: the list page only ever leads to its one form.
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        settings = PaymentSettings.objects.first()
+        if settings is None:
+            return HttpResponseRedirect(
+                reverse("admin:registrations_paymentsettings_add")
+            )
+        return HttpResponseRedirect(
+            reverse("admin:registrations_paymentsettings_change", args=[settings.pk])
+        )
+
     def has_delete_permission(self, request, obj=None):
         return False
 

@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 
 from accounts.tests.factories import create_account
 from registrations.admin import PaymentSettingsAdmin
@@ -172,3 +173,39 @@ class PaymentSettingsAdminTests(TestCase):
         self.assertTrue(self.admin.has_change_permission(request))
         self.assertTrue(self.admin.has_view_permission(request))
         self.assertFalse(self.admin.has_delete_permission(request))
+
+
+class PaymentSettingsChangelistRedirectTests(TestCase):
+    def setUp(self):
+        self.url = reverse("admin:registrations_paymentsettings_changelist")
+        organizer = create_account(
+            email="payments-organizer@example.com",
+            password="strong-password",
+            is_staff=True,
+        )
+        organizer.groups.add(Group.objects.get_or_create(name="Organizers")[0])
+        organizer.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="registrations",
+                codename__in=("add_paymentsettings", "change_paymentsettings"),
+            )
+        )
+        self.client.force_login(organizer)
+
+    def test_changelist_redirects_to_the_single_settings_form(self):
+        valid_settings().save()
+        self.assertRedirects(
+            self.client.get(self.url),
+            reverse("admin:registrations_paymentsettings_change", args=[1]),
+        )
+
+    def test_changelist_redirects_to_add_when_no_settings_exist(self):
+        self.assertRedirects(
+            self.client.get(self.url),
+            reverse("admin:registrations_paymentsettings_add"),
+        )
+
+    def test_staff_outside_organizers_is_still_refused(self):
+        outsider = create_account(email="payments-outsider@example.com", is_staff=True)
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
