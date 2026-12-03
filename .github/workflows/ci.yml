@@ -59,7 +59,7 @@ jobs:
       - name: Check for missing migrations
         run: mise run server:migrations:check
 
-      - name: Run web tests with coverage
+      - name: Run server tests with coverage
         shell: bash
         run: |
           mise run server:test:coverage | tee coverage.txt
