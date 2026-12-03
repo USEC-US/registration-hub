@@ -123,6 +123,10 @@ run = "mise run -C web test"
 description = "Run web unit tests"
 run = "mise run -C web test:unit"
 
+[tasks."web:test:unit:coverage"]
+description = "Run web unit tests with code coverage"
+run = "mise run -C web test:unit:coverage"
+
 [tasks."web:test:e2e"]
 description = "Run web end-to-end tests"
 run = "mise run -C web test:e2e"

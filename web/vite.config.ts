@@ -57,8 +57,23 @@ export default defineConfig({
 		],
 		coverage: {
 			provider: 'v8',
+			reporter: ['text-summary', 'text'],
 			include: ['src/**/*.{js,ts,svelte}'],
-			exclude: ['src/**/*.test.{js,ts}', 'src/**/*.spec.{js,ts}']
+			exclude: [
+				'src/**/*.test.{js,ts}',
+				'src/**/*.spec.{js,ts}',
+				'src/**/*.e2e.{js,ts}',
+				// vendored shadcn-svelte components, regenerated via jsrepo
+				'src/lib/components/ui/**',
+				// auto-generated Paraglide scripts
+				'src/lib/paraglide/**'
+			],
+			thresholds: {
+				lines: 85,
+				statements: 85,
+				functions: 85,
+				branches: 70
+			}
 		}
 	},
 	server: {
