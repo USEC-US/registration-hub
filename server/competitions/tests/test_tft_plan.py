@@ -8,18 +8,18 @@ from competitions.stage_commands import (
     validate_stage_field,
     validate_stage_plan,
 )
-from competitions.tests.test_commands import CompetitionCommandTests
-from competitions.tests.test_swiss_plan import SwissPlanTests
+from competitions.tests import test_commands
+from competitions.tests import test_swiss_plan
 from competitions.tft_commands import tft_outgoing_count, tft_points_warning
 
 
 class TftPlanTests(TestCase):
-    setUp = CompetitionCommandTests.setUp
-    _registration = CompetitionCommandTests._registration
-    _competition = SwissPlanTests._competition
-    _elimination = SwissPlanTests._elimination
-    _swiss = SwissPlanTests._swiss
-    _rr = SwissPlanTests._rr
+    setUp = test_commands.CompetitionCommandTests.setUp
+    _registration = test_commands.CompetitionCommandTests._registration
+    _competition = test_swiss_plan.SwissPlanTests._competition
+    _elimination = test_swiss_plan.SwissPlanTests._elimination
+    _swiss = test_swiss_plan.SwissPlanTests._swiss
+    _rr = test_swiss_plan.SwissPlanTests._rr
 
     def _tft(self, sequence=1, **overrides):
         from competitions.tft_commands import configure_tft
