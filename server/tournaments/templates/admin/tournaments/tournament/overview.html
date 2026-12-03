@@ -1,0 +1,44 @@
+{% load unfold %}
+{% if division_rows is not None %}
+    {% component "unfold/components/card.html" with title="Event overview" class="mb-8" %}
+        {% if division_rows %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="border-b border-base-200 dark:border-base-800">
+                            <th class="font-semibold px-3 py-2 text-important">Division</th>
+                            <th class="font-semibold px-3 py-2 text-important">Registration</th>
+                            <th class="font-semibold px-3 py-2 text-important">To review / approved</th>
+                            <th class="font-semibold px-3 py-2 text-important">Bracket</th>
+                            <th class="font-semibold px-3 py-2 text-important">Next step</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in division_rows %}
+                            <tr class="border-b border-base-200 last:border-b-0 dark:border-base-800">
+                                <td class="px-3 py-3">
+                                    <div class="font-medium text-important">{{ row.division.game.name }}</div>
+                                    {% if row.edit_url %}<a class="text-primary-600 dark:text-primary-500" href="{{ row.edit_url }}">Edit division</a>{% endif %}
+                                </td>
+                                <td class="px-3 py-3">{{ row.window }}</td>
+                                <td class="px-3 py-3">
+                                    {{ row.to_review }} / {{ row.approved }}{% if row.capacity %} of {{ row.capacity }}{% endif %}
+                                </td>
+                                <td class="px-3 py-3">{{ row.bracket }}</td>
+                                <td class="px-3 py-3">
+                                    {% if row.next_step %}
+                                        {% component "unfold/components/button.html" with href=row.next_step.url size="sm" %}{{ row.next_step.label }}{% endcomponent %}
+                                    {% else %}
+                                        <span class="text-base-500">{{ row.note }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>No divisions yet. Add one below.</p>
+        {% endif %}
+    {% endcomponent %}
+{% endif %}
