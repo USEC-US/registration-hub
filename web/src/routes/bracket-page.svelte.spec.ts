@@ -1241,7 +1241,8 @@ describe('public TFT stage', () => {
 			advancement_mode: 'OVERALL',
 			advancement_count: 1,
 			tiebreak_preset: 'SIMPLE',
-			carry_points: false
+			carry_points: false,
+			checkmate_threshold: null
 		};
 		stage.tft_standings = [
 			{
@@ -1253,7 +1254,9 @@ describe('public TFT stage', () => {
 				firsts: 1,
 				top_fours: 1,
 				placements: [1],
-				status: 'ACTIVE'
+				status: 'ACTIVE',
+				checked: false,
+				checkmate_game: null
 			}
 		];
 		stage.tft_rotations = [

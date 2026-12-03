@@ -255,6 +255,14 @@ def validate_stage_field(
     from .tft_commands import tft_lobby_sizes, tft_outgoing_count
 
     if stage.format == Stage.Format.TFT:
+        if (
+            stage.tft_checkmate_threshold is not None
+            and incoming_count is not None
+            and incoming_count != 8
+        ):
+            raise ValidationError(
+                f"{stage.name}: Checkmate needs exactly 8 entrants (one full lobby)."
+            )
         sizes = (
             None if incoming_count is None else tft_lobby_sizes(stage, incoming_count)
         )
@@ -351,6 +359,10 @@ def validate_stage_plan(competition) -> list[dict]:
             if final and (stage.tft_advancement_mode or stage.advancement_count):
                 raise ValidationError(
                     f"{stage.name}: the final TFT stage has no advancement."
+                )
+            if not final and stage.tft_checkmate_threshold is not None:
+                raise ValidationError(
+                    f"{stage.name}: only the final TFT stage can use Checkmate."
                 )
             if not final and not (
                 stage.tft_advancement_mode and stage.advancement_count

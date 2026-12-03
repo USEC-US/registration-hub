@@ -38,6 +38,8 @@ const standing = (
 	top_fours: 2,
 	placements: [1, null],
 	status: 'ACTIVE',
+	checked: false,
+	checkmate_game: null,
 	...overrides
 });
 
@@ -118,7 +120,8 @@ function tftStage(
 			advancement_mode: 'OVERALL',
 			advancement_count: 2,
 			tiebreak_preset: carryPoints ? 'RIOT' : 'SIMPLE',
-			carry_points: carryPoints
+			carry_points: carryPoints,
+			checkmate_threshold: null
 		},
 		tft_standings: [
 			standing(1, ann, { status: 'QUALIFIED' }),
@@ -306,5 +309,34 @@ describe('TftStage in Vietnamese', () => {
 		expect(container.textContent).toContain('Đã chuyển phòng');
 		expect(container.textContent).toContain('Bị loại');
 		expect(container.textContent).toContain('Không có hạng 1 trong phòng này');
+	});
+});
+
+describe('TftStage Checkmate', () => {
+	it('marks checked players, the Checkmate winner, and explains the rule', async () => {
+		const base = tftStage();
+		const { container } = render(TftStage, {
+			stage: tftStage({
+				tft_rules: { ...base.tft_rules!, advancement_mode: '', checkmate_threshold: 18 },
+				tft_standings: [
+					standing(1, ann, { checked: true, checkmate_game: 2 }),
+					standing(2, bob, { checked: true }),
+					standing(3, cid)
+				]
+			})
+		});
+		const rows = container.querySelectorAll('tbody tr');
+		expect(rows[0].textContent).toContain('Checkmate · game 2');
+		expect(rows[0].textContent).not.toContain('Checked');
+		expect(rows[1].textContent).toContain('Checked');
+		expect(rows[2].textContent).not.toContain('Checked');
+		expect(container.textContent).toContain(
+			'a player with at least 18 points is checked and wins by finishing 1st in a later game. If nobody does within 2 games'
+		);
+	});
+
+	it('says nothing about Checkmate when it is off', async () => {
+		const { container } = render(TftStage, { stage: tftStage() });
+		expect(container.textContent).not.toContain('Checkmate');
 	});
 });

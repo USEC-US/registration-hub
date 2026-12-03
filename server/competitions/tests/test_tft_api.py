@@ -124,6 +124,7 @@ class TftApiTests(TestCase):
                 "advancement_count": None,
                 "tiebreak_preset": "SIMPLE",
                 "carry_points": False,
+                "checkmate_threshold": None,
             },
         )
         self.assertEqual(data["rounds"], [])
@@ -182,6 +183,8 @@ class TftApiTests(TestCase):
                 "top_fours",
                 "placements",
                 "status",
+                "checked",
+                "checkmate_game",
             },
         )
         leader = standings[0]

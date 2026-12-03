@@ -1993,6 +1993,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 tft_advancement_mode=stage.tft_advancement_mode,
                 tft_tiebreak_preset=stage.tft_tiebreak_preset,
                 tft_carry_points=stage.tft_carry_points,
+                tft_checkmate_threshold=stage.tft_checkmate_threshold,
             )
         raw_sequence = str(initial["stage_sequence"])
         sequence = int(raw_sequence) if raw_sequence.isdecimal() else 1
@@ -2044,6 +2045,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 advancement_count=data["advancement_count"],
                 tiebreak_preset=data["tft_tiebreak_preset"],
                 carry_points=data["tft_carry_points"],
+                checkmate_threshold=data["tft_checkmate_threshold"],
             )
         if data["format"] in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD):
             command = configure_swiss

@@ -165,6 +165,7 @@ class Stage(models.Model):
         max_length=8, choices=TftTiebreakPreset.choices, blank=True, default=""
     )
     tft_carry_points = models.BooleanField(default=False)
+    tft_checkmate_threshold = models.PositiveSmallIntegerField(null=True, blank=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.DRAFT
     )
@@ -315,6 +316,16 @@ class Stage(models.Model):
                 & (Q(tft_carry_points=False) | Q(sequence__gte=2)),
                 name="stage_tft_preset_and_carry",
             ),
+            models.CheckConstraint(
+                condition=Q(tft_checkmate_threshold__isnull=True)
+                | Q(
+                    format="TFT",
+                    tft_checkmate_threshold__gte=1,
+                    tft_reseed_interval__isnull=True,
+                    tft_advancement_mode="",
+                ),
+                name="stage_tft_checkmate",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -330,6 +341,7 @@ NON_TFT_STAGE_FIELDS = {
     "tft_advancement_mode": "",
     "tft_tiebreak_preset": "",
     "tft_carry_points": False,
+    "tft_checkmate_threshold": None,
 }
 
 

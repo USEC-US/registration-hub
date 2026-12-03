@@ -4,7 +4,7 @@ import hashlib
 import json
 from collections import defaultdict
 from collections.abc import Container, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 TFT_MAX_ENTRANTS = 1024
 LOBBY_MAX = 8
@@ -108,6 +108,36 @@ def rank_tft(
 
     rows.sort(key=lambda r: r[:2])  # entry_id breaks seed collisions from vacated seats
     return [TftStanding(r[1], rank, *r[2:]) for rank, r in enumerate(rows, start=1)]
+
+
+def checkmate_winner(
+    placements: Iterable[TftPlacement],
+    game_winners: Mapping[int, int],
+    threshold: int,
+    eligible: Container[int],
+) -> tuple[int, int] | None:
+    """(entry_id, game_number) of the first eligible player to finish a game in-game
+    1st while already at the threshold; carried points count from the start."""
+    points: dict[int, int] = defaultdict(int)
+    games: dict[int, list[TftPlacement]] = defaultdict(list)
+    for p in placements:
+        if p.carried:
+            points[p.entry_id] += p.points
+        else:
+            games[p.game_number].append(p)
+    for number in sorted(games):
+        winner = game_winners.get(number)
+        if winner in eligible and points[winner] >= threshold:
+            return winner, number
+        for p in games[number]:
+            points[p.entry_id] += p.points
+    return None
+
+
+def checkmate_order(standings: Sequence[TftStanding], winner: int) -> list[TftStanding]:
+    """The Checkmate winner ranks 1st; everyone else keeps their points order."""
+    ordered = sorted(standings, key=lambda s: s.entry_id != winner)
+    return [replace(s, rank=rank) for rank, s in enumerate(ordered, start=1)]
 
 
 def standings_fingerprint(standings: Sequence[TftStanding]) -> str:

@@ -38,6 +38,8 @@ from .tft import (
     TftFieldError,
     TftPlacement,
     TftStanding,
+    checkmate_order,
+    checkmate_winner,
     lobby_qualifiers,
     lobby_sizes,
     overall_qualifiers,
@@ -49,6 +51,7 @@ from .tft import (
 )
 
 PER_LOBBY_MAX = 5
+CHECKMATE_MAX = 1000
 POINTS_LENGTH = LOBBY_MAX
 TFT_CORRECTION_SALT = "competitions.tft_correction"
 
@@ -157,6 +160,7 @@ def configure_tft(
     advancement_count: int | None = None,
     tiebreak_preset: str = Stage.TftTiebreakPreset.SIMPLE,
     carry_points: bool = False,
+    checkmate_threshold: int | None = None,
 ) -> Stage:
     require_organizer(actor, "competitions.change_competition")
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
@@ -172,6 +176,18 @@ def configure_tft(
     )
     if type(carry_points) is not bool:
         raise ValidationError("Carry points must be on or off.")
+    if checkmate_threshold is not None:
+        if (
+            type(checkmate_threshold) is not int
+            or not 1 <= checkmate_threshold <= CHECKMATE_MAX
+        ):
+            raise ValidationError(
+                f"Checkmate threshold must be between 1 and {CHECKMATE_MAX} points."
+            )
+        if advancement_mode or reseed_interval is not None:
+            raise ValidationError(
+                "Checkmate is a final with one lobby: no advancement or re-seeding."
+            )
     with transaction.atomic():
         competition = _lock_competition(competition_id)
         _check_revision(competition, expected_revision)
@@ -204,6 +220,7 @@ def configure_tft(
             tft_advancement_mode=advancement_mode,
             tft_tiebreak_preset=tiebreak_preset,
             tft_carry_points=carry_points,
+            tft_checkmate_threshold=checkmate_threshold,
         )
         if stage:
             if stage.format != Stage.Format.TFT:
@@ -430,9 +447,40 @@ def tft_standings(
     placements, pool_games = tft_placements(
         draw, overrides=overrides, before_game=before_game
     )
-    return rank_tft(
+    standings = rank_tft(
         seeds, placements, pool_games, preset=draw.stage.tft_tiebreak_preset
     )
+    found = tft_checkmate(draw, overrides=overrides, placements=placements)
+    return checkmate_order(standings, found[0]) if found else standings
+
+
+def tft_checkmate(
+    draw: StageDraw,
+    *,
+    overrides: Mapping[int, Mapping[int, int]] | None = None,
+    placements: Sequence[TftPlacement] | None = None,
+) -> tuple[int, int] | None:
+    """(entry_id, game_number) of the Checkmate win, or None (also when Checkmate is off)."""
+    threshold = draw.stage.tft_checkmate_threshold
+    if threshold is None:
+        return None
+    from .qualification import entry_eligibility
+
+    if placements is None:
+        placements, _ = tft_placements(draw, overrides=overrides)
+    winners = {}
+    for game_id, number, seat_id, entry_id, place in GamePlacement.objects.filter(
+        game__lobby__rotation__in=_published_rotations(draw)
+    ).values_list(
+        "game_id", "game__number", "seat_id", "seat__entry_id", "in_game_placement"
+    ):
+        if (overrides or {}).get(game_id, {}).get(seat_id, place) == 1:
+            winners[number] = entry_id
+    eligibility = entry_eligibility(
+        list(draw.entries.select_related("entrant__registration"))
+    )
+    eligible = {pk for pk, ok in eligibility.items() if ok}
+    return checkmate_winner(placements, winners, threshold, eligible)
 
 
 def tft_games_all_recorded(draw: StageDraw) -> bool:
@@ -442,6 +490,16 @@ def tft_games_all_recorded(draw: StageDraw) -> bool:
         LobbyGame.objects.filter(
             lobby__rotation__in=rotations, recorded_at__isnull=True
         ).exists()
+    )
+
+
+def tft_stage_finished(
+    draw: StageDraw, *, overrides: Mapping[int, Mapping[int, int]] | None = None
+) -> bool:
+    """Every game recorded, or a Checkmate already decided the stage."""
+    return (
+        tft_games_all_recorded(draw)
+        or tft_checkmate(draw, overrides=overrides) is not None
     )
 
 
@@ -521,7 +579,7 @@ def update_tft_completion(draw: StageDraw) -> None:
     stage.champion_id = None
     stage.completed_without_champion = False
     stage.completed_at = None
-    if tft_games_all_recorded(draw):
+    if tft_stage_finished(draw):
         stage.status = Stage.Status.COMPLETE
         stage.completed_at = timezone.now()
         if final:
@@ -582,6 +640,8 @@ def record_tft_game(
             )
         if game.recorded_at:
             raise ValidationError("This game is already recorded.")
+        if tft_checkmate(rotation.draw):
+            raise ValidationError("Checkmate already decided this stage.")
         if (
             game.number > rotation.first_game
             and not lobby.games.filter(
@@ -999,8 +1059,12 @@ def _tft_correction_payload(
     champion_before = champion_after = final_stage.champion_id
     if final_draw and final_draw.pk in retired:
         champion_after = None
-    elif final_draw in chain and tft_games_all_recorded(final_draw):
-        champion_after = tft_eligible_leader(final_draw, overrides=overrides)
+    elif final_draw in chain:
+        champion_after = (
+            tft_eligible_leader(final_draw, overrides=overrides)
+            if tft_stage_finished(final_draw, overrides=overrides)
+            else None
+        )
     return {
         "competition_id": draw.stage.competition_id,
         "revision": competition_revision,

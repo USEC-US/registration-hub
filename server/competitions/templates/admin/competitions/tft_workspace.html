@@ -8,15 +8,17 @@
     <div><dt>Advancement</dt><dd>{% if stage.tft_advancement_mode %}Top {{ stage.advancement_count }} · {{ stage.get_tft_advancement_mode_display }}{% else %}None (final stage){% endif %}</dd></div>
     <div><dt>Tiebreak preset</dt><dd>{{ stage.get_tft_tiebreak_preset_display }}</dd></div>
     <div><dt>Carried points</dt><dd>{% if stage.tft_carry_points %}Yes{% else %}No{% endif %}</dd></div>
+    <div><dt>Checkmate</dt><dd>{% if stage.tft_checkmate_threshold %}{{ stage.tft_checkmate_threshold }} points · up to {{ stage.tft_game_count }} games{% else %}Off{% endif %}</dd></div>
   </dl>
 </section>
 {% elif part == "standings" %}
 <section class="cw-panel" aria-labelledby="cw-tft-standings-title">
   <h2 id="cw-tft-standings-title">TFT standings</h2>
-  <p class="cw-muted">Tiebreak preset: {{ stage.get_tft_tiebreak_preset_display }}. Recorded placements are shown per game.</p>
+  <p class="cw-muted">Tiebreak preset: {{ stage.get_tft_tiebreak_preset_display }}. Recorded placements are shown per game.{% if stage.tft_checkmate_threshold %} Checked players have at least {{ stage.tft_checkmate_threshold }} points and win by finishing 1st in a later game.{% endif %}</p>
+  {% if tft_display.checkmate %}<p class="cw-notice" role="status">Checkmate: {{ tft_display.checkmate.name }} won game {{ tft_display.checkmate.game }}.</p>{% endif %}
   <div class="cw-bracket-scroll" role="region" aria-label="TFT standings" tabindex="0">
     <table class="cw-table"><caption>Published rotations</caption><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Carried</th><th scope="col">1sts</th><th scope="col">Top 4s</th><th scope="col">Placements</th><th scope="col">Status</th></tr></thead><tbody>
-      {% for row in tft_display.standings %}<tr><td>{{ row.rank }}</td><th scope="row">{{ row.name }}</th><td>{{ row.points }}</td><td>{{ row.carried_points }}</td><td>{{ row.firsts }}</td><td>{{ row.top_fours }}</td><td>{{ row.placements|join:" · " }}</td><td>{{ row.status }}</td></tr>{% endfor %}
+      {% for row in tft_display.standings %}<tr><td>{{ row.rank }}</td><th scope="row">{{ row.name }}</th><td>{{ row.points }}</td><td>{{ row.carried_points }}</td><td>{{ row.firsts }}</td><td>{{ row.top_fours }}</td><td>{{ row.placements|join:" · " }}</td><td>{{ row.status }}{% if row.checked %} · Checked{% endif %}</td></tr>{% endfor %}
     </tbody></table>
   </div>
   {% if qualification_display %}

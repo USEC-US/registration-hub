@@ -498,5 +498,8 @@
 	"bracket_tft_seat_moved": "A player moved from lobby {from} to lobby {to}",
 	"bracket_tft_voided_game": "Voided: lobby {lobby}, game {game}",
 	"bracket_tft_stage_points": "Stage points",
-	"bracket_tft_total": "Total"
+	"bracket_tft_total": "Total",
+	"bracket_tft_checked": "Checked",
+	"bracket_tft_checkmate_win": "Checkmate · game {game}",
+	"bracket_tft_checkmate_rule": "Checkmate: a player with at least {threshold} points is checked and wins by finishing 1st in a later game. If nobody does within {games} games, points decide."
 }
