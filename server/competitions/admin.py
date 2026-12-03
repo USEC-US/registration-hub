@@ -20,6 +20,7 @@ from config.organizers import is_organizer_staff, require_organizer
 from tournaments.admin import OrganizerStaffAdmin
 from tournaments.models import TournamentGame
 
+from .admin_results import results_context
 from .admin_workspace import (
     correction_display,
     lifecycle_display,
@@ -307,10 +308,22 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         selected_stage_id = _stage_context_id(request, stage)
         url = workspace_url(competition.pk, stage_id=selected_stage_id)
         selected_tab = request.GET.get("tab", "bracket" if draw else "setup")
-        if selected_tab not in ("setup", "entrants", "bracket", "standings", "changes"):
+        if selected_tab not in (
+            "setup",
+            "entrants",
+            "bracket",
+            "results",
+            "standings",
+            "changes",
+        ):
             raise Http404
         if selected_tab == "changes" and not can_view_changes:
             raise PermissionDenied
+        has_results = bool(
+            can_view_matches and draw and draw.state == StageDraw.State.PUBLISHED
+        )
+        if selected_tab == "results" and not has_results:
+            raise Http404
         is_swiss = bool(
             stage
             and stage.format in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD)
@@ -776,6 +789,11 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             "admin/competitions/workspace.html",
             {
                 **self.admin_site.each_context(request),
+                **(
+                    results_context(competition, stage, draw, request.user)
+                    if selected_tab == "results"
+                    else {}
+                ),
                 "opts": self.model._meta,
                 "original": competition,
                 "title": f"{competition.tournament_game.tournament.name} · {competition.tournament_game.game.name}",
@@ -866,12 +884,14 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                     }
                     for tab, label in [
                         ("bracket", "Bracket & matches"),
+                        ("results", "Results"),
                         ("standings", "Standings"),
                         ("entrants", "Entrants"),
                         ("setup", "Setup"),
                         ("changes", "Changes"),
                     ]
                     if (tab != "changes" or can_view_changes)
+                    and (tab != "results" or has_results)
                     and (
                         tab != "standings"
                         or groups

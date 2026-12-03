@@ -1,0 +1,17 @@
+<section aria-labelledby="cw-results-title" class="cw-results">
+  <div class="cw-section-heading">
+    <div><h2 id="cw-results-title">Results</h2><p class="cw-muted">Type each result as it arrives and press Enter. Each row saves on its own.</p></div>
+    <a class="cw-button" href="{{ request.get_full_path }}">Refresh</a>
+  </div>
+  <div id="cw-results-pending" class="cw-results-pending">
+    {% for row in result_matches %}{% include "admin/competitions/results/match_row.html" %}{% endfor %}
+    {% for block in result_lobbies %}{% include "admin/competitions/results/tft_block.html" %}{% endfor %}
+  </div>
+  {% include "admin/competitions/results/note.html" %}
+  <section class="cw-panel" aria-labelledby="cw-results-recorded-title">
+    <h3 id="cw-results-recorded-title">Recorded</h3>
+    <ul class="cw-results-recorded">
+      {% for row in result_recorded %}{% include "admin/competitions/results/recorded_row.html" %}{% empty %}<li class="cw-muted">Nothing recorded yet.</li>{% endfor %}
+    </ul>
+  </section>
+</section>

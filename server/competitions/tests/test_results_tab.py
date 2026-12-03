@@ -3,6 +3,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from competitions.admin_results import (
     match_rows,
@@ -11,9 +12,9 @@ from competitions.admin_results import (
     results_context,
     tft_blocks,
 )
-from competitions.admin_workspace import tft_workspace
+from competitions.admin_workspace import tft_workspace, workspace_url
 from competitions.commands import finalize_match
-from competitions.models import Match
+from competitions.models import Competition, Match
 from competitions.tests import (
     test_commands,
     test_round_robin_commands,
@@ -274,3 +275,85 @@ class ResultsTftRowsTests(TestCase):
             ),
         )
         self.assertIn("Lobby 1 · Game 1", rows[0]["label"])
+
+
+class ResultsTabTests(TestCase):
+    setUpTestData = classmethod(
+        test_workspace.CompetitionWorkspaceTests.setUpTestData.__func__
+    )
+    setUp = test_workspace.CompetitionWorkspaceTests.setUp
+    _draft = test_workspace.CompetitionWorkspaceTests._draft
+    _grant_viewer = test_workspace.CompetitionWorkspaceTests._grant_viewer
+
+    def test_results_tab_lists_ready_match_form(self):
+        competition, draw = self._draft(published=True)
+        match = Match.objects.get(
+            round__draw=draw, round__number=1, status=Match.Status.PENDING
+        )
+        response = self.client.get(workspace_url(competition.pk, "results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="cw-result-match-%d"' % match.pk)
+        self.assertContains(
+            response,
+            reverse(
+                "admin:competitions_results_match_save",
+                args=[competition.pk, match.pk],
+            ),
+        )
+        self.assertContains(response, "wins by forfeit")
+        self.assertContains(response, 'id="cw-results-pending"')
+        self.assertContains(response, 'id="cw-results-note"')
+
+    def test_tab_is_listed_only_with_a_published_draw(self):
+        competition, _ = self._draft()
+        labels = [
+            tab["label"]
+            for tab in self.client.get(workspace_url(competition.pk)).context["tabs"]
+        ]
+        self.assertNotIn("Results", labels)
+        self.assertEqual(
+            self.client.get(workspace_url(competition.pk, "results")).status_code,
+            404,
+        )
+
+    def test_tab_is_listed_after_bracket_when_published(self):
+        competition, _ = self._draft(published=True)
+        labels = [
+            tab["label"]
+            for tab in self.client.get(workspace_url(competition.pk)).context["tabs"]
+        ]
+        self.assertEqual(labels[:2], ["Bracket & matches", "Results"])
+
+    def test_viewer_sees_rows_without_forms(self):
+        competition, _ = self._draft(published=True)
+        self._grant_viewer("view_competition", "view_match")
+        response = self.client.get(workspace_url(competition.pk, "results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Best of 3")
+        self.assertNotContains(response, "hx-post")
+
+    def test_ended_competition_rows_are_read_only(self):
+        competition, draw = self._draft(published=True)
+        Competition.objects.filter(pk=competition.pk).update(
+            ended_at=timezone.now(), ended_stage=draw.stage
+        )
+        response = self.client.get(workspace_url(competition.pk, "results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "hx-post")
+
+
+class ResultsTftTabTests(TestCase):
+    setUp = test_tft_games.TftGameTests.setUp
+    _registration = test_tft_games.TftGameTests._registration
+    _competition = test_tft_games.TftGameTests._competition
+    _tft = test_tft_games.TftGameTests._tft
+    _revision = test_tft_games.TftGameTests._revision
+    _published = test_tft_games.TftGameTests._published
+
+    def test_tft_tab_shows_placement_inputs_and_shift_note(self):
+        self._published(14)
+        self.client.force_login(self.actor)
+        response = self.client.get(workspace_url(self.competition.pk, "results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="seat_', count=14)
+        self.assertContains(response, "Recorded placement is in-game placement + 1.")

@@ -1,0 +1,19 @@
+{% if row.editable %}<form id="cw-result-match-{{ row.id }}" class="cw-result-row" method="post" action="{{ row.save_url }}" hx-post="{{ row.save_url }}" hx-target="this" hx-swap="outerHTML">{% csrf_token %}
+  <input type="hidden" name="entry_one" value="{{ row.sides.0.entry_id }}"><input type="hidden" name="entry_two" value="{{ row.sides.1.entry_id }}"><input type="hidden" name="series_length" value="{{ row.series_length }}">
+{% else %}<div id="cw-result-match-{{ row.id }}" class="cw-result-row">{% endif %}
+  <div class="cw-result-meta"><strong>{{ row.code }}</strong> · {{ row.round_label }}{% if row.group_name %} · Group {{ row.group_name }}{% endif %} · {{ row.series_label }}</div>
+  <div class="cw-result-sides">
+    <label class="cw-result-side"><span>{{ row.sides.0.label }}</span>{% if row.editable %}<input type="number" min="0" name="side_one_score" value="{{ typed.side_one_score|default:'' }}" aria-label="{{ row.sides.0.label }} score">{% endif %}</label>
+    <label class="cw-result-side"><span>{{ row.sides.1.label }}</span>{% if row.editable %}<input type="number" min="0" name="side_two_score" value="{{ typed.side_two_score|default:'' }}" aria-label="{{ row.sides.1.label }} score">{% endif %}</label>
+  </div>
+  {% if row.editable %}<div class="cw-result-actions">
+    <select name="result" aria-label="How {{ row.code }} was decided">
+      <option value="PLAYED">Played</option>
+      <option value="FORFEIT_1"{% if typed.result == "FORFEIT_1" %} selected{% endif %}>{{ row.sides.0.label }} wins by forfeit</option>
+      <option value="FORFEIT_2"{% if typed.result == "FORFEIT_2" %} selected{% endif %}>{{ row.sides.1.label }} wins by forfeit</option>
+      <option value="DOUBLE_FORFEIT"{% if typed.result == "DOUBLE_FORFEIT" %} selected{% endif %}>Double forfeit</option>
+    </select>
+    <button type="submit" class="cw-button cw-button-primary">Save</button>
+  </div>{% endif %}
+  {% for error in errors %}<p role="alert" class="cw-result-error">{{ error }}</p>{% endfor %}
+{% if row.editable %}</form>{% else %}</div>{% endif %}
