@@ -255,6 +255,90 @@ def seed():
                 expected_revision=competition.revision,
             )
 
+    # TFT journey: a 16-player division saved as a private draft; the browser test
+    # publishes, records and hands off through the organizer UI.
+    from competitions.models import Stage
+    from competitions.tft_commands import configure_tft, save_tft_draw
+
+    tft_tournament = Tournament.objects.create(
+        name="TFT Journey Test",
+        slug="tft-journey-test",
+        students_only=False,
+        is_published=True,
+    )
+    tft_division = TournamentGame.objects.create(
+        tournament=tft_tournament,
+        game=Game.objects.create(name="tft-journey", slug="tft-journey"),
+        main_roster_size=1,
+        substitute_limit=0,
+        registration_opens_at=timezone.now() - timedelta(days=2),
+        registration_closes_at=timezone.now() - timedelta(days=1),
+        fee_amount=Decimal("0.00"),
+        fee_currency="VND",
+    )
+    tft_registrations = []
+    for index in range(1, 17):
+        registration = Registration.objects.create(
+            tournament_game=tft_division,
+            status=Registration.Status.APPROVED,
+            fee_amount_snapshot="0.00",
+            fee_currency_snapshot="VND",
+        )
+        RegistrationMember.objects.create(
+            registration=registration,
+            gamer_tag_snapshot=f"TFT Player {index:02d}",
+            is_captain=True,
+            display_order=1,
+        )
+        tft_registrations.append(registration)
+    tft_competition = create_competition(
+        actor=organizer, tournament_game_id=tft_division.pk
+    )
+    for sequence, rules in (
+        (
+            1,
+            dict(
+                name="Qualifiers",
+                game_count=2,
+                reseed_interval=1,
+                advancement_mode=Stage.TftAdvancementMode.OVERALL,
+                advancement_count=8,
+                tiebreak_preset=Stage.TftTiebreakPreset.SIMPLE,
+            ),
+        ),
+        (
+            2,
+            dict(
+                name="Final",
+                game_count=2,
+                reseed_interval=None,
+                tiebreak_preset=Stage.TftTiebreakPreset.RIOT,
+                carry_points=True,
+            ),
+        ),
+    ):
+        tft_competition.refresh_from_db()
+        configure_tft(
+            actor=organizer,
+            competition_id=tft_competition.pk,
+            expected_revision=tft_competition.revision,
+            stage_sequence=sequence,
+            **rules,
+        )
+    tft_competition.refresh_from_db()
+    select_entrants(
+        actor=organizer,
+        competition_id=tft_competition.pk,
+        expected_revision=tft_competition.revision,
+        registration_ids=[item.pk for item in tft_registrations],
+    )
+    tft_competition.refresh_from_db()
+    save_tft_draw(
+        actor=organizer,
+        competition_id=tft_competition.pk,
+        expected_revision=tft_competition.revision,
+    )
+
     tournament = Tournament.objects.create(
         name="Registration Journey Test",
         slug="registration-journey-test",

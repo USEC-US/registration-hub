@@ -31,6 +31,9 @@ const competition: PublicCompetition = {
 			round_robin_rules: null,
 			swiss_rules: null,
 			swiss_standings: [],
+			tft_rules: null,
+			tft_standings: [],
+			tft_rotations: [],
 			series_mode: 'BEST_OF',
 			default_series_length: 3,
 			status: 'IN_PROGRESS',
@@ -1222,3 +1225,135 @@ it.each(['en', 'vi'] as const)(
 		expect(rendered.container.querySelector('#change-9-match-4')?.textContent).toContain('2');
 	}
 );
+
+describe('public TFT stage', () => {
+	function tftCompetition() {
+		const value = structuredClone(competition);
+		const stage = value.stages[0];
+		const [blue] = stage.entries;
+		stage.format = 'TFT';
+		stage.rounds = [];
+		stage.tft_rules = {
+			game_count: 1,
+			reseed_interval: null,
+			placement_method: 'SNAKE',
+			points: [8, 7, 6, 5, 4, 3, 2, 1],
+			advancement_mode: 'OVERALL',
+			advancement_count: 1,
+			tiebreak_preset: 'SIMPLE',
+			carry_points: false
+		};
+		stage.tft_standings = [
+			{
+				rank: 1,
+				entry: blue,
+				points: 8,
+				carried_points: 0,
+				stage_points: 8,
+				firsts: 1,
+				top_fours: 1,
+				placements: [1],
+				status: 'ACTIVE'
+			}
+		];
+		stage.tft_rotations = [
+			{
+				number: 1,
+				first_game: 1,
+				last_game: 1,
+				lobbies: [
+					{
+						number: 1,
+						size: 7,
+						missing_top: 1,
+						seats: [{ seed: 1, entry: blue, vacated: false, standing: 1 }],
+						games: [
+							{
+								number: 1,
+								recorded: true,
+								placements: [{ entry_id: blue.id, recorded: 1, points: 8 }]
+							}
+						]
+					}
+				]
+			}
+		];
+		return value;
+	}
+
+	it('renders lobbies and standings instead of bracket rounds, with TFT change labels', async () => {
+		const { container } = render(BracketPage, {
+			data: {
+				...data(tftCompetition()),
+				changes: {
+					...changes,
+					results: [
+						{
+							revision: 11,
+							created_at: '2026-09-25T09:00:00Z',
+							kind: 'tft_game_recorded',
+							lobby_number: 2,
+							game_number: 3
+						},
+						{
+							revision: 10,
+							created_at: '2026-09-25T08:30:00Z',
+							kind: 'tft_rotation_published',
+							number: 2,
+							first_game: 3,
+							last_game: 4
+						},
+						{
+							revision: 9,
+							created_at: '2026-09-25T08:00:00Z',
+							kind: 'tft_game_corrected',
+							lobby_number: 1,
+							game_number: 1,
+							handoff_impact: {
+								retired_draws: [],
+								reset_matches: [],
+								reset_games: [
+									{ stage_id: 3, draw_id: 4, lobby_number: 2, game_number: 1 },
+									{ stage_id: 5, draw_id: 6, lobby_number: 2, game_number: 1 }
+								]
+							}
+						}
+					]
+				}
+			}
+		} as never);
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Rotation 1 · Games 1–1' }))
+			.toBeVisible();
+		expect(container.querySelector('[aria-labelledby="tft-standings-heading"]')).not.toBeNull();
+		expect(container.querySelector('#bracket-rounds-heading')).toBeNull();
+		expect(container.querySelector('.bracket-match')).toBeNull();
+		const feed = container.querySelector('#bracket-changes-heading')!.parentElement!.textContent;
+		expect(feed).toContain('Game 3 recorded in lobby 2');
+		expect(feed).toContain('Rotation 2 published (games 3–4)');
+		expect(feed).toContain('Game 1 in lobby 1 corrected');
+		expect(feed?.match(/Voided: lobby 2, game 1/g)).toHaveLength(2);
+	});
+
+	it('labels the qualification heading per lobby for per-lobby advancement', async () => {
+		const value = tftCompetition();
+		const stage = value.stages[0];
+		stage.tft_rules!.advancement_mode = 'PER_LOBBY';
+		stage.tft_rules!.advancement_count = 2;
+		stage.qualification = {
+			state: 'PENDING',
+			advance_count: 2,
+			qualifiers: [],
+			placement_bands: [],
+			block_reason: null,
+			cutoff_ties: []
+		};
+		render(BracketPage, { data: data(value) } as never);
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Top 2 per lobby advance' }))
+			.toBeVisible();
+		await expect.element(page.getByText('Awaiting qualification resolution')).toBeVisible();
+	});
+});

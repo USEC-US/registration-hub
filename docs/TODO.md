@@ -182,28 +182,30 @@ stages, organizer permissions, publishing, and correction/audit foundations
 without forcing lobbies into the elimination or win/loss Swiss data models.
 
 First usable slice:
-- [ ] Solo registration: exactly one player per entry; select approved players as entrants.
-- [ ] Create and operate 8-player lobbies with manual/random assignments and organizer corrections.
-- [ ] Define policy for withdrawals and replacements before publishing lobby
+- [x] Solo registration: exactly one player per entry; select approved players as entrants.
+- [x] Create and operate 8-player lobbies with random assignments and organizer corrections
+  (manual lobby assignment is deferred; see the
+  [TFT operating guide](testing/competition-tft.md)).
+- [x] Define policy for withdrawals and replacements before publishing lobby
   assignments. Fields not divisible by eight are decided: balanced lobbies of
   6–8 where missing seats remove the top placements (no 1st in a 7-player
   lobby, no 1st/2nd in a 6-player lobby); see the
   [TFT seeding design](superpowers/specs/2026-12-02-tft-seeding-design.md).
-- [ ] Random initial seeding, snake/stacked lobby placement, re-seeding every
+- [x] Random initial seeding, snake/stacked lobby placement, re-seeding every
   N games from current standings, and rank-ordered seeding into later stages
   (moved into the first slice on 2026-12-02; see the TFT seeding design).
-- [ ] Record each player's placement for every game; support configurable placement
+- [x] Record each player's placement for every game; support configurable placement
   points, fixed-game (BoX) series, cumulative standings, and tiebreakers.
-- [ ] Advance configurable Top-N players per lobby or overall to subsequent
+- [x] Advance configurable Top-N players per lobby or overall to subsequent
   qualification stages and finals, requiring TO confirmation.
 - [ ] Support Checkmate finals with configurable threshold and maximum games:
   - Checked players display above unchecked players, then sort by points.
   - A checked player must finish first in a subsequent game to win.
   - If the game limit is reached without a Checkmate winner, award the title
     using total points and the configured tiebreakers.
-- [ ] Publish read-only lobbies, results, standings, and progression in SvelteKit;
+- [x] Publish read-only lobbies, results, standings, and progression in SvelteKit;
   keep operations in Django Unfold.
-- [ ] Preserve result history and safely recalculate scores, qualification,
+- [x] Preserve result history and safely recalculate scores, qualification,
   and champion status after authorized corrections.
 
 Follow-on competitive options:

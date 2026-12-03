@@ -1,0 +1,64 @@
+{% if part == "rules" %}
+<section class="cw-panel" aria-labelledby="cw-tft-rules-title">
+  <h3 id="cw-tft-rules-title">TFT rules</h3>
+  <dl class="cw-facts">
+    <div><dt>Games</dt><dd>{{ stage.tft_game_count }}{% if stage.tft_reseed_interval %} · re-seeded every {{ stage.tft_reseed_interval }}{% else %} · no re-seeding{% endif %}</dd></div>
+    <div><dt>Seed placement</dt><dd>{{ stage.get_tft_placement_method_display }}</dd></div>
+    <div><dt>Points, 1st to 8th</dt><dd>{{ stage.tft_points|join:", " }}</dd></div>
+    <div><dt>Advancement</dt><dd>{% if stage.tft_advancement_mode %}Top {{ stage.advancement_count }} · {{ stage.get_tft_advancement_mode_display }}{% else %}None (final stage){% endif %}</dd></div>
+    <div><dt>Tiebreak preset</dt><dd>{{ stage.get_tft_tiebreak_preset_display }}</dd></div>
+    <div><dt>Carried points</dt><dd>{% if stage.tft_carry_points %}Yes{% else %}No{% endif %}</dd></div>
+  </dl>
+</section>
+{% elif part == "standings" %}
+<section class="cw-panel" aria-labelledby="cw-tft-standings-title">
+  <h2 id="cw-tft-standings-title">TFT standings</h2>
+  <p class="cw-muted">Tiebreak preset: {{ stage.get_tft_tiebreak_preset_display }}. Recorded placements are shown per game.</p>
+  <div class="cw-bracket-scroll" role="region" aria-label="TFT standings" tabindex="0">
+    <table class="cw-table"><caption>Published rotations</caption><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Carried</th><th scope="col">1sts</th><th scope="col">Top 4s</th><th scope="col">Placements</th><th scope="col">Status</th></tr></thead><tbody>
+      {% for row in tft_display.standings %}<tr><td>{{ row.rank }}</td><th scope="row">{{ row.name }}</th><td>{{ row.points }}</td><td>{{ row.carried_points }}</td><td>{{ row.firsts }}</td><td>{{ row.top_fours }}</td><td>{{ row.placements|join:" · " }}</td><td>{{ row.status }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% if qualification_display %}
+    <h3>Qualification · {{ qualification_display.qualification_state }}</h3>
+    {% if stage.tft_advancement_mode %}<p>Top {{ stage.advancement_count }} · {{ stage.get_tft_advancement_mode_display }}</p>{% endif %}
+    <p>Qualified: {{ qualification_display.qualifier_names|join:", "|default:"Awaiting completion" }}</p>
+  {% endif %}
+</section>
+{% else %}
+<section class="cw-panel" aria-labelledby="cw-tft-lobbies-title">
+  <div class="cw-section-heading">
+    <h2 id="cw-tft-lobbies-title">Lobbies</h2>
+    <div class="cw-actions">
+      {% if tft_display.generate_url %}<a class="cw-button" href="{{ tft_display.generate_url }}">{% if tft_display.draft %}Regenerate TFT rotation preview{% else %}Generate next TFT rotation{% endif %}</a>{% endif %}
+      {% if tft_display.publish_url %}<a class="cw-button cw-button-primary" href="{{ tft_display.publish_url }}">Publish saved TFT rotation</a>{% endif %}
+    </div>
+  </div>
+  {% for rotation in tft_display.rotations %}
+    <details class="cw-panel"{% if forloop.last %} open{% endif %}>
+      <summary>Rotation {{ rotation.number }} · games {{ rotation.games.0 }}–{{ rotation.games.1 }} <span class="cw-badge{% if rotation.state == 'DRAFT' %} cw-badge-warning{% endif %}">{% if rotation.state == 'DRAFT' %}Private preview{% else %}Published{% endif %}</span></summary>
+      {% if rotation.stale %}<p class="cw-notice cw-notice-warning" role="alert">Standings changed since this rotation was drawn; regenerate it.</p>{% endif %}
+      <div class="cw-round-matches">
+        {% for lobby in rotation.lobbies %}
+          <article class="cw-match" aria-label="Lobby {{ lobby.number }}">
+            <header class="cw-match-heading"><strong>Lobby {{ lobby.number }}</strong><span class="cw-badge">{{ lobby.active }} player{{ lobby.active|pluralize }}</span></header>
+            <ol class="cw-slots">{% for seat in lobby.seats %}<li class="cw-slot"><span class="cw-slot-seed" title="Rotation seed">{{ seat.seed }}</span><span class="cw-slot-name">{{ seat.name }}{% if seat.vacated %} (vacated){% endif %}{% if seat.moved %} (moved in){% endif %}</span></li>{% endfor %}</ol>
+            {% if lobby.move %}<p class="cw-match-note">{{ lobby.move.name }} (seed {{ lobby.move.seed }}) can move here from lobby {{ lobby.move.from_lobby }}.</p><a class="cw-button" href="{{ lobby.move.url }}">Move a player here<span class="cw-sr-only"> to lobby {{ lobby.number }}</span></a>{% endif %}
+            <ul>
+              {% for game in lobby.games %}
+                <li>Game {{ game.number }} — {% if game.recorded %}Recorded
+                  <ol>{% for place in game.placements %}<li>{{ place.name }}: in-game {{ place.in_game }}, recorded {{ place.recorded }}, {{ place.points }} pts</li>{% endfor %}</ol>
+                  {% if game.correct_url %}<a href="{{ game.correct_url }}">Correct game<span class="cw-sr-only"> {{ game.number }} in lobby {{ lobby.number }}</span></a>{% endif %}
+                {% else %}Not played{% if game.record_url %} <a class="cw-button cw-button-primary" href="{{ game.record_url }}">Record game<span class="cw-sr-only"> {{ game.number }} in lobby {{ lobby.number }}</span></a>{% endif %}{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endfor %}
+      </div>
+    </details>
+  {% empty %}
+    <div class="cw-empty"><h3>Your lobbies will appear here</h3><p>Save the draw to seed rotation 1.</p></div>
+  {% endfor %}
+</section>
+{% endif %}

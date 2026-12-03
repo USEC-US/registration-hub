@@ -34,8 +34,10 @@ from .elimination import (
     generate_single_elimination,
 )
 from .models import (
+    NON_TFT_STAGE_FIELDS,
     Competition,
     CompetitionEntrant,
+    LobbyRotation,
     Match,
     MatchSlot,
     Round,
@@ -45,6 +47,7 @@ from .models import (
     TieResolution,
 )
 
+from .tft import TFT_MAX_ENTRANTS
 from .result_projection import (
     _ordered_matches,
     _automatic_result,
@@ -122,8 +125,14 @@ def configure_elimination(
             stage.swiss_round_count = None
             stage.swiss_win_target = None
             stage.swiss_loss_limit = None
-            if stage.format in (Stage.Format.SWISS_FIXED, Stage.Format.SWISS_THRESHOLD):
+            if stage.format in (
+                Stage.Format.SWISS_FIXED,
+                Stage.Format.SWISS_THRESHOLD,
+                Stage.Format.TFT,
+            ):
                 stage.advancement_count = None
+            for key, value in NON_TFT_STAGE_FIELDS.items():
+                setattr(stage, key, value)
             stage.format = format
             stage.series_mode = Stage.SeriesMode.BEST_OF
             stage.grand_final_policy = grand_final_policy
@@ -140,6 +149,7 @@ def configure_elimination(
                     "swiss_win_target",
                     "swiss_loss_limit",
                     "advancement_count",
+                    *NON_TFT_STAGE_FIELDS,
                 )
             )
         from .stage_commands import _invalidate_drafts
@@ -186,8 +196,15 @@ def select_entrants(
     unique_ids = list(dict.fromkeys(registration_ids))
     if len(unique_ids) != len(registration_ids):
         raise ValidationError("Choose each registration once.")
-    if not 2 <= len(unique_ids) <= MAX_ENTRANTS:
-        raise ValidationError(f"Choose between 2 and {MAX_ENTRANTS} entrants.")
+    cap = (
+        TFT_MAX_ENTRANTS
+        if Stage.objects.filter(
+            competition_id=competition_id, sequence=1, format=Stage.Format.TFT
+        ).exists()
+        else MAX_ENTRANTS
+    )
+    if not 2 <= len(unique_ids) <= cap:
+        raise ValidationError(f"Choose between 2 and {cap} entrants.")
     with transaction.atomic():
         competition = _lock_competition(competition_id)
         _check_revision(competition, expected_revision)
@@ -428,11 +445,26 @@ def publish_draw(
         from .stage_commands import validate_stage_field
 
         validate_stage_field(stage, draw.entries.count())
-        match_count = Match.objects.filter(round__draw=draw).count()
-        slot_count = MatchSlot.objects.filter(match__round__draw=draw).count()
-        if match_count == 0 or slot_count != match_count * 2:
-            raise ValidationError("The saved draw is incomplete.")
-        _validate_saved_draw(draw)
+        is_tft = stage.format == Stage.Format.TFT
+        if is_tft:
+            rotation = (
+                draw.rotations.select_for_update()
+                .filter(state=LobbyRotation.State.DRAFT, number=1)
+                .first()
+            )
+            if (
+                rotation is None
+                or draw.rotations.exclude(pk=rotation.pk)
+                .filter(state=LobbyRotation.State.DRAFT)
+                .exists()
+            ):
+                raise ValidationError("The saved draw is incomplete.")
+        else:
+            match_count = Match.objects.filter(round__draw=draw).count()
+            slot_count = MatchSlot.objects.filter(match__round__draw=draw).count()
+            if match_count == 0 or slot_count != match_count * 2:
+                raise ValidationError("The saved draw is incomplete.")
+            _validate_saved_draw(draw)
         from .stage_commands import validate_stage_plan
 
         if not competition.stages.filter(
@@ -446,6 +478,14 @@ def publish_draw(
         draw.rounds.filter(state=Round.State.DRAFT).update(
             state=Round.State.PUBLISHED, published_at=now
         )
+        tft_public = {}
+        if is_tft:
+            from .tft_commands import _tft_rotation_payload
+
+            rotation.state = LobbyRotation.State.PUBLISHED
+            rotation.published_at = now
+            rotation.save(update_fields=("state", "published_at"))
+            tft_public = {"tft_rotation": _tft_rotation_payload(rotation)}
         stage.status = Stage.Status.READY
         stage.published_at = stage.published_at or now
         stage.save(update_fields=("status", "published_at"))
@@ -465,6 +505,7 @@ def publish_draw(
             public_data={
                 "kind": "draw_published",
                 **swiss_public,
+                **tft_public,
                 "stage_id": stage.pk,
                 "draw_id": draw.pk,
                 "source_stage_id": draw.source_draw.stage_id
@@ -1010,6 +1051,11 @@ def _update_stage_completion(draw: StageDraw) -> None:
         from .round_robin_commands import update_round_robin_completion
 
         update_round_robin_completion(draw)
+        return
+    if draw.stage.format == Stage.Format.TFT:
+        from .tft_commands import update_tft_completion
+
+        update_tft_completion(draw)
         return
     stage = draw.stage
     finals = Match.objects.filter(round__draw=draw)

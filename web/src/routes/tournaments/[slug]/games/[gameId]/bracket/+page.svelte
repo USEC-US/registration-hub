@@ -12,6 +12,7 @@
 		PublicCompetitionMatchSnapshot,
 		PublicCompetitionRound
 	} from '$lib/api/types';
+	import TftStage from '$lib/components/competitions/TftStage.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import * as Field from '$lib/components/ui/field';
@@ -36,6 +37,7 @@
 	const isSwiss = $derived(
 		selectedStage?.format === 'SWISS_FIXED' || selectedStage?.format === 'SWISS_THRESHOLD'
 	);
+	const isTft = $derived(selectedStage?.format === 'TFT');
 	const requestedStageId = $derived(data.state === 'ready' ? data.selectedStageId : undefined);
 	$effect(() => {
 		stageId = requestedStageId;
@@ -175,6 +177,27 @@
 			case 'qualification_tie_confirmed':
 			case 'group_tie_confirmed':
 				return m.bracket_tie_confirmed_change({ group: change.group_name ?? '' });
+			case 'tft_game_recorded':
+				return m.bracket_tft_game_recorded({
+					game: change.game_number ?? '',
+					lobby: change.lobby_number ?? ''
+				});
+			case 'tft_rotation_published':
+				return m.bracket_tft_rotation_published({
+					number: change.number ?? '',
+					first: change.first_game ?? '',
+					last: change.last_game ?? ''
+				});
+			case 'tft_seat_moved':
+				return m.bracket_tft_seat_moved({
+					from: change.from_lobby ?? '',
+					to: change.to_lobby ?? ''
+				});
+			case 'tft_game_corrected':
+				return m.bracket_tft_game_corrected({
+					game: change.game_number ?? '',
+					lobby: change.lobby_number ?? ''
+				});
 			case 'swiss_round_published':
 				return m.bracket_swiss_round_published({ number: change.round_number ?? '' });
 			case 'draw_published':
@@ -522,7 +545,9 @@
 				<h2 id="qualification-heading" class="font-heading text-2xl font-semibold">
 					{qualification.advance_count === null
 						? m.bracket_qualification()
-						: m.bracket_top_n({ count: qualification.advance_count })}
+						: stage.tft_rules?.advancement_mode === 'PER_LOBBY'
+							? m.bracket_top_n_per_lobby({ count: qualification.advance_count })
+							: m.bracket_top_n({ count: qualification.advance_count })}
 				</h2>
 				<Badge variant="outline" class="w-fit">{qualificationLabel(qualification.state)}</Badge>
 				{#if qualification.block_reason}<Alert.Root
@@ -530,7 +555,7 @@
 							>{m.bracket_awaiting_qualification()}</Alert.Description
 						></Alert.Root
 					>{/if}
-				{#if qualification.qualifiers.length}<p>
+				{#if qualification.qualifiers.length && !isTft}<p>
 						{m.bracket_qualifiers({
 							names: qualification.qualifiers.map((entry) => entry.display_name).join(', ')
 						})}
@@ -572,7 +597,7 @@
 					>{/each}
 			</section>
 		{/if}
-		{#if stage.format !== 'ROUND_ROBIN' && !isSwiss && (stage.champion || stage.completed_without_champion)}
+		{#if stage.format !== 'ROUND_ROBIN' && !isSwiss && !isTft && (stage.champion || stage.completed_without_champion)}
 			<section
 				class="rounded-xl border border-primary/40 bg-primary/5 p-5"
 				aria-labelledby="champion-heading"
@@ -848,6 +873,8 @@
 					{#if selectedRound}{@render roundPairings(selectedRound)}{/if}
 				</section>
 			{/if}
+		{:else if isTft}
+			<TftStage {stage} />
 		{:else}
 			<section aria-labelledby="bracket-rounds-heading">
 				<div class="mb-4 flex items-end justify-between gap-4">
@@ -1096,6 +1123,14 @@
 									>
 										{m.bracket_historical()} · {snapshotSummary(snapshot)}
 									</p>{/each}{/if}
+							{#each change.handoff_impact?.reset_games ?? [] as voided (`${voided.draw_id}-${voided.lobby_number}-${voided.game_number}`)}<p
+									class="text-xs text-muted-foreground"
+								>
+									{m.bracket_tft_voided_game({
+										lobby: voided.lobby_number,
+										game: voided.game_number
+									})}
+								</p>{/each}
 							{#if change.group_impact}<p class="text-sm">
 									{m.bracket_qualifier_change({
 										before: entryNames(change.group_impact.before.qualifiers),

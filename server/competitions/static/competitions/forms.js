@@ -80,6 +80,8 @@ document.querySelectorAll('.cw-form').forEach((form) => {
         (format && ['win_target', 'loss_limit'].includes(name) && format.value !== 'SWISS_THRESHOLD') ||
         (/^group_size_\d+$/.test(name) && groupSizePolicy?.value === 'AUTOMATIC') ||
         (format && name === 'grand_final_policy' && format.value !== 'DOUBLE_ELIMINATION') ||
+        (format && name.startsWith('tft_') && format.value !== 'TFT') ||
+        (format && name === 'default_series_length' && format.value === 'TFT') ||
         (allocation && name.startsWith('group_') && name !== 'group_specs' && allocation.value !== 'MANUAL') ||
         (method && name.startsWith('order_') && method.value !== 'MANUAL') ||
         (method && name === 'series_length' && method.value !== 'EXTRA_MATCHES');

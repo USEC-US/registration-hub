@@ -37,6 +37,7 @@ from .result_projection import (
     apply_elimination_projection,
 )
 from .qualification import stage_qualification, projected_fixture_matches
+from .tft_commands import tft_vacate_plan, vacate_tft_seats
 from .handoff_commands import project_handoff_corrections, apply_handoff_impact
 from .swiss_corrections import project_swiss_correction, apply_swiss_correction
 
@@ -341,6 +342,8 @@ def _transition_projection(entrant, status):
         "before": {"status": entrant.status},
         "after": {"status": status},
         "match_impacts": [],
+        "tft_seat_impacts": [],
+        "tft_superseded_rotations": [],
         "live_forfeit_ids": [],
         "reset_match_ids": [],
         "reset_matches": [],
@@ -380,11 +383,38 @@ def _transition_projection(entrant, status):
                 "pk", flat=True
             )
         )
-        projection = project_removal_results(
-            draw,
-            entrant_statuses=statuses,
-            restore_change_id=entrant.removal_change_id if status == "ACTIVE" else None,
-        )
+        if draw.stage.format == Stage.Format.TFT:
+            # TFT has no Match rows; removal only vacates unplayed seats.
+            projection = {
+                "matches": {},
+                "match_impacts": [],
+                "reset_match_ids": [],
+                "preserved_corrections": [],
+            }
+            if status != "ACTIVE":
+                seats, drafts = tft_vacate_plan(entrant, draw)
+                payload["tft_seat_impacts"].extend(
+                    {
+                        "stage_id": draw.stage_id,
+                        "rotation_number": rotation_number,
+                        "lobby_number": lobby_number,
+                    }
+                    for rotation_number, lobby_number in sorted(
+                        seats.values_list("rotation__number", "lobby__number")
+                    )
+                )
+                payload["tft_superseded_rotations"].extend(
+                    {"stage_id": draw.stage_id, "rotation_number": number}
+                    for number in sorted(drafts.values_list("number", flat=True))
+                )
+        else:
+            projection = project_removal_results(
+                draw,
+                entrant_statuses=statuses,
+                restore_change_id=(
+                    entrant.removal_change_id if status == "ACTIVE" else None
+                ),
+            )
         payload["authority"].extend(
             [m.pk, m.removal_effect]
             for m in Match.objects.filter(round__draw=draw).order_by("pk")
@@ -675,7 +705,11 @@ def apply_entrant_transition(
         entrant.save(update_fields=["status", "removal_change"])
         effects = {}
         for draw, projection, swiss, handoff in plans:
-            effects.update(apply_removal_projection(draw, projection))
+            if draw.stage.format == Stage.Format.TFT:
+                if entrant.status != "ACTIVE":
+                    vacate_tft_seats(entrant, timezone.now(), draw)
+            else:
+                effects.update(apply_removal_projection(draw, projection))
             if swiss:
                 apply_swiss_correction(draw, swiss)
             apply_handoff_impact(handoff)
@@ -698,6 +732,8 @@ def _ending_candidates(draw):
     from .swiss_commands import swiss_standings
 
     stage = draw.stage
+    if stage.format == Stage.Format.TFT:
+        return _tft_ending_candidates(draw)
     qualification = stage_qualification(draw)
     entries = list(draw.entries.select_related("entrant__registration"))
     eligibility = entry_eligibility(entries)
@@ -794,6 +830,41 @@ def _ending_candidates(draw):
         else None
     )
     return qualification, reason, champion
+
+
+def _tft_ending_candidates(draw):
+    """An unfinished TFT stage may end early; its final standings leader is the champion."""
+    from .tft import standings_fingerprint
+    from .tft_commands import (
+        tft_eligible_leader,
+        tft_games_all_recorded,
+        tft_outgoing_count,
+        tft_qualification,
+        tft_standings,
+    )
+
+    stage = draw.stage
+    final = not stage.competition.stages.filter(sequence__gt=stage.sequence).exists()
+    reason = "The remaining TFT games will not be played."
+    if tft_games_all_recorded(draw):
+        quota = tft_outgoing_count(stage, draw.entries.count())
+        if (
+            final
+            or quota is None
+            or (len(tft_qualification(draw)["qualifier_entry_ids"]) == quota)
+        ):
+            raise ValidationError(
+                "Finish viable contests and resolve cutoffs; the locked continuation is still possible."
+            )
+        reason = "The earned eligible qualifiers cannot fill the locked quota."
+    standings = tft_standings(draw)
+    games = stage.tft_game_count
+    played = any(p is not None for row in standings for p in row.placements[-games:])
+    return (
+        {"fingerprint": standings_fingerprint(standings)},
+        reason,
+        tft_eligible_leader(draw) if final and played else None,
+    )
 
 
 def _competition_outcome(competition):

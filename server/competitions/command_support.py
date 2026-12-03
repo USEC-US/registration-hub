@@ -193,6 +193,10 @@ def _persist_stage_draw(
         from .swiss_commands import _persist_swiss_fixtures
 
         _persist_swiss_fixtures(draw, entries)
+    elif stage.format == Stage.Format.TFT:
+        from .tft_commands import _persist_tft_fixtures
+
+        _persist_tft_fixtures(draw, entries)
     else:
         from .commands import _persist_elimination_fixtures
 
@@ -201,9 +205,12 @@ def _persist_stage_draw(
 
 
 def _supersede_draws(draws):
-    from .models import Round, StageDraw
+    from .models import LobbyRotation, Round, StageDraw
 
     Round.objects.filter(draw__in=draws).update(state=Round.State.SUPERSEDED)
+    LobbyRotation.objects.filter(draw__in=draws).exclude(
+        state=LobbyRotation.State.SUPERSEDED
+    ).update(state=LobbyRotation.State.SUPERSEDED)
     draws.update(state=StageDraw.State.SUPERSEDED)
 
 

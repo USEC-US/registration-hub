@@ -342,6 +342,7 @@ class CompetitionWorkspaceTests(TestCase):
                 (Stage.Format.ROUND_ROBIN, "Round robin"),
                 (Stage.Format.SWISS_FIXED, "Fixed Swiss"),
                 (Stage.Format.SWISS_THRESHOLD, "Threshold Swiss"),
+                (Stage.Format.TFT, "TFT lobbies"),
             ],
         )
         self.assertEqual(
