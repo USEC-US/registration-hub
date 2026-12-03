@@ -1,0 +1,48 @@
+{% extends "admin/index.html" %}
+{% load unfold %}
+
+{% block content %}
+    <div class="flex flex-col gap-8">
+        {% component "unfold/components/card.html" with title="Needs attention" %}
+            {% if attention %}
+                <ul class="flex flex-col gap-2">
+                    {% for item in attention %}
+                        <li>
+                            <a class="flex items-center justify-between gap-4 hover:text-primary-600" href="{{ item.url }}">
+                                <span>{{ item.label }}</span>
+                                <span class="font-semibold text-important">{{ item.count }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>Nothing needs attention right now.</p>
+            {% endif %}
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Current and upcoming events" %}
+            {% if events %}
+                <ul class="flex flex-col gap-4">
+                    {% for tournament, rows in events %}
+                        <li>
+                            <a class="font-semibold text-primary-600 dark:text-primary-500" href="{% url 'admin:tournaments_tournament_change' tournament.pk %}">{{ tournament.name }}</a>
+                            <div class="text-base-500">
+                                {% for row in rows %}{{ row.division.game.name }}: {{ row.bracket }}{% if not forloop.last %} · {% endif %}{% empty %}No divisions yet{% endfor %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No current or upcoming events.</p>
+            {% endif %}
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Build a new event" %}
+            <ol class="flex flex-col gap-2 list-decimal pl-5">
+                {% for step in build_steps %}
+                    <li>{% if step.url %}<a class="text-primary-600 dark:text-primary-500" href="{{ step.url }}">{{ step.label }}</a>{% else %}{{ step.label }}{% endif %}</li>
+                {% endfor %}
+            </ol>
+        {% endcomponent %}
+    </div>
+{% endblock %}
