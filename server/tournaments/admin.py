@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin, StackedInline
 from unfold.contrib.forms.widgets import WysiwygWidget
@@ -9,6 +10,7 @@ from unfold.contrib.forms.widgets import WysiwygWidget
 from config.organizers import is_organizer_staff
 
 from .models import Game, Tournament, TournamentGame
+from .overview import division_overview
 
 
 class OrganizerStaffAdmin(ModelAdmin):
@@ -81,6 +83,19 @@ class TournamentAdmin(OrganizerStaffAdmin):
     prepopulated_fields = {"slug": ("name",)}
     formfield_overrides = {models.TextField: {"widget": WysiwygWidget}}
     readonly_fields = ("division_count", "registration_count")
+    change_form_before_template = "admin/tournaments/tournament/overview.html"
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        tournament = self.get_object(request, object_id)
+        if tournament is not None and self.has_view_or_change_permission(
+            request, tournament
+        ):
+            rows = division_overview([tournament], request.user, timezone.now())
+            extra_context = {
+                **(extra_context or {}),
+                "division_rows": rows[tournament.pk],
+            }
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def get_queryset(self, request):
         return (

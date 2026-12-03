@@ -113,6 +113,7 @@ from .swiss_commands import (
     publish_swiss_round,
 )
 from .handoff_commands import generate_next_stage_draw
+from .status import bracket_state
 from .tft_commands import (
     apply_tft_correction,
     apply_tft_move,
@@ -240,6 +241,9 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         "draw_detail",
         "publish_detail",
     )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("stages")
 
     def has_add_permission(self, request):
         return super().has_add_permission(request)
@@ -916,8 +920,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
 
     @admin.display(description="Stage status")
     def stage_status(self, obj):
-        stage = obj.stages.order_by("sequence").first()
-        return stage.get_status_display() if stage else "Not configured"
+        return bracket_state(obj)
 
     @admin.display(description="Matches")
     def matches_link(self, obj):

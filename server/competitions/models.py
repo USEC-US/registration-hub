@@ -13,6 +13,7 @@ class Competition(models.Model):
         "tournaments.TournamentGame",
         on_delete=models.PROTECT,
         related_name="competition",
+        verbose_name="division",
     )
     revision = models.PositiveBigIntegerField(default=0)
     ended_at = models.DateTimeField(null=True, blank=True, editable=False)

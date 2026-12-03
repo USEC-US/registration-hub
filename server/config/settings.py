@@ -234,6 +234,12 @@ UNFOLD = {
         "light": lambda request: static("admin/logos/light-mode-black.png"),
         "dark": lambda request: static("admin/logos/dark-mode-silver.png"),
     },
+    "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
+    "SIDEBAR": {
+        "show_search": False,
+        "show_all_applications": False,
+        "navigation": "config.admin_navigation.sidebar_navigation",
+    },
 }
 
 STORAGES = {

@@ -23,7 +23,10 @@ class Registration(models.Model):
         EXPIRED = "EXPIRED", "Expired"
 
     tournament_game = models.ForeignKey(
-        TournamentGame, on_delete=models.PROTECT, related_name="registrations"
+        TournamentGame,
+        on_delete=models.PROTECT,
+        related_name="registrations",
+        verbose_name="division",
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -58,6 +61,10 @@ class Registration(models.Model):
     @classmethod
     def active_statuses(cls) -> tuple[str, ...]:
         return (cls.Status.SUBMITTED, cls.Status.UNDER_REVIEW, cls.Status.APPROVED)
+
+    @classmethod
+    def review_statuses(cls) -> tuple[str, ...]:
+        return (cls.Status.SUBMITTED, cls.Status.UNDER_REVIEW)
 
     def __str__(self) -> str:
         return f"Registration #{self.pk} ({self.team_name or 'individual'})"
@@ -192,7 +199,9 @@ class PaymentIntent(models.Model):
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     reference = models.CharField(max_length=14, unique=True, editable=False)
     tournament_game = models.ForeignKey(
-        "tournaments.TournamentGame", on_delete=models.PROTECT
+        "tournaments.TournamentGame",
+        on_delete=models.PROTECT,
+        verbose_name="division",
     )
     registration = models.OneToOneField(
         Registration,
