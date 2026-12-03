@@ -1219,6 +1219,12 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         back = workspace_url(competition.pk, "bracket", stage_id=stage.pk)
         return competition, game, stage, back
 
+    def results_match_save_view(self, request, competition_id, match_id):
+        return HttpResponseNotAllowed(["POST"])
+
+    def results_tft_save_view(self, request, competition_id, game_id):
+        return HttpResponseNotAllowed(["POST"])
+
     def tft_game_record_view(self, request, competition_id, game_id):
         competition, game, stage, back = self._tft_game(
             request, competition_id, game_id
@@ -1635,6 +1641,16 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 "<int:competition_id>/stage/<int:stage_id>/tft/publish/",
                 self.admin_site.admin_view(self.tft_rotation_publish_view),
                 name="competitions_tft_rotation_publish",
+            ),
+            path(
+                "<int:competition_id>/results/match/<int:match_id>/",
+                self.admin_site.admin_view(self.results_match_save_view),
+                name="competitions_results_match_save",
+            ),
+            path(
+                "<int:competition_id>/results/tft/<int:game_id>/",
+                self.admin_site.admin_view(self.results_tft_save_view),
+                name="competitions_results_tft_save",
             ),
             path(
                 "<int:competition_id>/tft/game/<int:game_id>/record/",
