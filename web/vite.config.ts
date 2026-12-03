@@ -54,7 +54,12 @@ export default defineConfig({
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}
-		]
+		],
+		coverage: {
+			provider: 'v8',
+			include: ['src/**/*.{js,ts,svelte}'],
+			exclude: ['src/**/*.test.{js,ts}', 'src/**/*.spec.{js,ts}']
+		}
 	},
 	server: {
 		proxy: {
