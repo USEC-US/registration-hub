@@ -192,6 +192,11 @@ class RankTests(SimpleTestCase):
         self.assertEqual(order({1: 2, 2: 1}, short + full, games, "SIMPLE"), [2, 1])
         self.assertEqual(order({1: 1, 2: 2}, short + full, games, "SIMPLE"), [1, 2])
 
+    def test_seed_collision_falls_to_entry_id(self):
+        games = [(1, 1)]
+        tied = line(1, (3,)) + line(2, (3,))
+        self.assertEqual(order({2: 1, 1: 1}, tied, games, "SIMPLE"), [1, 2])
+
 
 def standing(entry_id, rank):
     return TftStanding(entry_id, rank, 0, 0, 0, 0, (0,) * 8, ())

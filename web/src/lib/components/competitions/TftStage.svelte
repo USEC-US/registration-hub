@@ -161,7 +161,7 @@
 									</tr>
 								</thead>
 								<tbody>
-									{#each lobby.seats as seat (seat.entry.id)}
+									{#each lobby.seats as seat, index (`${seat.entry.id}-${index}`)}
 										{@const label = seatLabel(seat.entry, seat.vacated)}
 										<tr class="border-b last:border-0">
 											<td class="font-mono-data px-3 py-2">{seat.seed}</td>

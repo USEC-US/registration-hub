@@ -230,6 +230,19 @@ class TftRotationTests(TestCase):
 
         self._ineligible_seated_then_regenerate(withdraw)
 
+    def test_publish_refuses_draft_missing_restored_entrant(self):
+        draw = self._published(16, game_count=4, reseed_interval=2)
+        self._through_rotation(draw, 1, 2)
+        entrant = draw.entries.first().entrant
+        entrant.status = CompetitionEntrant.Status.WITHDRAWN
+        entrant.save()
+        rotation = self._generate(draw)
+        entrant.status = CompetitionEntrant.Status.ACTIVE
+        entrant.save()
+        with self.assertRaisesMessage(ValidationError, "regenerate"):
+            self._publish_rotation(rotation)
+        self._publish_rotation(self._generate(draw))
+
     def test_publish_refuses_unapproved_seated_registration(self):
         def reject(entrant):
             entrant.registration.status = "REJECTED"

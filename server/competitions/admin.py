@@ -669,8 +669,14 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 )
                 try:
                     if quota is not None and qualified != quota:
+                        short = (
+                            "A lobby could not fill its cutoff"
+                            if previous.tft_advancement_mode
+                            == Stage.TftAdvancementMode.PER_LOBBY
+                            else "Too few eligible entrants to fill the quota"
+                        )
                         raise ValidationError(
-                            f"A lobby could not fill its cutoff: {qualified} entrants "
+                            f"{short}: {qualified} entrants "
                             f"qualified but {previous.name} advances {quota}."
                         )
                     validate_stage_field(stage, qualified)

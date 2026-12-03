@@ -337,6 +337,8 @@ export interface PublicCompetitionChange {
 	number?: number;
 	first_game?: number;
 	last_game?: number;
+	from_lobby?: number;
+	to_lobby?: number;
 	revision: number;
 	created_at: string;
 	kind: string;

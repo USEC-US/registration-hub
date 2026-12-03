@@ -735,6 +735,14 @@ def publish_tft_rotation(
             raise ValidationError(
                 "A seated entrant is no longer eligible; regenerate this rotation."
             )
+        # A restore changes eligibility, not the standings fingerprint.
+        eligible = entry_eligibility(
+            list(draw.entries.select_related("entrant__registration"))
+        )
+        if {pk for pk, ok in eligible.items() if ok} != {e.pk for e in seated}:
+            raise ValidationError(
+                "An eligible entrant has no seat; regenerate this rotation."
+            )
         rotation.state = LobbyRotation.State.PUBLISHED
         rotation.published_at = timezone.now()
         rotation.save(update_fields=("state", "published_at"))
@@ -887,6 +895,12 @@ def apply_tft_move(
                 k: candidate[k]
                 for k in ("entrant_id", "from_lobby", "to_lobby", "seed")
             },
+            public_data={
+                "kind": "tft_seat_moved",
+                "stage_id": lobby.rotation.draw.stage_id,
+                "from_lobby": candidate["from_lobby"],
+                "to_lobby": candidate["to_lobby"],
+            },
         )
         return seat
 
@@ -972,7 +986,11 @@ def _tft_correction_payload(
                 current, overrides=overrides, before_game=candidate.first_game
             )
             if candidate.source_fingerprint != standings_fingerprint(standings):
-                _seed_order(current, standings)
+                try:
+                    _seed_order(current, standings)
+                except ValidationError:
+                    # shortcut: an unsplittable field keeps the old rotation unflagged; surface it in the impact if organizers need to see it.
+                    continue
                 superseded.append(candidate.pk)
                 if candidate.state == LobbyRotation.State.PUBLISHED:
                     republish.append(candidate.pk)

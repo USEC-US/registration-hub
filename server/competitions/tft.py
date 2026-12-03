@@ -106,7 +106,7 @@ def rank_tft(
         carried = sum(p.points for p in mine.values() if p.carried)
         rows.append((key, entry_id, points, carried, firsts, top_fours, counts, placed))
 
-    rows.sort(key=lambda r: r[0])
+    rows.sort(key=lambda r: r[:2])  # entry_id breaks seed collisions from vacated seats
     return [TftStanding(r[1], rank, *r[2:]) for rank, r in enumerate(rows, start=1)]
 
 

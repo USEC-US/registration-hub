@@ -254,7 +254,15 @@ class TftLifecycleTests(TestCase):
             },
         )
         self.assertEqual(change.internal_reason, "Fill lobby")
-        self.assertEqual(change.public_data, {})
+        self.assertEqual(
+            change.public_data,
+            {
+                "kind": "tft_seat_moved",
+                "stage_id": draw.stage_id,
+                "from_lobby": 1,
+                "to_lobby": 2,
+            },
+        )
         rotation.refresh_from_db()
         self.assertEqual(rotation.source_fingerprint, fingerprint)
         self.assertIsNone(self._offered(draw))

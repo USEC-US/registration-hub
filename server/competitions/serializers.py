@@ -378,10 +378,16 @@ class PublicStageSerializer(serializers.Serializer):
         def lobby_row(lobby):
             seats = list(lobby.seats.all())
             entry_of = {seat.pk: seat.entry_id for seat in seats}
+            active = sum(seat.vacated_at is None for seat in seats)
+            # Only claim a missing top placement that holds for every game.
+            players = [
+                len(g.placements.all()) if g.recorded_at else active
+                for g in lobby.games.all()
+            ]
             return {
                 "number": lobby.number,
                 "size": lobby.size_at_generation,
-                "missing_top": 8 - sum(seat.vacated_at is None for seat in seats),
+                "missing_top": 8 - max(players, default=active),
                 "seats": [
                     {
                         "seed": seat.seed,
@@ -666,6 +672,8 @@ class PublicChangeSerializer(serializers.Serializer):
             "ordered_entries",
             "lobby_number",
             "game_number",
+            "from_lobby",
+            "to_lobby",
         }
         snapshot_fields = {
             "match_id",

@@ -188,6 +188,11 @@
 					first: change.first_game ?? '',
 					last: change.last_game ?? ''
 				});
+			case 'tft_seat_moved':
+				return m.bracket_tft_seat_moved({
+					from: change.from_lobby ?? '',
+					to: change.to_lobby ?? ''
+				});
 			case 'tft_game_corrected':
 				return m.bracket_tft_game_corrected({
 					game: change.game_number ?? '',
