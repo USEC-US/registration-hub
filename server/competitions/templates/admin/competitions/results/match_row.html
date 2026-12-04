@@ -1,7 +1,7 @@
 {% if row.editable %}<form id="cw-result-match-{{ row.id }}" class="cw-result-row" method="post" action="{{ row.save_url }}" hx-post="{{ row.save_url }}" hx-target="this" hx-swap="outerHTML">{% csrf_token %}
   <input type="hidden" name="entry_one" value="{{ row.sides.0.entry_id }}"><input type="hidden" name="entry_two" value="{{ row.sides.1.entry_id }}"><input type="hidden" name="series_length" value="{{ row.series_length }}">
 {% else %}<div id="cw-result-match-{{ row.id }}" class="cw-result-row">{% endif %}
-  <div class="cw-result-meta"><strong>{{ row.code }}</strong> · {{ row.round_label }}{% if row.group_name %} · Group {{ row.group_name }}{% endif %} · {{ row.series_label }}</div>
+  <div class="cw-result-meta"><strong title="{{ row.code }}">{{ row.short_code }}</strong> <span class="cw-muted">{{ row.round_label }}{% if row.group_name %} · Group {{ row.group_name }}{% endif %} · {{ row.series_label }}</span></div>
   <div class="cw-result-sides">
     <label class="cw-result-side"><span>{{ row.sides.0.label }}</span>{% if row.editable %}<input type="number" min="0" name="side_one_score" value="{{ typed.side_one_score|default:'' }}" aria-label="{{ row.sides.0.label }} score">{% endif %}</label>
     <label class="cw-result-side"><span>{{ row.sides.1.label }}</span>{% if row.editable %}<input type="number" min="0" name="side_two_score" value="{{ typed.side_two_score|default:'' }}" aria-label="{{ row.sides.1.label }} score">{% endif %}</label>

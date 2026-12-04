@@ -42,6 +42,7 @@ from .admin_workspace import (
     lifecycle_display,
     grand_final_policy_label,
     match_card,
+    place_double_elimination,
     reset_final_changes_display,
     result_summary,
     round_label,
@@ -425,6 +426,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             for item in entrants
         ]
         rounds_by_section = {}
+        section_grid = {}
         all_cards = []
         round_choices = []
         selected_round_id = None
@@ -527,12 +529,15 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                         "matches": cards,
                     }
                 )
+            if stage.format == Stage.Format.DOUBLE_ELIMINATION:
+                section_grid = place_double_elimination(rounds_by_section)
             if published:
                 primary_action = next(
                     (
                         {
                             "url": card["result_url"],
-                            "label": f"Enter result: {card['title']}",
+                            "label": f"Enter result · {card['short_code']}",
+                            "hint": card["title"],
                         }
                         for card in all_cards
                         if card["result_url"] and card["result_label"] == "Enter result"
@@ -838,6 +843,16 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 else None,
                 "selected_stage_id": selected_stage_id,
                 "stages": stages,
+                "stage_links": [
+                    {
+                        "stage": item,
+                        "url": workspace_url(
+                            competition.pk, selected_tab, stage_id=item.pk
+                        ),
+                        "current": stage is not None and item.pk == stage.pk,
+                    }
+                    for item in stages
+                ],
                 "plan_rows": plan_rows,
                 "plan_locked": plan_locked,
                 "plan_error": plan_error,
@@ -926,6 +941,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                     {
                         "kind": section,
                         "rounds": rounds_by_section[section],
+                        "grid": section_grid.get(section),
                     }
                     for section in Round.Section
                     if section in rounds_by_section

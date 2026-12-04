@@ -70,6 +70,7 @@ def match_rows(draw, user, *, only=None) -> list[dict]:
             {
                 "id": match.pk,
                 "code": match.code,
+                "short_code": card["short_code"],
                 "round_label": round_label(
                     match.round, last_round_number=last[match.round.section]
                 ),
