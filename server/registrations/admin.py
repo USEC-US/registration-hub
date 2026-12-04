@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
-from unfold.admin import ModelAdmin, StackedInline, TabularInline
+from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 
 from config.organizers import is_organizer_staff
@@ -20,7 +20,6 @@ from .models import (
     PaymentIntent,
     PaymentSettings,
     Registration,
-    RegistrationMember,
     RegistrationStatusEvent,
 )
 from .reservations import payment_state
@@ -40,24 +39,6 @@ class ImmutableInline:
 
     def has_delete_permission(self, request, obj=None):
         return False
-
-
-class RegistrationMemberInline(ImmutableInline, TabularInline):
-    model = RegistrationMember
-    verbose_name_plural = "Roster (captain marked)"
-    readonly_fields = (
-        "display_order",
-        "is_captain",
-        "roster_role",
-        "last_name_snapshot",
-        "first_name_snapshot",
-        "date_of_birth_snapshot",
-        "student_id_snapshot",
-        "user",
-        "gamer_tag_snapshot",
-        "school_snapshot",
-        "institution",
-    )
 
 
 @admin.display(description="Payment proof")
@@ -81,25 +62,9 @@ def payment_proof_preview(obj):
     )
 
 
-class PaymentAttemptInline(ImmutableInline, StackedInline):
-    model = PaymentAttempt
-    show_change_link = True
-    readonly_fields = (
-        "method",
-        "status",
-        "amount",
-        "currency",
-        payment_proof_preview,
-        "reference",
-        "reviewed_by",
-        "reviewed_at",
-        "review_note",
-        "created_at",
-    )
-
-
 class RegistrationStatusEventInline(ImmutableInline, TabularInline):
     model = RegistrationStatusEvent
+    collapsible = True
     readonly_fields = ("from_status", "to_status", "actor", "note", "created_at")
 
 
@@ -252,12 +217,8 @@ class ReviewFilter(admin.SimpleListFilter):
 @admin.register(Registration)
 class RegistrationAdmin(GuardedReadOnlyAdmin):
     list_display = (
-        "id",
-        "tournament_game",
-        "submitted_by",
         "team_name",
-        "team_tag",
-        "submitter_role",
+        "tournament_game",
         "responsible_name",
         "contact_phone_snapshot",
         "status",
@@ -288,23 +249,27 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         "members__student_id_snapshot",
         "members__school_snapshot",
     )
-    list_select_related = ("tournament_game", "submitted_by")
+    list_display_links = ("team_name",)
+    list_after_template = "admin/registrations/registration/row_links.html"
+    list_select_related = ("tournament_game",)
     fieldsets = (
         (
             "Registration",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "tournament_game",
                     "submitted_by",
                     "team_name",
                     "team_tag",
                     "status",
-                )
+                ),
             },
         ),
         (
             "Private contact",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "submitter_role",
                     "manager_name_snapshot",
@@ -312,27 +277,31 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                     "contact_facebook_snapshot",
                     "contact_email_snapshot",
                     "contact_discord_snapshot",
-                )
+                ),
             },
         ),
         (
             "Payment",
             {
+                "classes": ("collapse",),
                 "fields": (
                     "fee_amount_snapshot",
                     "fee_currency_snapshot",
                     "payment_due_at",
                     "payment_hold_minutes_snapshot",
-                )
+                ),
             },
         ),
-        ("Timestamps", {"fields": ("submitted_at", "created_at", "updated_at")}),
+        (
+            "Timestamps",
+            {
+                "classes": ("collapse",),
+                "fields": ("submitted_at", "created_at", "updated_at"),
+            },
+        ),
     )
-    inlines = (
-        RegistrationMemberInline,
-        PaymentAttemptInline,
-        RegistrationStatusEventInline,
-    )
+    inlines = (RegistrationStatusEventInline,)
+    change_form_before_template = "admin/registrations/registration/review_panel.html"
     actions = ("mark_under_review", "approve_selected", "reject_selected")
     actions_detail = ("start_review_detail", "approve_detail", "reject_detail")
 
@@ -340,8 +309,76 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         return (
             super()
             .get_queryset(request)
-            .prefetch_related("members", "payment_attempts")
+            .select_related(
+                "tournament_game__tournament", "tournament_game__game", "payment_intent"
+            )
+            .prefetch_related(
+                "members__institution", "members__user", "payment_attempts"
+            )
         )
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        registration = self.get_object(request, object_id)
+        if registration is not None and self.has_view_or_change_permission(
+            request, registration
+        ):
+            extra_context = {
+                **(extra_context or {}),
+                "review": self.review_panel(request, registration),
+            }
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def review_panel(self, request, registration):
+        payment = None
+        if registration.fee_amount_snapshot > 0:
+            visible = request.user.has_perm("registrations.view_paymentattempt")
+            attempt = (
+                max(
+                    registration.payment_attempts.all(),
+                    key=lambda item: (item.created_at, item.pk),
+                    default=None,
+                )
+                if visible
+                else None
+            )
+            try:
+                intent = registration.payment_intent
+            except PaymentIntent.DoesNotExist:
+                intent = None
+            payment = {
+                "fee": f"{registration.fee_amount_snapshot:,.0f}",
+                "currency": registration.fee_currency_snapshot,
+                "visible": visible,
+                "attempt": attempt,
+                "proof": payment_proof_preview(attempt) if attempt else "",
+                "transfer_content": (
+                    intent.transfer_content
+                    if visible
+                    and intent
+                    and request.user.has_perm("registrations.view_paymentintent")
+                    else ""
+                ),
+                "record_url": (
+                    reverse(
+                        "admin:registrations_paymentattempt_change", args=[attempt.pk]
+                    )
+                    if attempt
+                    else None
+                ),
+            }
+        return {
+            # Same rule the roster inline had: its own view permission.
+            "members": (
+                registration.members.all()
+                if request.user.has_perm("registrations.view_registrationmember")
+                else None
+            ),
+            "responsible": (
+                f"{registration.get_submitter_role_display()} "
+                f"{self.responsible_name(registration)}"
+            ).strip(),
+            "payment": payment,
+        }
 
     @staticmethod
     def _approval_needs_payment(registration):
