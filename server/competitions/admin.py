@@ -21,7 +21,9 @@ from tournaments.admin import OrganizerStaffAdmin
 from tournaments.models import TournamentGame
 
 from .admin_results import (
+    RowChanged,
     active_seats,
+    check_match_row,
     check_tft_row,
     load_match,
     match_rows,
@@ -1268,6 +1270,18 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         form = ResultRowForm(request.POST)
         if not form.is_valid():
             errors = [e for field in form.errors.values() for e in field]
+            shown = form.cleaned_data
+            if {"entry_one", "entry_two", "series_length"} <= shown.keys():
+                # A changed pairing outranks typing errors: the organizer must look again.
+                try:
+                    check_match_row(
+                        actor=request.user,
+                        match_id=match.pk,
+                        entry_ids=(shown["entry_one"], shown["entry_two"]),
+                        series_length=shown["series_length"],
+                    )
+                except RowChanged as changed:
+                    errors = changed.messages
             return self._results_match_row(request, draw, match.pk, errors)
         data = form.cleaned_data
         try:

@@ -299,6 +299,12 @@ def _guard_match(match, actor, entry_ids, series_length):
         raise RowChanged(f"This match is now {rule}. Check the result and save again.")
 
 
+def check_match_row(*, actor, match_id: int, entry_ids, series_length: int) -> Match:
+    match = load_match(match_id)
+    _guard_match(match, actor, entry_ids, series_length)
+    return match
+
+
 def record_match_row(
     *,
     actor,
@@ -312,8 +318,12 @@ def record_match_row(
 ) -> Match:
     """Record against the current revision once the row's pairing still holds."""
     for attempt in range(2):
-        match = load_match(match_id)
-        _guard_match(match, actor, entry_ids, series_length)
+        match = check_match_row(
+            actor=actor,
+            match_id=match_id,
+            entry_ids=entry_ids,
+            series_length=series_length,
+        )
         competition = match.round.draw.stage.competition
         try:
             return finalize_match(

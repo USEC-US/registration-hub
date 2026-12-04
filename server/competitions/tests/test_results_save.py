@@ -136,6 +136,15 @@ class ResultsSaveTests(TestCase):
         first.refresh_from_db()
         self.assertEqual(first.status, Match.Status.PENDING)
 
+    def test_changed_pairing_wins_over_form_errors(self):
+        competition, draw = self._bracket(4)
+        first, second = self._first_round(draw)
+        stranger = second.slots.get(position=1).resolved_entry_id
+        response = self._post(competition, first, entry_two=stranger, side_one_score=2)
+        self.assertContains(response, "This match is now")
+        self.assertNotContains(response, "Enter both scores.")
+        self.assertContains(response, 'value="2"')
+
     def test_changed_series_rule_is_refused(self):
         competition, draw = self._bracket(4)
         match = self._first_round(draw)[0]
