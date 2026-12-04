@@ -436,6 +436,8 @@ class RegistrationDecisionUiTests(TestCase):
         self.assertContains(detail, "Nguyen Manager")
 
     def test_payment_proof_is_visible_in_authorized_admin_detail(self):
+        self.registration.fee_amount_snapshot = "50000.00"
+        self.registration.save(update_fields=("fee_amount_snapshot",))
         attempt = PaymentAttempt.objects.create(
             registration=self.registration,
             method=PaymentAttempt.Method.MANUAL_PROOF,
