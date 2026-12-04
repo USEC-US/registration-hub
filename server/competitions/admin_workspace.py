@@ -75,6 +75,36 @@ def round_label(round_, *, last_round_number):
     )
 
 
+def place_double_elimination(rounds_by_section):
+    """Give each round a grid column: an upper round sits above the lower round
+    its losers drop into, so the upper and lower finals line up; finals follow."""
+    drops = {}
+    for column, round_ in enumerate(rounds_by_section.get("LOWER", []), 1):
+        round_["column"] = column
+        for card in round_["matches"]:
+            for slot in card["slots"]:
+                if slot["source_outcome"] == "LOSER":
+                    drops[slot["source_match_id"]] = column
+    column = 0
+    for round_ in rounds_by_section.get("UPPER", []):
+        drop = max((drops.get(card["id"], 0) for card in round_["matches"]), default=0)
+        column = max(column + 1, drop)
+        round_["column"] = column
+    width = max(
+        (r["column"] for s in ("UPPER", "LOWER") for r in rounds_by_section.get(s, [])),
+        default=0,
+    )
+    finals = rounds_by_section.get("FINALS", [])
+    for column, round_ in enumerate(finals, 1):
+        round_["column"] = column
+    # Section placement on the shared grid: (first column, column count).
+    return {
+        "UPPER": (1, width),
+        "LOWER": (1, width),
+        "FINALS": (width + 1, len(finals)),
+    }
+
+
 def _published(match):
     return (
         match.round.draw.state == StageDraw.State.PUBLISHED
@@ -144,13 +174,23 @@ def match_card(match, user):
         status = "Completed"
     elif match.status == Match.Status.CONDITIONAL:
         status = "Reserved final"
+    # Codes are "<stage name>-M<n>"; inside a stage's own bracket the suffix is enough.
+    short_code = match.code.rsplit("-", 1)[-1]
     return {
         "id": match.pk,
         "code": match.code,
+        "short_code": short_code,
         "title": " vs ".join(slot_label(slot) for slot in slots),
+        "automatic": automatic,
         "slots": [
             {
                 "label": slot_label(slot),
+                "bracket_label": f"{slot.get_source_outcome_display()} of {slot.source_match.code.rsplit('-', 1)[-1]}"
+                if slot.source_match_id
+                and not (slot.resolved_entry_id or slot.entry_id)
+                and not (slot.is_resolved or slot.is_empty)
+                else slot_label(slot),
+                "placeholder": not (slot.resolved_entry_id or slot.entry_id),
                 "position": slot.position,
                 "source_match_id": slot.source_match_id,
                 "source_outcome": slot.source_outcome,

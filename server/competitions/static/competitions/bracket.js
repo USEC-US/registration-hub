@@ -12,75 +12,41 @@ document.querySelectorAll('.cw-bracket').forEach((bracket) => {
       match,
     ]),
   );
+  // Loser drops are named in their slot ("Loser of M5"), not drawn.
   const routes = Array.from(
-    bracket.querySelectorAll('[data-source-match]'),
+    bracket.querySelectorAll('[data-source-outcome="WINNER"]'),
   ).flatMap((slot) => {
     const source = matches.get(slot.dataset.sourceMatch);
     if (!source) return [];
     const target = slot.closest('[data-match-id]');
-    const sourceSection = source.closest('[data-section]');
-    const targetSection = target.closest('[data-section]');
     const path = document.createElementNS(namespace, 'path');
     path.dataset.source = source.dataset.matchId;
     path.dataset.match = target.dataset.matchId;
     path.dataset.position = slot.dataset.position;
     path.dataset.outcome = slot.dataset.sourceOutcome;
+    path.classList.toggle('is-auto', source.classList.contains('cw-match-auto'));
+    path.classList.toggle('is-decided', !!source.querySelector('.cw-slot-winner'));
     svg.append(path);
-    return [{ source, target, slot, sourceSection, targetSection, path }];
+    return [{ source, slot, path }];
   });
-  const drops = routes.filter(
-    (route) =>
-      route.sourceSection.dataset.section === 'UPPER' &&
-      route.targetSection.dataset.section === 'LOWER',
-  );
 
   function draw() {
     const origin = bracket.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(bracket).columnGap);
+    const gap = parseFloat(getComputedStyle(bracket).columnGap) || 0;
     svg.setAttribute('width', origin.width);
     svg.setAttribute('height', origin.height);
     svg.setAttribute('viewBox', `0 0 ${origin.width} ${origin.height}`);
-    routes.forEach(
-      ({ source, target, slot, sourceSection, targetSection, path }) => {
-        const sourceBox = source.getBoundingClientRect();
-        const sourceSlots = source
-          .querySelector('.cw-slots')
-          .getBoundingClientRect();
-        const targetBox = target.getBoundingClientRect();
-        const slotBox = slot.getBoundingClientRect();
-        const startX = sourceBox.right - origin.left;
-        const startY =
-          sourceSlots.top +
-          sourceSlots.height / 2 -
-          origin.top +
-          (path.dataset.outcome === 'LOSER' ? 6 : -6);
-        const endX = targetBox.left - origin.left;
-        const endY = slotBox.top + slotBox.height / 2 - origin.top;
-        const drop = drops.findIndex((route) => route.path === path);
-        if (drop !== -1) {
-          // Loser routes cross the gap between brackets, outside cards and headings.
-          const lane = (drop + 1) / (drops.length + 1);
-          const upperBottom =
-            sourceSection.getBoundingClientRect().bottom - origin.top;
-          const lowerTop =
-            targetSection.getBoundingClientRect().top - origin.top;
-          const bridgeY = upperBottom + (lowerTop - upperBottom) * lane;
-          const exitX = startX + gap * lane;
-          const entryX = endX - gap * lane;
-          path.setAttribute(
-            'd',
-            `M ${startX} ${startY} H ${exitX} V ${bridgeY} H ${entryX} V ${endY} H ${endX}`,
-          );
-        } else {
-          const turnX =
-            endX - gap * (path.dataset.outcome === 'LOSER' ? 0.7 : 0.3);
-          path.setAttribute(
-            'd',
-            `M ${startX} ${startY} H ${turnX} V ${endY} H ${endX}`,
-          );
-        }
-      },
-    );
+    routes.forEach(({ source, slot, path }) => {
+      const sourceSlots = source.querySelector('.cw-slots').getBoundingClientRect();
+      const slotBox = slot.getBoundingClientRect();
+      const startX = source.getBoundingClientRect().right - origin.left;
+      const startY = sourceSlots.top + sourceSlots.height / 2 - origin.top;
+      const endX = slotBox.left - origin.left;
+      const endY = slotBox.top + slotBox.height / 2 - origin.top;
+      // Turn in the gap just before the target, so routes that skip a column run straight.
+      const turnX = endX - gap / 2;
+      path.setAttribute('d', `M ${startX} ${startY} H ${turnX} V ${endY} H ${endX}`);
+    });
   }
 
   let frame;
@@ -92,4 +58,24 @@ document.querySelectorAll('.cw-bracket').forEach((bracket) => {
   bracket
     .querySelectorAll('.cw-match, .cw-round-heading')
     .forEach((element) => observer.observe(element));
+
+  // Pointing at a match marks the matches its entrants come from.
+  let marked = [];
+  function mark(match) {
+    marked.forEach((element) => element.classList.remove('is-source'));
+    marked = match
+      ? Array.from(match.querySelectorAll('[data-source-match]'), (slot) =>
+          matches.get(slot.dataset.sourceMatch),
+        ).filter(Boolean)
+      : [];
+    marked.forEach((element) => element.classList.add('is-source'));
+  }
+  bracket.addEventListener('pointerover', (event) =>
+    mark(event.target.closest('[data-match-id]')),
+  );
+  bracket.addEventListener('pointerleave', () => mark(null));
+  bracket.addEventListener('focusin', (event) =>
+    mark(event.target.closest('[data-match-id]')),
+  );
+  bracket.addEventListener('focusout', () => mark(null));
 });

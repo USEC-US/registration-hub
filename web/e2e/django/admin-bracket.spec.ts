@@ -1,5 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { PublicCompetition, PublicCompetitionChange } from '../../src/lib/api/types';
+
+const stageLinks = (page: Page) =>
+	page.getByRole('navigation', { name: 'Stages' }).getByRole('link');
+
+async function currentStageId(page: Page) {
+	const href = await page
+		.getByRole('navigation', { name: 'Stages' })
+		.locator('[aria-current="page"]')
+		.getAttribute('href');
+	return new URL(href!, page.url()).searchParams.get('stage')!;
+}
 
 test('double brackets place the lower bracket below the upper bracket and finals on the right', async ({
 	page
@@ -31,10 +42,11 @@ test('double brackets place the lower bracket below the upper bracket and finals
 				`http://127.0.0.1:8015/api/tournament-games/${division.id}/competition/`
 			)
 		).json();
+		// Only winner routes are drawn; loser drops are named in their slot.
 		const routes = competition.stages[0].rounds.flatMap((round) =>
 			round.matches.flatMap((match) =>
 				match.slots
-					.filter((slot) => slot.source_match_id)
+					.filter((slot) => slot.source_match_id && slot.source_outcome === 'WINNER')
 					.map((slot) => ({
 						match: String(match.id),
 						source: String(slot.source_match_id),
@@ -490,7 +502,7 @@ test('multi-stage organizers lock groups, publish a saved draw and retire played
 	for (let i = 1; i <= 4; i++)
 		await page.getByLabel(`Tiebreaker ${i}:`, { exact: true }).selectOption('');
 	await page.getByRole('button', { name: 'Save setup', exact: true }).click();
-	const groupStageId = await page.getByLabel('Stage', { exact: true }).inputValue();
+	const groupStageId = await currentStageId(page);
 	await page.goto(`${workspace}?tab=setup&stage=${groupStageId}`);
 	await expect(page.getByRole('link', { name: 'Advancement rules', exact: true })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Edit stage', exact: true }).click();
@@ -503,13 +515,13 @@ test('multi-stage organizers lock groups, publish a saved draw and retire played
 	await expect(page.getByLabel('Entrants advancing to the next stage')).toHaveValue('');
 	await page.getByLabel('Games per match:', { exact: true }).fill('1');
 	await page.getByRole('button', { name: 'Save setup', exact: true }).click();
-	await expect(page.getByLabel('Stage', { exact: true }).locator('option')).toHaveCount(2);
-	const options = await page
-		.getByLabel('Stage', { exact: true })
-		.locator('option')
-		.evaluateAll((items) =>
-			items.map((item) => ({ id: (item as HTMLOptionElement).value, text: item.textContent }))
-		);
+	await expect(stageLinks(page)).toHaveCount(2);
+	const options = await stageLinks(page).evaluateAll((items) =>
+		items.map((item) => ({
+			id: new URL((item as HTMLAnchorElement).href).searchParams.get('stage')!,
+			text: item.textContent
+		}))
+	);
 	const playoffStageId = options.find((item) => item.text?.includes('Playoffs'))!.id;
 	await page.goto(`${workspace}?tab=setup&stage=${groupStageId}`);
 	await page.getByRole('link', { name: /Continue\s*:\s*Choose entrants/ }).click();
@@ -682,7 +694,7 @@ for (const scenario of [
 				await page.locator(`[name="tiebreak_${index}"]`).selectOption('');
 		}
 		await page.getByRole('button', { name: 'Save setup', exact: true }).click();
-		const sourceId = await page.getByLabel('Stage', { exact: true }).inputValue();
+		const sourceId = await currentStageId(page);
 		if (scenario.threshold) {
 			await page.goto(`${workspace}?tab=setup&stage=${sourceId}`);
 			await page.getByRole('link', { name: 'Add stage', exact: true }).click();
@@ -701,13 +713,10 @@ for (const scenario of [
 		await page.getByLabel('Stage name').fill('Playoffs');
 		await page.getByLabel('Games per match:', { exact: true }).fill('1');
 		await page.getByRole('button', { name: 'Save setup', exact: true }).click();
-		await expect(page.getByLabel('Stage', { exact: true }).locator('option')).toHaveCount(
-			scenario.threshold ? 3 : 2
+		await expect(stageLinks(page)).toHaveCount(scenario.threshold ? 3 : 2);
+		const stageIds = await stageLinks(page).evaluateAll((links) =>
+			links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get('stage')!)
 		);
-		const stageIds = await page
-			.getByLabel('Stage', { exact: true })
-			.locator('option')
-			.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
 		await page.goto(`${workspace}?tab=setup&stage=${sourceId}`);
 		await page.getByRole('link', { name: /Continue\s*:\s*Choose entrants/ }).click();
 		for (let index = 1; index <= scenario.count; index++)

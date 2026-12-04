@@ -37,21 +37,22 @@
     </div>
   </div>
   {% for rotation in tft_display.rotations %}
-    <details class="cw-panel"{% if forloop.last %} open{% endif %}>
+    <details class="cw-rotation"{% if forloop.last %} open{% endif %}>
       <summary>Rotation {{ rotation.number }} · games {{ rotation.games.0 }}–{{ rotation.games.1 }} <span class="cw-badge{% if rotation.state == 'DRAFT' %} cw-badge-warning{% endif %}">{% if rotation.state == 'DRAFT' %}Private preview{% else %}Published{% endif %}</span></summary>
       {% if rotation.stale %}<p class="cw-notice cw-notice-warning" role="alert">Standings changed since this rotation was drawn; regenerate it.</p>{% endif %}
-      <div class="cw-round-matches">
+      <div class="cw-lobbies">
         {% for lobby in rotation.lobbies %}
-          <article class="cw-match" aria-label="Lobby {{ lobby.number }}">
-            <header class="cw-match-heading"><strong>Lobby {{ lobby.number }}</strong><span class="cw-badge">{{ lobby.active }} player{{ lobby.active|pluralize }}</span></header>
-            <ol class="cw-slots">{% for seat in lobby.seats %}<li class="cw-slot"><span class="cw-slot-seed" title="Rotation seed">{{ seat.seed }}</span><span class="cw-slot-name">{{ seat.name }}{% if seat.vacated %} (vacated){% endif %}{% if seat.moved %} (moved in){% endif %}</span></li>{% endfor %}</ol>
-            {% if lobby.move %}<p class="cw-match-note">{{ lobby.move.name }} (seed {{ lobby.move.seed }}) can move here from lobby {{ lobby.move.from_lobby }}.</p><a class="cw-button" href="{{ lobby.move.url }}">Move a player here<span class="cw-sr-only"> to lobby {{ lobby.number }}</span></a>{% endif %}
-            <ul>
+          <article class="cw-lobby" aria-label="Lobby {{ lobby.number }}">
+            <header class="cw-lobby-heading"><h3>Lobby {{ lobby.number }}</h3><span class="cw-muted">{{ lobby.active }} player{{ lobby.active|pluralize }}</span></header>
+            <ol class="cw-slots">{% for seat in lobby.seats %}<li class="cw-slot{% if seat.vacated %} cw-slot-placeholder{% endif %}"><span class="cw-slot-seed" title="Rotation seed">{{ seat.seed }}</span><span class="cw-slot-name">{{ seat.name }}{% if seat.vacated %} (vacated){% endif %}{% if seat.moved %} (moved in){% endif %}</span></li>{% endfor %}</ol>
+            {% if lobby.move %}<div class="cw-lobby-move"><p class="cw-muted">{{ lobby.move.name }} (seed {{ lobby.move.seed }}) can move here from lobby {{ lobby.move.from_lobby }}.</p><a class="cw-button" href="{{ lobby.move.url }}">Move a player here<span class="cw-sr-only"> to lobby {{ lobby.number }}</span></a></div>{% endif %}
+            <ul class="cw-lobby-games">
               {% for game in lobby.games %}
-                <li>Game {{ game.number }} — {% if game.recorded %}Recorded
-                  <ol>{% for place in game.placements %}<li>{{ place.name }}: in-game {{ place.in_game }}, recorded {{ place.recorded }}, {{ place.points }} pts</li>{% endfor %}</ol>
-                  {% if game.correct_url %}<a href="{{ game.correct_url }}">Correct game<span class="cw-sr-only"> {{ game.number }} in lobby {{ lobby.number }}</span></a>{% endif %}
-                {% else %}Not played{% if game.record_url %} <a class="cw-button cw-button-primary" href="{{ game.record_url }}">Record game<span class="cw-sr-only"> {{ game.number }} in lobby {{ lobby.number }}</span></a>{% endif %}{% endif %}
+                <li>
+                  <div class="cw-lobby-game"><strong>Game {{ game.number }}</strong><span class="cw-muted">{% if game.recorded %}Recorded{% else %}Not played{% endif %}</span>
+                    {% if game.recorded and game.correct_url %}<a href="{{ game.correct_url }}">Correct game<span class="cw-sr-only"> {{ game.number }} in lobby {{ lobby.number }}</span></a>{% elif not game.recorded and game.record_url %}<a class="cw-button cw-button-primary" href="{{ game.record_url }}">Record game<span class="cw-sr-only"> {{ game.number }} in lobby {{ lobby.number }}</span></a>{% endif %}
+                  </div>
+                  {% if game.recorded %}<ol class="cw-lobby-placements">{% for place in game.placements %}<li>{{ place.name }}: in-game {{ place.in_game }}, recorded {{ place.recorded }}, {{ place.points }} pts</li>{% endfor %}</ol>{% endif %}
                 </li>
               {% endfor %}
             </ul>

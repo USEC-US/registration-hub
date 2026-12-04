@@ -56,8 +56,10 @@ test('organizer runs a TFT qualifier, re-seed, handoff, final and correction; sp
 	await recordOpenGames(page, 2);
 
 	// Handoff: the top 8 are saved as the final's random draw, then published.
-	await page.getByLabel('Stage', { exact: true }).selectOption({ label: '2. Final' });
-	await page.getByRole('button', { name: 'View stage' }).click();
+	await page
+		.getByRole('navigation', { name: 'Stages' })
+		.getByRole('link', { name: /Final/ })
+		.click();
 	await page
 		.getByRole('link', { name: /Generate next stage draw/ })
 		.first()
