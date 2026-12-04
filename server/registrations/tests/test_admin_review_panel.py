@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Group, Permission
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -217,4 +217,29 @@ class RegistrationReviewPanelTests(TestCase):
             all(
                 "collapse" in options["classes"] for _, options in model_admin.fieldsets
             )
+        )
+
+    def test_list_keeps_review_columns_only(self):
+        request = RequestFactory().get("/admin/")
+        request.user = self.actor
+
+        columns = [
+            getattr(column, "__name__", column)
+            for column in RegistrationAdmin(Registration, AdminSite()).get_list_display(
+                request
+            )
+        ]
+
+        self.assertEqual(
+            columns,
+            [
+                "id",
+                "tournament_game",
+                "team_name",
+                "responsible_name",
+                "contact_phone_snapshot",
+                "status",
+                "submitted_at",
+                "decision_links",
+            ],
         )

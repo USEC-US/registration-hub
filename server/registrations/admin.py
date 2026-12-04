@@ -219,10 +219,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
     list_display = (
         "id",
         "tournament_game",
-        "submitted_by",
         "team_name",
-        "team_tag",
-        "submitter_role",
         "responsible_name",
         "contact_phone_snapshot",
         "status",
@@ -253,7 +250,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         "members__student_id_snapshot",
         "members__school_snapshot",
     )
-    list_select_related = ("tournament_game", "submitted_by")
+    list_select_related = ("tournament_game",)
     fieldsets = (
         (
             "Registration",
