@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import F
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.tests.factories import create_account
 from competitions.commands import finalize_match
@@ -144,6 +145,17 @@ class ResultsSaveTests(TestCase):
         self.assertContains(response, "This match is now")
         self.assertNotContains(response, "Enter both scores.")
         self.assertContains(response, 'value="2"')
+
+    def test_save_after_competition_ended_is_refused(self):
+        competition, draw = self._bracket(4)
+        match = self._first_round(draw)[0]
+        Competition.objects.filter(pk=competition.pk).update(
+            ended_at=timezone.now(), ended_stage=draw.stage
+        )
+        response = self._post(competition, match, side_one_score=2, side_two_score=0)
+        self.assertContains(response, "Reopen the competition before making changes.")
+        match.refresh_from_db()
+        self.assertEqual(match.status, Match.Status.PENDING)
 
     def test_changed_series_rule_is_refused(self):
         competition, draw = self._bracket(4)
@@ -286,6 +298,17 @@ class ResultsTftSaveTests(TftPostMixin, TestCase):
         )
         self.assertContains(response, "Players in this lobby changed")
         self.assertContains(response, 'name="seat_%d"' % seats[7].pk)
+        game.refresh_from_db()
+        self.assertIsNone(game.recorded_at)
+
+    def test_save_after_competition_ended_is_refused(self):
+        draw = self._published(16)
+        game = self._game(draw, 1)
+        Competition.objects.filter(pk=self.competition.pk).update(
+            ended_at=timezone.now(), ended_stage=draw.stage
+        )
+        response = self._post_game(game, range(1, 9))
+        self.assertContains(response, "Reopen the competition before making changes.")
         game.refresh_from_db()
         self.assertIsNone(game.recorded_at)
 
