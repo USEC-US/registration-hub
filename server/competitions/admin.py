@@ -237,7 +237,6 @@ def _action_response(request, *, title, form, opts, change_url, extra=None):
 @admin.register(Competition)
 class CompetitionAdmin(OrganizerStaffAdmin):
     list_display = ("competition_name", "stage_status", "updated_at")
-    change_list_template = "admin/competitions/change_list.html"
     search_fields = (
         "tournament_game__tournament__name",
         "tournament_game__game__name",
