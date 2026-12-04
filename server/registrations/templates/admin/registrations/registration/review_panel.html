@@ -11,6 +11,7 @@
             <p>{{ review.responsible|default:"—" }} · {{ original.contact_phone_snapshot|default:"—" }}</p>
         </div>
         <div class="grid gap-6 lg:grid-cols-3">
+            {% if review.members is not None %}
             {% component "unfold/components/card.html" with title="Roster" class="lg:col-span-2" %}
                 <ol class="flex flex-col divide-y divide-base-200 dark:divide-base-800">
                     {% for member in review.members %}
@@ -20,7 +21,7 @@
                                 <span class="font-normal text-base-500">· {{ member.date_of_birth_snapshot|date:"d/m/Y"|default:"—" }} · ID {{ member.student_id_snapshot|default:"—" }}</span>
                             </div>
                             <div class="text-base-500">
-                                {{ member.institution.label|default:member.school_snapshot|default:"—" }} · {{ member.gamer_tag_snapshot }} · {{ member.get_roster_role_display }}
+                                {{ member.institution.label|default:member.school_snapshot|default:"—" }} · {{ member.gamer_tag_snapshot }} · {{ member.get_roster_role_display }}{% if member.user %} · account {{ member.user }}{% endif %}
                             </div>
                         </li>
                     {% empty %}
@@ -28,6 +29,7 @@
                     {% endfor %}
                 </ol>
             {% endcomponent %}
+            {% endif %}
             {% component "unfold/components/card.html" with title="Payment" %}
                 {% with payment=review.payment %}
                     {% if not payment %}

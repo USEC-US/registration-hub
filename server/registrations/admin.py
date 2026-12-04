@@ -311,7 +311,9 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             .select_related(
                 "tournament_game__tournament", "tournament_game__game", "payment_intent"
             )
-            .prefetch_related("members__institution", "payment_attempts")
+            .prefetch_related(
+                "members__institution", "members__user", "payment_attempts"
+            )
         )
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
@@ -349,7 +351,11 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                 "attempt": attempt,
                 "proof": payment_proof_preview(attempt) if attempt else "",
                 "transfer_content": (
-                    intent.transfer_content if visible and intent else ""
+                    intent.transfer_content
+                    if visible
+                    and intent
+                    and request.user.has_perm("registrations.view_paymentintent")
+                    else ""
                 ),
                 "record_url": (
                     reverse(
@@ -360,7 +366,12 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                 ),
             }
         return {
-            "members": registration.members.all(),
+            # Same rule the roster inline had: its own view permission.
+            "members": (
+                registration.members.all()
+                if request.user.has_perm("registrations.view_registrationmember")
+                else None
+            ),
             "responsible": (
                 f"{registration.get_submitter_role_display()} "
                 f"{self.responsible_name(registration)}"

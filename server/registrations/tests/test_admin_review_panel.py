@@ -39,7 +39,9 @@ class RegistrationReviewPanelTests(TestCase):
             is_staff=True,
         )
         self.group = Group.objects.create(name="Organizers")
-        self.grant("view_registration", "change_registration")
+        self.grant(
+            "view_registration", "change_registration", "view_registrationmember"
+        )
         self.actor.groups.add(self.group)
         division = TournamentGame.objects.create(
             tournament=Tournament.objects.create(name="Autumn", slug="autumn"),
@@ -131,8 +133,33 @@ class RegistrationReviewPanelTests(TestCase):
         ):
             self.assertContains(detail, text)
 
-    def test_panel_shows_newest_payment_attempt_to_payment_viewers(self):
+    def test_panel_shows_claimed_account(self):
+        self.add_member(1, user=create_account(email="claimed@example.com"))
+
+        self.assertContains(self.client.get(self.change_url), "claimed@example.com")
+
+    def test_roster_needs_roster_view_permission(self):
+        self.group.permissions.remove(
+            Permission.objects.get(codename="view_registrationmember")
+        )
+        self.add_member(1, last_name_snapshot="Nguyen", student_id_snapshot="21120001")
+
+        detail = self.client.get(self.change_url)
+
+        self.assertContains(detail, 'id="registration-review"')
+        self.assertNotContains(detail, "21120001")
+
+    def test_transfer_content_needs_payment_reference_permission(self):
         self.grant("view_paymentattempt")
+        _, newer = self.add_payment()
+
+        detail = self.client.get(self.change_url)
+
+        self.assertContains(detail, f'<img src="{newer.proof_file.url}"')
+        self.assertNotContains(detail, "USEC ALP 123")
+
+    def test_panel_shows_newest_payment_attempt_to_payment_viewers(self):
+        self.grant("view_paymentattempt", "view_paymentintent")
         older, newer = self.add_payment()
 
         detail = self.client.get(self.change_url)
