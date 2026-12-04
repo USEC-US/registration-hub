@@ -196,3 +196,16 @@
 
 .cw-table caption { text-align: left; padding-block: .5rem; }
 .cw-table th[scope="row"] { text-align: left; font-weight: 600; }
+.cw-results-pending { display: grid; gap: .75rem; margin-top: 1rem; }
+.cw-result-row { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(16rem, 2fr) auto; align-items: center; gap: .75rem 1rem; border: 1px solid var(--cw-border); border-radius: .625rem; background: var(--cw-surface); padding: .75rem 1rem; }
+.cw-result-meta { font-size: .8125rem; }
+.cw-result-sides { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.cw-result-side { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cw-result-side input { width: 4.5rem; padding: .375rem .5rem; border: 1px solid var(--cw-border); border-radius: .375rem; background: var(--cw-surface); color: var(--cw-text); }
+.cw-result-actions { display: flex; align-items: center; gap: .5rem; }
+.cw-result-actions select { padding: .375rem .5rem; border: 1px solid var(--cw-border); border-radius: .375rem; background: var(--cw-surface); color: var(--cw-text); }
+.cw-result-seats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem 1rem; }
+.cw-result-row > p, .cw-result-error { grid-column: 1 / -1; }
+.cw-result-error { color: #b91c1c; }
+.cw-result-recorded { opacity: .85; }
+.cw-results-recorded { display: grid; gap: .375rem; font-size: .8125rem; }

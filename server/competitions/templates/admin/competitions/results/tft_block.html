@@ -1,0 +1,11 @@
+{% if block.editable %}<form id="cw-result-game-{{ block.game_id }}" class="cw-result-row" method="post" action="{{ block.save_url }}" hx-post="{{ block.save_url }}" hx-target="this" hx-swap="outerHTML">{% csrf_token %}
+  <input type="hidden" name="seats" value="{{ block.seat_ids }}">
+{% else %}<div id="cw-result-game-{{ block.game_id }}" class="cw-result-row">{% endif %}
+  <div class="cw-result-meta"><strong>Lobby {{ block.lobby_number }} · Game {{ block.game_number }}</strong> · {{ block.seats|length }} players · type each in-game placement, 1 to {{ block.seats|length }}</div>
+  {% if block.shift %}<p class="cw-muted">Recorded placement is in-game placement + {{ block.shift }}.</p>{% endif %}
+  <ol class="cw-result-seats">
+    {% for seat in block.seats %}<li><label class="cw-result-side"><span>Seed {{ seat.seed }} · {{ seat.name }}</span>{% if block.editable %}<input type="number" min="1" max="{{ block.seats|length }}" name="seat_{{ seat.id }}" value="{{ seat.value|default:'' }}" aria-label="{{ seat.name }} placement">{% endif %}</label></li>{% endfor %}
+  </ol>
+  {% if block.editable %}<div class="cw-result-actions"><button type="submit" class="cw-button cw-button-primary">Save</button></div>{% endif %}
+  {% for error in errors %}<p role="alert" class="cw-result-error">{{ error }}</p>{% endfor %}
+{% if block.editable %}</form>{% else %}</div>{% endif %}

@@ -75,16 +75,21 @@ def round_label(round_, *, last_round_number):
     )
 
 
-def match_card(match, user):
-    slots = list(match.slots.all())
-    published = (
+def _published(match):
+    return (
         match.round.draw.state == StageDraw.State.PUBLISHED
         and match.round.state == Round.State.PUBLISHED
     )
-    ready = len(slots) == 2 and all(
+
+
+def _ready(slots):
+    return len(slots) == 2 and all(
         slot.is_resolved and slot.resolved_entry_id for slot in slots
     )
-    historical = (
+
+
+def _historical(match):
+    return (
         match.round.draw.stage.competition.ended_at is not None
         or match.round.state == Round.State.SUPERSEDED
         or match.round.draw.state == StageDraw.State.SUPERSEDED
@@ -93,6 +98,23 @@ def match_card(match, user):
             and match.round.tie_resolution.state == "SUPERSEDED"
         )
     )
+
+
+def recordable(match):
+    """A result can be entered for this match now."""
+    return (
+        _published(match)
+        and not _historical(match)
+        and _ready(list(match.slots.all()))
+        and match.status in (Match.Status.PENDING, Match.Status.LIVE)
+    )
+
+
+def match_card(match, user):
+    slots = list(match.slots.all())
+    published = _published(match)
+    ready = _ready(slots)
+    historical = _historical(match)
     can_operate = (
         user.has_perm("competitions.change_match") and published and not historical
     )
@@ -103,11 +125,7 @@ def match_card(match, user):
     )
     result_url = None
     result_label = "Enter result"
-    if (
-        can_operate
-        and ready
-        and match.status in (Match.Status.PENDING, Match.Status.LIVE)
-    ):
+    if user.has_perm("competitions.change_match") and recordable(match):
         result_url = reverse(
             "admin:competitions_match_finalize_detail", args=[match.pk]
         )

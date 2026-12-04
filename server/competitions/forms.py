@@ -867,6 +867,37 @@ class ResultForm(ProgressForm):
         )
 
 
+class ResultRowForm(forms.Form):
+    """One Results-tab row; the hidden fields are what the organizer saw."""
+
+    RESULTS = {
+        "PLAYED": (Match.Outcome.PLAYED, None),
+        "FORFEIT_1": (Match.Outcome.FORFEIT, 1),
+        "FORFEIT_2": (Match.Outcome.FORFEIT, 2),
+        "DOUBLE_FORFEIT": (Match.Outcome.DOUBLE_FORFEIT, None),
+    }
+
+    entry_one = forms.IntegerField(widget=forms.HiddenInput)
+    entry_two = forms.IntegerField(widget=forms.HiddenInput)
+    series_length = forms.IntegerField(widget=forms.HiddenInput)
+    side_one_score = forms.IntegerField(required=False, min_value=0)
+    side_two_score = forms.IntegerField(required=False, min_value=0)
+    result = forms.ChoiceField(choices=[(key, key) for key in RESULTS])
+
+    def clean(self):
+        cleaned = super().clean()
+        result = cleaned.get("result")
+        if result is None:
+            return cleaned
+        cleaned["outcome"], cleaned["winner_position"] = self.RESULTS[result]
+        if result == "PLAYED" and (
+            cleaned.get("side_one_score") is None
+            or cleaned.get("side_two_score") is None
+        ):
+            raise forms.ValidationError("Enter both scores.")
+        return cleaned
+
+
 class CorrectionReasonForm(forms.Form):
     internal_reason = forms.CharField(
         label="Reason for correction",

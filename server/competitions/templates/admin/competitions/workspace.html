@@ -149,6 +149,8 @@
         <div class="cw-empty"><h3>Your bracket will appear here</h3><p>Finish setup and select your entrants, then create the pairings.</p><a class="cw-button" href="{{ setup_url }}">Go to setup</a></div>
       {% endif %}
     </section>
+  {% elif tab == "results" %}
+    {% include "admin/competitions/results/tab.html" %}
   {% elif tab == "changes" %}
     <section aria-labelledby="cw-changes-title">
       <div class="cw-section-heading"><div><h2 id="cw-changes-title">Changes</h2><p class="cw-muted">Results and updates, newest first. Organizer details and internal notes are private.</p></div></div>

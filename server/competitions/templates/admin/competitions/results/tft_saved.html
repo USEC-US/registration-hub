@@ -1,0 +1,6 @@
+<div id="cw-result-game-{{ game_id }}" class="cw-result-row cw-result-recorded">
+  {% if recorded %}<div class="cw-result-meta"><strong>Recorded</strong> · {{ recorded.label }}{% if recorded.correct_url %} · <a href="{{ recorded.correct_url }}">Correct</a>{% endif %}</div>{% endif %}
+  {% for error in errors %}<p role="alert" class="cw-result-error">{{ error }}</p>{% endfor %}
+</div>
+{% if new_rows or new_blocks %}<div hx-swap-oob="beforeend:#cw-results-pending">{% for row in new_rows %}{% include "admin/competitions/results/match_row.html" with typed=None errors=None %}{% endfor %}{% for block in new_blocks %}{% include "admin/competitions/results/tft_block.html" with errors=None %}{% endfor %}</div>{% endif %}
+{% if results_note %}{% include "admin/competitions/results/note.html" with oob=True %}{% endif %}
