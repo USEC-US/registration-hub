@@ -217,9 +217,8 @@ class ReviewFilter(admin.SimpleListFilter):
 @admin.register(Registration)
 class RegistrationAdmin(GuardedReadOnlyAdmin):
     list_display = (
-        "id",
-        "tournament_game",
         "team_name",
+        "tournament_game",
         "responsible_name",
         "contact_phone_snapshot",
         "status",
@@ -250,6 +249,8 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         "members__student_id_snapshot",
         "members__school_snapshot",
     )
+    list_display_links = ("team_name",)
+    list_after_template = "admin/registrations/registration/row_links.html"
     list_select_related = ("tournament_game",)
     fieldsets = (
         (

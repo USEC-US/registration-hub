@@ -1,0 +1,14 @@
+<script id="registration-row-links">
+    // Make the whole row open the registration; links, buttons and checkboxes keep their own clicks.
+    document.querySelectorAll("#result_list tbody tr").forEach((row) => {
+        const link = row.querySelector(".field-team_name a");
+        if (!link) return;
+        row.classList.add("cursor-pointer");
+        row.addEventListener("click", (event) => {
+            if (event.target.closest("a, button, input, label, select, textarea, .action-checkbox")) return;
+            if (window.getSelection().toString()) return;
+            if (event.metaKey || event.ctrlKey) window.open(link.href, "_blank");
+            else window.location.href = link.href;
+        });
+    });
+</script>

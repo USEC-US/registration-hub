@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 
 from django.contrib.admin.sites import AdminSite
@@ -260,9 +261,8 @@ class RegistrationReviewPanelTests(TestCase):
         self.assertEqual(
             columns,
             [
-                "id",
-                "tournament_game",
                 "team_name",
+                "tournament_game",
                 "responsible_name",
                 "contact_phone_snapshot",
                 "status",
@@ -270,3 +270,14 @@ class RegistrationReviewPanelTests(TestCase):
                 "decision_links",
             ],
         )
+
+    def test_team_name_links_to_the_registration(self):
+        response = self.client.get(
+            reverse("admin:registrations_registration_changelist")
+        )
+
+        self.assertRegex(
+            response.content.decode(),
+            rf'<a href="{re.escape(self.change_url)}"[^>]*>Team Alpha</a>',
+        )
+        self.assertContains(response, 'id="registration-row-links"')

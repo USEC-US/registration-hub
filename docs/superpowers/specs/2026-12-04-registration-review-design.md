@@ -88,9 +88,12 @@ Captain Nguyễn Văn A · 0901234567
 
 ### List
 
-- Drop the account email (`submitted_by`), tag and role columns. Keep ID,
-  division, team, responsible person, phone, status, submitted time and the
-  decision links. Search and filters are unchanged.
+- Drop the ID, account email (`submitted_by`), tag and role columns. Show team
+  first, then division, responsible person, phone, status, submitted time and
+  the decision links. Search and filters are unchanged.
+- The team name links to the registration, and clicking anywhere else in the
+  row opens it too (links, buttons and the selection checkbox keep their own
+  clicks). Added on the user's request after the first review.
 
 ### Tests
 
