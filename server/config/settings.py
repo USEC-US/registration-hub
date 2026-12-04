@@ -228,11 +228,51 @@ MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
 UNFOLD = {
     "SITE_TITLE": "HCMUSEC Tournament Registration",
     "SITE_URL": os.getenv("REDIRECT_ROOT", "http://localhost:5173"),
-    "SITE_HEADER": "HCMUSEC Tournament Registration",
+    "SITE_HEADER": "HCMUSEC",
+    "SITE_SUBHEADER": "Tournament registration",
     "SITE_FOOTER": "Management Admin",
     "SITE_ICON": {
         "light": lambda request: static("admin/logos/light-mode-black.png"),
         "dark": lambda request: static("admin/logos/dark-mode-silver.png"),
+    },
+    "SITE_FAVICONS": [
+        {
+            "rel": "icon",
+            "type": "image/png",
+            "href": lambda request: static("admin/logos/light-mode-black.png"),
+        },
+    ],
+    "STYLES": [lambda request: static("admin/css/brand.css")],
+    "LOGIN": {"image": lambda request: static("admin/img/login-bracket.svg")},
+    "BORDER_RADIUS": "0.45rem",
+    # Matches web/src/routes/layout.css: crest red primary, plum-tinted neutrals.
+    "COLORS": {
+        "base": {
+            "50": "oklch(98.5% .002 326)",
+            "100": "oklch(96% .003 326)",
+            "200": "oklch(92.2% .005 326)",
+            "300": "oklch(86.5% .009 325)",
+            "400": "oklch(71.1% .019 323)",
+            "500": "oklch(54.2% .034 322.5)",
+            "600": "oklch(44.5% .032 322)",
+            "700": "oklch(36% .028 322)",
+            "800": "oklch(26.3% .024 320)",
+            "900": "oklch(19% .016 324)",
+            "950": "oklch(14.5% .008 326)",
+        },
+        "primary": {
+            "50": "oklch(97.1% .013 17.4)",
+            "100": "oklch(93.6% .032 17.7)",
+            "200": "oklch(88.5% .062 18.3)",
+            "300": "oklch(80.8% .114 19.6)",
+            "400": "oklch(70.4% .191 22.2)",
+            "500": "oklch(63.7% .237 25.3)",
+            "600": "oklch(50.5% .213 27.5)",
+            "700": "oklch(44.4% .177 26.9)",
+            "800": "oklch(39.6% .141 25.7)",
+            "900": "oklch(35.8% .115 25)",
+            "950": "oklch(25.8% .092 26)",
+        },
     },
     "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
     "SIDEBAR": {

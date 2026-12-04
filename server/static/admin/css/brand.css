@@ -1,0 +1,25 @@
+/* USEC brand layer over Unfold: the public site's typefaces and shape. Colours live in UNFOLD["COLORS"]. */
+@import url("../fonts/fonts.css");
+
+/* Unlayered, so it wins over Unfold's @layer theme defaults whatever the load order. */
+:root {
+    --font-sans: "Fira Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+h1,
+h2,
+h3,
+#site-name {
+    font-family: "Manrope Variable", "Fira Sans", system-ui, sans-serif;
+    letter-spacing: -0.02em;
+}
+
+/* Fees, seeds and scores line up in columns. */
+table {
+    font-variant-numeric: tabular-nums;
+}
+
+::selection {
+    background: color-mix(in oklch, var(--color-primary-600) 22%, transparent);
+}
