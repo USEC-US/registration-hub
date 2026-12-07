@@ -1,7 +1,16 @@
 name: Build container
 
 on:
+  # Not a required check, so a plain paths-ignore is safe here. Everything the
+  # image build reads is outside these folders (they're in .dockerignore too).
+  # Pushes stay unfiltered so every main/staging/tag commit still gets its image.
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - ".idea/**"
+      - ".vscode/**"
+      - ".superpowers/**"
+      - ".codegraph/**"
   push:
     branches:
       - main

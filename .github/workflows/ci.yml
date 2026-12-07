@@ -15,7 +15,36 @@ concurrency:
 
 
 jobs:
+  # `server` and `web` are required status checks, so they can't be hidden behind
+  # a workflow-level `paths:` filter (the check would stay pending forever).
+  # Instead the jobs always exist and are skipped, which counts as passing.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            server:
+              - 'server/**'
+              - 'mise.toml'
+              - '.github/workflows/ci.yml'
+            web:
+              - 'web/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'mise.toml'
+              - '.github/workflows/ci.yml'
+
   server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -80,6 +109,8 @@ jobs:
           path: server/coverage.md
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
