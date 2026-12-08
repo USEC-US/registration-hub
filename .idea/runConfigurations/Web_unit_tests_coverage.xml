@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <!-- Use "Run with Coverage" on this. Coverage provider (v8) and thresholds come from web/vite.config.ts. -->
+  <configuration default="false" name="Web unit tests (coverage)" type="JavaScriptTestRunnerVitest">
+    <node-interpreter value="project" />
+    <vitest-package value="$PROJECT_DIR$/web/node_modules/vitest" />
+    <working-dir value="$PROJECT_DIR$/web" />
+    <vitest-options value="--run" />
+    <envs />
+    <scope-kind value="ALL" />
+    <method v="2" />
+  </configuration>
+</component>
