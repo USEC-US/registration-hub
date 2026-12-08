@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { localizeInternalHref } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { authState } from '$lib/states/auth-state.svelte';
+	import { localizeInternalHref } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import { onMount } from 'svelte';
 
 	onMount(() => {

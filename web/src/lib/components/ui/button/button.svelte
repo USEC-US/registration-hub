@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	/* eslint svelte/no-navigation-without-resolve: ["error", { "ignoreLinks": true }] */
 
-	import { cn, type WithElementRef } from '$lib/utils.js';
+	import { cn, type WithElementRef } from '#lib/utils.js';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import { type VariantProps, tv } from 'tailwind-variants';
 

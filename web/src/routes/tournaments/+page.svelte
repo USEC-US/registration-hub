@@ -1,6 +1,6 @@
 <script lang="ts">
-	import TournamentCard from '$lib/components/tournaments/TournamentCard.svelte';
-	import * as m from '$lib/paraglide/messages';
+	import TournamentCard from '#lib/components/tournaments/TournamentCard.svelte';
+	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

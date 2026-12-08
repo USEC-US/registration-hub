@@ -1,9 +1,9 @@
-import { ApiRequestError } from '$lib/api/client';
+import { ApiRequestError } from '#lib/api/client.ts';
 import type {
 	RegistrationPaymentSession,
 	RegistrationRead,
 	RegistrationSubmissionPayload
-} from '$lib/api/types';
+} from '#lib/api/types.ts';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	listAccess,

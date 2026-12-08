@@ -1,4 +1,4 @@
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { render } from 'svelte/server';
 import SignInPage from './auth/sign-in/+page.svelte';
 import RegisterPage from './auth/register/+page.svelte';

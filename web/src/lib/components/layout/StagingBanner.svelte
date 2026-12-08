@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { dev } from '$app/environment';
+	import { dev } from '$app/env';
 	import { page } from '$app/state';
-	import RichText from '$lib/i18n/RichText.svelte';
-	import * as m from '$lib/paraglide/messages';
-	import { Button } from '$lib/components/ui/button';
-	import * as Dialog from '$lib/components/ui/dialog';
-	import { isStagingHost } from '$lib/staging';
+	import RichText from '#lib/i18n/RichText.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Dialog from '#lib/components/ui/dialog/index.ts';
+	import { isStagingHost } from '#lib/staging.ts';
 
 	const FACEBOOK_URL = 'https://facebook.com/hcmusec';
 	const REPO_URL = 'https://github.com/USEC-US/registration-hub';

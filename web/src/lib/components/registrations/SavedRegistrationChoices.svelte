@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { SavedRegistrationAccess } from '$lib/registrations/browser-storage';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as m from '$lib/paraglide/messages';
-	import { localizeInternalHref } from '$lib/navigation';
+	import type { SavedRegistrationAccess } from '#lib/registrations/browser-storage.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { localizeInternalHref } from '#lib/navigation.ts';
 	import { resolve } from '$app/paths';
 	let {
 		entries,

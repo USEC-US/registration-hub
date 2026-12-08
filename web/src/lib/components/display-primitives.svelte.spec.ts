@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import type { PublicTournament, RegistrationRead } from '$lib/api/types';
+import type { PublicTournament, RegistrationRead } from '#lib/api/types.ts';
 import StatusTimeline from './registrations/StatusTimeline.svelte';
 import TournamentCard from './tournaments/TournamentCard.svelte';
 import TournamentGameRow from './tournaments/TournamentGameRow.svelte';
@@ -37,9 +37,9 @@ const tournament: PublicTournament = {
 	]
 };
 
-it('keeps tournament content while composing cards and registration-state badges', () => {
-	const card = render(TournamentCard, { tournament, displayTimeZone: 'Asia/Ho_Chi_Minh' });
-	const game = render(TournamentGameRow, {
+it('keeps tournament content while composing cards and registration-state badges', async () => {
+	const card = await render(TournamentCard, { tournament, displayTimeZone: 'Asia/Ho_Chi_Minh' });
+	const game = await render(TournamentGameRow, {
 		tournament,
 		game: tournament.tournament_games[0],
 		displayTimeZone: 'Asia/Ho_Chi_Minh'
@@ -53,12 +53,12 @@ it('keeps tournament content while composing cards and registration-state badges
 	).not.toBeNull();
 });
 
-it('keeps timeline list and time semantics while using badges for status labels', () => {
+it('keeps timeline list and time semantics while using badges for status labels', async () => {
 	const events: RegistrationRead['status_events'] = [
 		{ to_status: 'SUBMITTED', created_at: '2026-07-21T01:00:00Z' },
 		{ to_status: 'UNDER_REVIEW', created_at: '2026-07-22T02:30:00Z' }
 	];
-	const { container } = render(StatusTimeline, { props: { events } });
+	const { container } = await render(StatusTimeline, { props: { events } });
 
 	expect(container.querySelector('ol')).not.toBeNull();
 	expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);

@@ -9,7 +9,7 @@ import ts from 'typescript-eslint';
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
-	{ ignores: ['src/lib/paraglide/**'] },
+	{ ignores: ['src/lib/paraglide/**', 'coverage/**'] },
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
 	ts.configs.recommended,

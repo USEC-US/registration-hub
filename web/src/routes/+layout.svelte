@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import AppShell from '$lib/components/layout/AppShell.svelte';
+	import AppShell from '#lib/components/layout/AppShell.svelte';
 	import {
 		createDisplayTimeZoneCookie,
 		detectDisplayTimeZone,
 		DISPLAY_TIME_ZONE_DEPENDENCY
-	} from '$lib/time/tournament-time';
+	} from '#lib/time/tournament-time.ts';
 	import { onMount } from 'svelte';
 	import type { LayoutProps } from './$types';
 	import './layout.css';
-	import favicon from '$lib/assets/favicon.svg';
+	import favicon from '#lib/assets/favicon.svg';
 
 	let { children, data }: LayoutProps = $props();
 

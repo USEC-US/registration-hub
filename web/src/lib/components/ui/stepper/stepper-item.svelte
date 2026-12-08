@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { cn } from '$lib/utils';
+	import { cn } from '#lib/utils.ts';
 	import { untrack } from 'svelte';
-	import { useStepperItem } from '$lib/components/ui/stepper/stepper.svelte.js';
-	import type { StepperItemProps } from '$lib/components/ui/stepper/types';
+	import { useStepperItem } from '#lib/components/ui/stepper/stepper.svelte.js';
+	import type { StepperItemProps } from '#lib/components/ui/stepper/types.ts';
 
 	const uid = $props.id();
 

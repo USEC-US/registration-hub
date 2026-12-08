@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import Field from './Field.svelte';
 
 it('forwards validation limits and describes both hint and error text', async () => {
-	render(Field, {
+	await render(Field, {
 		label: 'Gamer tag',
 		name: 'gamer_tag',
 		value: '',
@@ -26,7 +26,7 @@ it('forwards validation limits and describes both hint and error text', async ()
 });
 
 it('exposes the generated field and input semantics when invalid', async () => {
-	render(Field, {
+	await render(Field, {
 		label: 'Gamer tag',
 		name: 'gamer_tag',
 		value: '',

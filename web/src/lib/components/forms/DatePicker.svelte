@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { parseDate, type DateValue } from '@internationalized/date';
-	import { Calendar } from '$lib/components/ui/calendar';
-	import * as Popover from '$lib/components/ui/popover';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
+	import { Calendar } from '#lib/components/ui/calendar/index.ts';
+	import * as Popover from '#lib/components/ui/popover/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import {
 		dateLocale,
 		datePlaceholder,
 		formatDateOnly,
 		parseDisplayDate
-	} from '$lib/time/date-format';
-	import * as m from '$lib/paraglide/messages';
+	} from '#lib/time/date-format.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let {
 		id,

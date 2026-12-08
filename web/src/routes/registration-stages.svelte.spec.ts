@@ -1,17 +1,17 @@
 import {
 	createRegistrationStorage,
 	getRegistrationStorage
-} from '$lib/registrations/browser-storage';
-vi.mock('$lib/registrations/browser-storage', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('$lib/registrations/browser-storage')>();
+} from '#lib/registrations/browser-storage.ts';
+vi.mock('#lib/registrations/browser-storage.ts', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/registrations/browser-storage.ts')>();
 	return { ...actual, getRegistrationStorage: vi.fn() };
 });
-import * as m from '$lib/paraglide/messages';
+import * as m from '#lib/paraglide/messages.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { ApiRequestError } from '$lib/api/client';
+import { ApiRequestError } from '#lib/api/client.ts';
 import {
 	getRegistration,
 	listRegistrations,
@@ -19,17 +19,17 @@ import {
 	submitRegistration,
 	submitSavedRegistration,
 	resumeRegistration
-} from '$lib/api/registrations';
+} from '#lib/api/registrations.ts';
 import type {
 	PublicTournament,
 	PublicTournamentGame,
 	RegistrationRead,
 	RegistrationPaymentSession
-} from '$lib/api/types';
-import { clearSession, getAccessToken } from '$lib/auth/session';
-import { replaceInternalLocation } from '$lib/auth/navigation';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
-import { DEFAULT_DISPLAY_TIME_ZONE } from '$lib/time/tournament-time';
+} from '#lib/api/types.ts';
+import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import { DEFAULT_DISPLAY_TIME_ZONE } from '#lib/time/tournament-time.ts';
 import RegisterPage from './tournaments/[slug]/games/[gameId]/register/+page.svelte';
 
 const mockPage = vi.hoisted(() => ({
@@ -42,13 +42,13 @@ const turnstileTokens = vi.hoisted(() => ({
 }));
 const turnstileDependencies = vi.hoisted(() => ({ reset: vi.fn() }));
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_TURNSTILE_SITE_KEY: 'site-key' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_TURNSTILE_SITE_KEY: 'site-key' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
-vi.mock('$lib/states/auth-state.svelte', () => ({
+vi.mock('#lib/states/auth-state.svelte.ts', () => ({
 	authState: { initialize: vi.fn().mockResolvedValue(null), currentUser: null }
 }));
 vi.mock('$app/state', () => ({ page: mockPage }));
-vi.mock('$lib/api/registrations', () => ({
+vi.mock('#lib/api/registrations.ts', () => ({
 	reservePaymentInstructions: vi.fn().mockResolvedValue({
 		token: 'payment-token',
 		transfer_content_template: '{participant} thanh toan le phi Summer',
@@ -67,13 +67,13 @@ vi.mock('$lib/api/registrations', () => ({
 	submitSavedRegistration: vi.fn(),
 	resumeRegistration: vi.fn()
 }));
-vi.mock('$lib/auth/session', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/auth/session')>()),
+vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
 	getAccessToken: vi.fn(),
 	clearSession: vi.fn()
 }));
-vi.mock('$lib/api/institutions', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
-vi.mock('$lib/auth/navigation', () => ({ replaceInternalLocation: vi.fn() }));
+vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
+vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
 
 const game: PublicTournamentGame = {
 	id: 10,
@@ -200,7 +200,7 @@ async function chooseInstitution(index: number, label = 'HCMUS') {
 
 describe('registration stages', () => {
 	it('keeps stepper keyboard navigation gated and updates the URL and active step together', async () => {
-		mountGame();
+		await mountGame();
 		const details = page.getByRole('button', { name: '1. Team & contact', exact: true });
 		const roster = page.getByRole('button', { name: '2. Roster', exact: true });
 		const review = page.getByRole('button', { name: '3. Review registration', exact: true });
@@ -225,7 +225,7 @@ describe('registration stages', () => {
 	});
 
 	it('validates details before showing roster and preserves both when navigating back', async () => {
-		render(RegisterPage, {
+		await render(RegisterPage, {
 			data: { tournament, game, displayTimeZone: DEFAULT_DISPLAY_TIME_ZONE },
 			params: { slug: tournament.slug, gameId: '10' }
 		});
@@ -281,7 +281,7 @@ function mountGame(overrides: Partial<PublicTournamentGame> = {}) {
 	});
 }
 it('offers the latest saved draft without overwriting it before Continue and restores roster edits', async () => {
-	const first = mountGame();
+	const first = await mountGame();
 	await fillDetails();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await page.getByLabelText('Gamer tag').nth(0).fill('Unfinished player');
@@ -293,7 +293,7 @@ it('offers the latest saved draft without overwriting it before Continue and res
 	);
 	await first.unmount();
 	const before = localStorage.getItem('usec-registration-draft:v1:10');
-	mountGame();
+	await mountGame();
 	await expect.element(page.getByText('Continue your saved draft?')).toBeVisible();
 	expect(localStorage.getItem('usec-registration-draft:v1:10')).toBe(before);
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -302,7 +302,7 @@ it('offers the latest saved draft without overwriting it before Continue and res
 	await expect.element(page.getByLabelText('Team name')).toHaveValue('Blue Team');
 });
 it('clears saved progress without immediately recreating it', async () => {
-	mountGame();
+	await mountGame();
 	await fillDetails();
 	await vi.waitFor(() =>
 		expect(localStorage.getItem('usec-registration-draft:v1:10')).not.toBeNull()
@@ -313,7 +313,7 @@ it('clears saved progress without immediately recreating it', async () => {
 });
 it('does not permit a direct future-stage URL with an empty form', async () => {
 	mockPage.url = new URL('https://usec.test/tournaments/summer/games/10/register?step=review');
-	mountGame();
+	await mountGame();
 	await expect.element(page.getByLabelText('Team name')).toBeVisible();
 	await expect
 		.element(page.getByRole('heading', { name: 'Review registration', exact: true }))
@@ -334,7 +334,7 @@ it('keeps multiple saved submissions available when the division is closed', asy
 				attemptState: 'submitted'
 			})
 		);
-	mountGame({ is_registration_open: false, capacity_remaining: 0 });
+	await mountGame({ is_registration_open: false, capacity_remaining: 0 });
 	await expect.element(page.getByRole('link', { name: 'View saved form' }).nth(1)).toBeVisible();
 	expect(
 		page
@@ -348,7 +348,7 @@ it('requires Turnstile only at review and keeps fields after authoritative roste
 	vi.mocked(submitSavedRegistration).mockRejectedValue(
 		new ApiRequestError(400, 'Invalid', { members: ['Roster invalid.'] })
 	);
-	mountGame();
+	await mountGame();
 	await fillDetails();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	for (let i = 0; i < 2; i++) {
@@ -363,7 +363,7 @@ it('requires Turnstile only at review and keeps fields after authoritative roste
 it('resumes a lost response with its saved credential before permitting another submission', async () => {
 	vi.mocked(submitSavedRegistration).mockRejectedValue(new Error('Lost response'));
 	vi.mocked(resumeRegistration).mockRejectedValue(new ApiRequestError(404, 'Missing'));
-	mountGame();
+	await mountGame();
 	await fillDetails();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	for (let i = 0; i < 2; i++) {
@@ -389,7 +389,7 @@ it('submits a free manager with the chosen captain and saves confirmation withou
 		payment_state: 'NOT_REQUIRED',
 		payment_due_at: null
 	});
-	mountGame({ fee_amount: '0.00' });
+	await mountGame({ fee_amount: '0.00' });
 	await page.getByRole('radio', { name: 'Manager', exact: true }).click();
 	await page.getByLabelText('Manager name').fill('Coach');
 	await fillDetails();
@@ -409,12 +409,12 @@ it('submits a free manager with the chosen captain and saves confirmation withou
 	expect(localStorage.getItem('usec-registration-draft:v1:10')).toBeNull();
 });
 it('preserves surplus restored mains and permits explicit removal after roster rules change', async () => {
-	const first = mountGame();
+	const first = await mountGame();
 	await fillDetails();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await page.getByLabelText('Gamer tag').nth(1).fill('Extra player');
 	await first.unmount();
-	mountGame({ main_roster_size: 1 });
+	await mountGame({ main_roster_size: 1 });
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect.element(page.getByLabelText('Gamer tag').nth(1)).toHaveValue('Extra player');
 	await page.getByRole('button', { name: 'Remove member 2' }).click();
@@ -422,12 +422,12 @@ it('preserves surplus restored mains and permits explicit removal after roster r
 });
 it('renders Vietnamese stage navigation', async () => {
 	overwriteGetLocale(() => 'vi');
-	mountGame();
+	await mountGame();
 	await expect.element(page.getByRole('button', { name: 'Tiếp tục', exact: true })).toBeVisible();
 });
 
 it('renders a warning for a late quota failure and keeps current draft values', async () => {
-	mountGame();
+	await mountGame();
 	await fillDetails();
 	await vi.waitFor(() =>
 		expect(localStorage.getItem('usec-registration-draft:v1:10')).not.toBeNull()
@@ -447,7 +447,7 @@ it('renders a warning for a late quota failure and keeps current draft values', 
 });
 
 it('isolates two divisions on the same page and flushes the departing draft under its original ID', async () => {
-	const view = mountGame();
+	const view = await mountGame();
 	await fillDetails();
 	window.dispatchEvent(new Event('pagehide'));
 	const original = JSON.parse(localStorage.getItem('usec-registration-draft:v1:10')!);
@@ -488,7 +488,7 @@ it('keeps a late submission result scoped to its departing division without redi
 				finish = resolve;
 			})
 	);
-	const view = mountGame();
+	const view = await mountGame();
 	await fillDetails();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	for (let index = 0; index < 2; index++) {
@@ -510,7 +510,7 @@ it('keeps a late submission result scoped to its departing division without redi
 	await expect.element(page.getByLabelText('Team name')).toHaveValue('');
 });
 it('preserves dirty team identity when navigating to a solo division with its own saved draft', async () => {
-	const view = mountGame();
+	const view = await mountGame();
 	await fillDetails();
 	window.dispatchEvent(new Event('pagehide'));
 	const original = JSON.parse(localStorage.getItem('usec-registration-draft:v1:10')!);
@@ -554,9 +554,9 @@ it('preserves dirty team identity when navigating to a solo division with its ow
 	await expect.element(page.getByLabelText('Team name')).toHaveValue('Dirty departing team');
 	await expect.element(page.getByLabelText('Team tag', { exact: true })).toHaveValue('LATE');
 });
-import RegistrationWizard from '$lib/components/registrations/RegistrationWizard.svelte';
+import RegistrationWizard from '#lib/components/registrations/RegistrationWizard.svelte';
 it('flushes original instance rules even if incoming props change before wizard teardown', async () => {
-	const view = render(RegistrationWizard, { data: { tournament, game } });
+	const view = await render(RegistrationWizard, { data: { tournament, game } });
 	await fillDetails();
 	await page.getByLabelText('Team name').fill('Unflushed team');
 	await page.getByLabelText('Team tag', { exact: true }).fill('KEEP');
@@ -593,7 +593,7 @@ it('guards the real route with organizer guidance before any fresh submission an
 	vi.mocked(submitSavedRegistration).mockRejectedValue(
 		new ApiRequestError(400, 'Invalid', { members: ['Roster invalid.'] })
 	);
-	mountGame();
+	await mountGame();
 	await expect.element(page.getByText(legacyGuidance)).toBeVisible();
 	await expect.element(page.getByLabelText('Team name')).not.toBeInTheDocument();
 	expect(submitSavedRegistration).not.toHaveBeenCalled();
@@ -607,7 +607,7 @@ it('guards the real route with organizer guidance before any fresh submission an
 it('clears only the old division token after the explicit fresh flow succeeds without sending old proof or token', async () => {
 	sessionStorage.setItem(legacyKey, legacyToken);
 	sessionStorage.setItem('usec-payment-intent:11', 'other-token');
-	mountGame();
+	await mountGame();
 	await page.getByRole('button', { name: unpaidChoice }).click();
 	await completeReview();
 	await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
@@ -622,10 +622,10 @@ it('clears only the old division token after the explicit fresh flow succeeds wi
 it('does not carry an unpaid decision across reload or division navigation', async () => {
 	sessionStorage.setItem(legacyKey, legacyToken);
 	sessionStorage.setItem('usec-payment-intent:11', 'other-token');
-	const first = mountGame();
+	const first = await mountGame();
 	await page.getByRole('button', { name: unpaidChoice }).click();
 	await first.unmount();
-	const second = mountGame();
+	const second = await mountGame();
 	await expect.element(page.getByText(legacyGuidance)).toBeVisible();
 	await page.getByRole('button', { name: unpaidChoice }).click();
 	await second.rerender({
@@ -648,7 +648,7 @@ it.each([false, true])(
 		sessionStorage.setItem(legacyKey, legacyToken);
 		vi.mocked(submitSavedRegistration).mockRejectedValue(new Error('Lost response'));
 		vi.mocked(resumeRegistration).mockResolvedValue(recoveredSession());
-		const first = mountGame();
+		const first = await mountGame();
 		await page.getByRole('button', { name: unpaidChoice }).click();
 		await completeReview();
 		await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
@@ -658,7 +658,7 @@ it.each([false, true])(
 		expect(sessionStorage.getItem(legacyKey)).toBe(legacyToken);
 		if (reload) {
 			await first.unmount();
-			mountGame();
+			await mountGame();
 			await expect.element(page.getByText(legacyGuidance)).toBeVisible();
 		}
 		await page.getByRole('button', { name: 'Recover pending submission' }).first().click();
@@ -674,7 +674,7 @@ it.each([false, true])(
 		sessionStorage.setItem(legacyKey, legacyToken);
 		vi.mocked(submitSavedRegistration).mockRejectedValue(new Error('Lost response'));
 		vi.mocked(resumeRegistration).mockRejectedValue(new ApiRequestError(404, 'Missing'));
-		const first = mountGame();
+		const first = await mountGame();
 		await page.getByRole('button', { name: unpaidChoice }).click();
 		await completeReview();
 		await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
@@ -683,7 +683,7 @@ it.each([false, true])(
 			.toBeVisible();
 		await first.unmount();
 		localStorage.removeItem('usec-registration-draft:v1:10');
-		mountGame();
+		await mountGame();
 		await page.getByRole('button', { name: 'Recover pending submission' }).first().click();
 		await vi.waitFor(() => expect(resumeRegistration).toHaveBeenCalledOnce());
 		expect(submitSavedRegistration).toHaveBeenCalledOnce();
@@ -710,7 +710,7 @@ it('does not erase a changed legacy token when the explicitly chosen submission 
 		sessionStorage.setItem(legacyKey, 'newer-token');
 		return registration;
 	});
-	mountGame();
+	await mountGame();
 	await page.getByRole('button', { name: unpaidChoice }).click();
 	await completeReview();
 	await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
@@ -742,7 +742,7 @@ it('retains an old quote when an unrelated saved entry resumes even after an unp
 		})
 	);
 	vi.mocked(resumeRegistration).mockResolvedValue(recoveredSession());
-	mountGame();
+	await mountGame();
 	await page.getByRole('button', { name: unpaidChoice }).click();
 	await page.getByRole('button', { name: 'Recover pending submission' }).first().click();
 	await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/en/registrations/33/payment'));
@@ -764,7 +764,7 @@ it.each([
 ] as const)(
 	'explains availability for state=%s open=%s capacity=%s',
 	async (state, open, capacity, message) => {
-		mountGame({
+		await mountGame({
 			registration_state: state,
 			is_registration_open: open,
 			capacity_remaining: capacity,
@@ -781,7 +781,7 @@ it.each([
 
 it('explains payment availability in Vietnamese without claiming registration is closed', async () => {
 	overwriteGetLocale(() => 'vi');
-	mountGame({ payment_available: false });
+	await mountGame({ payment_available: false });
 	await expect
 		.element(page.getByText(m.registration_loading(), { exact: true }))
 		.not.toBeInTheDocument();
@@ -791,7 +791,7 @@ it('explains payment availability in Vietnamese without claiming registration is
 });
 
 it('keeps free registration available when payment setup is unavailable', async () => {
-	mountGame({ fee_amount: '0.00', payment_available: false });
+	await mountGame({ fee_amount: '0.00', payment_available: false });
 	await expect.element(page.getByLabelText('Team name')).toBeVisible();
 	await fillDetails();
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -799,7 +799,7 @@ it('keeps free registration available when payment setup is unavailable', async 
 });
 
 it('keeps saved access and draft restoration ahead of the payment availability notice', async () => {
-	const first = mountGame();
+	const first = await mountGame();
 	await fillDetails();
 	await first.unmount();
 	localStorage.setItem(
@@ -813,7 +813,7 @@ it('keeps saved access and draft restoration ahead of the payment availability n
 		})
 	);
 	const draft = localStorage.getItem('usec-registration-draft:v1:10');
-	mountGame({ payment_available: false });
+	await mountGame({ payment_available: false });
 	await expect.element(page.getByRole('link', { name: 'View saved form' })).toBeVisible();
 	await expect.element(page.getByText('Continue your saved draft?')).toBeVisible();
 	expect(localStorage.getItem('usec-registration-draft:v1:10')).toBe(draft);

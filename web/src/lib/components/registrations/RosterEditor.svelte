@@ -1,20 +1,24 @@
 <script lang="ts">
-	import DatePicker from '$lib/components/forms/DatePicker.svelte';
-	import { getLocale } from '$lib/paraglide/runtime';
+	import DatePicker from '#lib/components/forms/DatePicker.svelte';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { today, getLocalTimeZone } from '@internationalized/date';
-	import InstitutionCombobox from '$lib/components/forms/InstitutionCombobox.svelte';
-	import type { RegistrationMemberInput, InstitutionChoice, SubmitterRole } from '$lib/api/types';
-	import * as m from '$lib/paraglide/messages';
-	import * as Field from '$lib/components/ui/field';
-	import { Input } from '$lib/components/ui/input';
-	import * as RadioGroup from '$lib/components/ui/radio-group';
-	import { Button } from '$lib/components/ui/button';
-	import { Badge } from '$lib/components/ui/badge';
-	import * as Alert from '$lib/components/ui/alert';
+	import InstitutionCombobox from '#lib/components/forms/InstitutionCombobox.svelte';
+	import type {
+		RegistrationMemberInput,
+		InstitutionChoice,
+		SubmitterRole
+	} from '#lib/api/types.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import * as Field from '#lib/components/ui/field/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import * as RadioGroup from '#lib/components/ui/radio-group/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { cn } from '$lib/utils';
+	import { cn } from '#lib/utils.ts';
 
 	interface Props {
 		submitterRole?: SubmitterRole;

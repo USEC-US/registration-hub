@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { dateLocale, NUMERIC_DATE_OPTIONS } from '$lib/time/date-format';
-	import type { RegistrationRead, RegistrationStatus } from '$lib/api/types';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { Badge } from '$lib/components/ui/badge';
+	import { dateLocale, NUMERIC_DATE_OPTIONS } from '#lib/time/date-format.ts';
+	import type { RegistrationRead, RegistrationStatus } from '#lib/api/types.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
 
 	interface Props {
 		events: RegistrationRead['status_events'];

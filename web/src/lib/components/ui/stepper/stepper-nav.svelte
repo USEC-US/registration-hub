@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { cn } from '$lib/utils';
-	import { useStepperNav } from '$lib/components/ui/stepper/stepper.svelte.js';
-	import type { StepperNavProps } from '$lib/components/ui/stepper/types';
+	import { cn } from '#lib/utils.ts';
+	import { useStepperNav } from '#lib/components/ui/stepper/stepper.svelte.js';
+	import type { StepperNavProps } from '#lib/components/ui/stepper/types.ts';
 	import { box } from 'svelte-toolbelt';
 
 	let {

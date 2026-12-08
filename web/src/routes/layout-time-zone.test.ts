@@ -3,7 +3,7 @@ import {
 	DEFAULT_DISPLAY_TIME_ZONE,
 	DISPLAY_TIME_ZONE_COOKIE,
 	DISPLAY_TIME_ZONE_DEPENDENCY
-} from '$lib/time/tournament-time';
+} from '#lib/time/tournament-time.ts';
 import { load } from './+layout.server';
 
 async function runLayout(cookieValue?: string) {

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import type { PublicCompetition, PublicCompetitionChangesPage } from '$lib/api/types';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
-import { resolveDisplayTimeZone } from '$lib/time/tournament-time';
+import type { PublicCompetition, PublicCompetitionChangesPage } from '#lib/api/types.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import { resolveDisplayTimeZone } from '#lib/time/tournament-time.ts';
 import BracketPage from './tournaments/[slug]/games/[gameId]/bracket/+page.svelte';
 import './layout.css';
 
@@ -209,23 +209,23 @@ afterEach(() => overwriteGetLocale(() => 'en'));
 
 describe('public bracket page', () => {
 	it('renders an unpublished bracket as an ordinary unavailable state', async () => {
-		render(BracketPage, {
+		await render(BracketPage, {
 			data: { state: 'unavailable', slug: 'summer', gameId: 9, displayTimeZone }
 		} as never);
 
 		await expect.element(page.getByRole('heading', { name: 'Tournament bracket' })).toBeVisible();
-		await expect.element(page.getByRole('status')).toHaveTextContent('has not been published');
+		await expect.element(page.getByRole('status')).toMatchTextContent('has not been published');
 	});
 
 	it('renders ready and live matches in desktop and mobile reading order', async () => {
 		const readyCompetition = structuredClone(competition);
 		readyCompetition.stages[0].status = 'READY';
 		readyCompetition.stages[0].rounds[0].matches[0].status = 'PENDING';
-		const readyRender = render(BracketPage, { data: data(readyCompetition) } as never);
+		const readyRender = await render(BracketPage, { data: data(readyCompetition) } as never);
 		await expect.element(page.getByText('Ready', { exact: true })).toBeVisible();
 		await readyRender.unmount();
 
-		const { container } = render(BracketPage, { data: data() } as never);
+		const { container } = await render(BracketPage, { data: data() } as never);
 		await expect.element(page.getByText('In progress', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Live', { exact: true }).last()).toBeVisible();
 		await expect.element(page.getByText('Blue Team (BLUE)').last()).toBeVisible();
@@ -247,7 +247,7 @@ describe('public bracket page', () => {
 			match.status = 'FINAL';
 			match.outcome = 'FORFEIT';
 			match.winner = match.slots[winnerIndex].entry;
-			const { container } = render(BracketPage, { data: data(forfeited) } as never);
+			const { container } = await render(BracketPage, { data: data(forfeited) } as never);
 
 			const entrants = container.querySelectorAll('.bracket-match article ul');
 			expect(entrants).toHaveLength(2); // Desktop and mobile cards share the result.
@@ -269,7 +269,7 @@ describe('public bracket page', () => {
 			display_tag: 'BLUE'
 		};
 
-		const completeRender = render(BracketPage, { data: data(complete) } as never);
+		const completeRender = await render(BracketPage, { data: data(complete) } as never);
 
 		await expect.element(page.getByText('Complete', { exact: true })).toBeVisible();
 		await expect.element(page.getByRole('heading', { name: 'Champion' })).toBeVisible();
@@ -278,7 +278,7 @@ describe('public bracket page', () => {
 
 		complete.stages[0].champion = null;
 		complete.stages[0].completed_without_champion = true;
-		render(BracketPage, { data: data(complete) } as never);
+		await render(BracketPage, { data: data(complete) } as never);
 		await expect.element(page.getByText('No champion', { exact: true })).toBeVisible();
 	});
 
@@ -288,7 +288,9 @@ describe('public bracket page', () => {
 			['PENDING', 'Pending'],
 			['NOT_REQUIRED', 'Not required']
 		] as const) {
-			const rendered = render(BracketPage, { data: data(doubleElimination(status)) } as never);
+			const rendered = await render(BracketPage, {
+				data: data(doubleElimination(status))
+			} as never);
 			await expect
 				.element(page.getByRole('heading', { name: 'Upper bracket' }).last())
 				.toBeVisible();
@@ -326,7 +328,7 @@ describe('public bracket page', () => {
 			number: 2,
 			matches: [{ ...structuredClone(firstMatch), id: 7, code: 'R2M1', number: 1 }]
 		});
-		const { container } = render(BracketPage, { data: data(value) } as never);
+		const { container } = await render(BracketPage, { data: data(value) } as never);
 
 		for (const layout of ['desktop', 'mobile']) {
 			expect(
@@ -374,7 +376,7 @@ describe('public bracket page', () => {
 				match_code: 'U1'
 			}));
 			log.results.push({ ...log.results[4], revision: 7, match_id: 34, match_code: 'F2' });
-			const { container } = render(BracketPage, {
+			const { container } = await render(BracketPage, {
 				data: { ...data(value), changes: log }
 			} as never);
 
@@ -472,7 +474,7 @@ describe('public bracket page', () => {
 			side_two_score: null,
 			winner: null
 		});
-		const { container } = render(BracketPage, {
+		const { container } = await render(BracketPage, {
 			data: { ...data(doubleElimination('PENDING')), changes: correctionChanges }
 		} as never);
 
@@ -499,7 +501,7 @@ describe('public bracket page', () => {
 
 	it('renders the bracket in Vietnamese', async () => {
 		overwriteGetLocale(() => 'vi');
-		render(BracketPage, { data: data() } as never);
+		await render(BracketPage, { data: data() } as never);
 
 		await expect.element(page.getByRole('heading', { name: 'Valorant · Nhánh đấu' })).toBeVisible();
 		await expect.element(page.getByText('Đang diễn ra', { exact: true })).toBeVisible();
@@ -632,7 +634,7 @@ describe('public round robin groups', () => {
 				number: 10 + i,
 				matches: ordinary.matches.map((match) => ({ ...match, id: 1000 + i }))
 			});
-		const { container } = render(BracketPage, { data: data(value) } as never);
+		const { container } = await render(BracketPage, { data: data(value) } as never);
 		await expect.element(page.getByRole('table')).toBeVisible();
 		expect(container.querySelectorAll('article')).toHaveLength(ordinary.matches.length);
 		const selector = page.getByLabelText('Round', { exact: true });
@@ -646,7 +648,9 @@ describe('public round robin groups', () => {
 		'shows tied ranks, decimal points, fixed draws, rests and retained contests in %s',
 		async (locale) => {
 			overwriteGetLocale(() => locale);
-			const { container } = render(BracketPage, { data: data(roundRobinCompetition()) } as never);
+			const { container } = await render(BracketPage, {
+				data: data(roundRobinCompetition())
+			} as never);
 			await expect.element(page.getByRole('table')).toBeVisible();
 			expect(container.querySelectorAll('tbody tr')).toHaveLength(3);
 			expect(
@@ -702,7 +706,7 @@ describe('public round robin groups', () => {
 			ordered_entries: [group.entries[2], ...group.entries.slice(0, 2)],
 			round_ids: []
 		});
-		render(BracketPage, { data: data(value) } as never);
+		await render(BracketPage, { data: data(value) } as never);
 		await expect.element(page.getByText('Qualified', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Organizer decision', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('Green Team → Blue Team → Red Team')).toBeVisible();
@@ -720,7 +724,7 @@ describe('public multi-stage navigation', () => {
 		playoffs.entries = [];
 		playoffs.rounds = [];
 		value.stages.push(playoffs);
-		const { container, rerender } = render(BracketPage, {
+		const { container, rerender } = await render(BracketPage, {
 			params: { slug: 'summer', gameId: '9' },
 			data: {
 				state: 'ready',
@@ -881,7 +885,7 @@ describe('public Swiss qualification', () => {
 		'renders fixed rounds, standings and cutoff state in %s',
 		async (locale) => {
 			overwriteGetLocale(() => locale);
-			const { container } = render(BracketPage, { data: data(swissCompetition()) } as never);
+			const { container } = await render(BracketPage, { data: data(swissCompetition()) } as never);
 			await expect.element(page.getByRole('table')).toBeVisible();
 			const standings = container.querySelector('table')!;
 			container.style.width = '390px';
@@ -934,7 +938,7 @@ describe('public Swiss qualification', () => {
 			// Even malformed legacy champion state must not turn qualification into a title.
 			value.stages[0].champion = value.stages[0].entries[0];
 			value.stages[0].completed_without_champion = true;
-			const { container } = render(BracketPage, { data: data(value) } as never);
+			const { container } = await render(BracketPage, { data: data(value) } as never);
 			await expect.element(page.getByRole('table')).toBeVisible();
 			for (const label of locale === 'en'
 				? ['Qualified', 'Eliminated', 'Active']
@@ -969,7 +973,7 @@ describe('public Swiss qualification', () => {
 		stage.qualification!.state = 'RESOLVED';
 		stage.qualification!.qualifiers = [stage.entries[0], stage.entries[2]];
 		stage.swiss_standings[2].status = 'QUALIFIED';
-		render(BracketPage, { data: data(value) } as never);
+		await render(BracketPage, { data: data(value) } as never);
 		await expect
 			.element(page.getByText('Swiss qualification complete', { exact: true }))
 			.toBeVisible();
@@ -997,7 +1001,7 @@ describe('public Swiss qualification', () => {
 			params: { slug: 'summer', gameId: '9' },
 			data: { ...data(value), selectedStageId: 2 }
 		};
-		const { container, rerender } = render(BracketPage, props);
+		const { container, rerender } = await render(BracketPage, props);
 		await expect
 			.element(page.getByRole('combobox', { name: 'Round', exact: true }))
 			.toHaveValue('6');
@@ -1100,7 +1104,7 @@ describe('public Swiss qualification', () => {
 			stage.swiss_rules!.round_limit = null;
 			stage.qualification!.state = 'PROVISIONAL';
 			stage.qualification!.cutoff_ties = [];
-			const { container } = render(BracketPage, {
+			const { container } = await render(BracketPage, {
 				data: { ...data(value), changes: log, selectedStageId: 2 }
 			} as never);
 			await expect
@@ -1165,7 +1169,7 @@ it.each(['en', 'vi'] as const)(
 		ended.ending = { stage_id: 2, ended_at: '2026-10-26T00:00:00Z', champion: null };
 		ended.stages[0].lifecycle_state = 'CLOSED';
 		ended.stages[0].rounds[0].matches[0].slots[0].entry!.status = 'WITHDRAWN';
-		const rendered = render(BracketPage, { data: data(ended) } as never);
+		const rendered = await render(BracketPage, { data: data(ended) } as never);
 		await expect
 			.element(page.getByText(locale === 'en' ? 'Competition ended' : 'Giải đấu đã kết thúc'))
 			.toBeVisible();
@@ -1214,7 +1218,7 @@ it.each(['en', 'vi'] as const)(
 				}
 			]
 		};
-		const rendered = render(BracketPage, { data: props } as never);
+		const rendered = await render(BracketPage, { data: props } as never);
 		expect(rendered.container.textContent).toContain(
 			locale === 'en' ? 'Retired' : 'Đã lưu lịch sử'
 		);
@@ -1285,7 +1289,7 @@ describe('public TFT stage', () => {
 	}
 
 	it('renders lobbies and standings instead of bracket rounds, with TFT change labels', async () => {
-		const { container } = render(BracketPage, {
+		const { container } = await render(BracketPage, {
 			data: {
 				...data(tftCompetition()),
 				changes: {
@@ -1352,7 +1356,7 @@ describe('public TFT stage', () => {
 			block_reason: null,
 			cutoff_ties: []
 		};
-		render(BracketPage, { data: data(value) } as never);
+		await render(BracketPage, { data: data(value) } as never);
 
 		await expect
 			.element(page.getByRole('heading', { name: 'Top 2 per lobby advance' }))

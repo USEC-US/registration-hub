@@ -1,5 +1,5 @@
 <script lang="ts">
-	import RegistrationWizard from '$lib/components/registrations/RegistrationWizard.svelte';
+	import RegistrationWizard from '#lib/components/registrations/RegistrationWizard.svelte';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 </script>

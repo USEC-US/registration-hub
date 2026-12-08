@@ -2,8 +2,11 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ApiRequestError, requestJson } from './client';
 import type { ApiRequestOptions } from './client';
 
-vi.mock('$app/environment', () => ({ dev: false, browser: false }));
-vi.mock('$env/dynamic/public', () => ({ env: {} }));
+vi.mock('$app/env', () => ({ dev: false, browser: false }));
+vi.mock('$app/env/public', () => ({
+	PUBLIC_API_BASE_URL: undefined,
+	PUBLIC_TURNSTILE_SITE_KEY: undefined
+}));
 
 describe('requestJson', () => {
 	it('adds bearer token and parses json responses', async () => {
@@ -131,7 +134,7 @@ describe('requestJson', () => {
 
 	it('rejects a relative configured api base url', async () => {
 		vi.resetModules();
-		vi.doMock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: '/api' } }));
+		vi.doMock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: '/api' }));
 		const { requestJson: requestWithRelativeBase } = await import('./client');
 		const fetcher = vi.fn();
 

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { searchInstitutions } from '$lib/api/institutions';
-import type { InstitutionChoice } from '$lib/api/types';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { searchInstitutions } from '#lib/api/institutions.ts';
+import type { InstitutionChoice } from '#lib/api/types.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import InstitutionCombobox from './InstitutionCombobox.svelte';
 
-vi.mock('$lib/api/institutions', () => ({ searchInstitutions: vi.fn() }));
+vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn() }));
 
 const institution = {
 	id: 7,
@@ -31,7 +31,7 @@ afterEach(() => {
 it('selects a catalogue institution from search results', async () => {
 	let choice: InstitutionChoice | undefined;
 	vi.mocked(searchInstitutions).mockResolvedValue([institution]);
-	render(InstitutionCombobox, {
+	await render(InstitutionCombobox, {
 		get choice() {
 			return choice;
 		},
@@ -50,7 +50,7 @@ it('selects a catalogue institution from search results', async () => {
 it('uses a non-empty search label as a custom institution', async () => {
 	let choice: InstitutionChoice | undefined;
 	vi.mocked(searchInstitutions).mockResolvedValue([]);
-	render(InstitutionCombobox, {
+	await render(InstitutionCombobox, {
 		get choice() {
 			return choice;
 		},
@@ -69,7 +69,7 @@ it('uses a non-empty search label as a custom institution', async () => {
 it('selects the active search result with ArrowDown and Enter', async () => {
 	let choice: InstitutionChoice | undefined;
 	vi.mocked(searchInstitutions).mockResolvedValue([institution]);
-	render(InstitutionCombobox, {
+	await render(InstitutionCombobox, {
 		get choice() {
 			return choice;
 		},
@@ -90,7 +90,7 @@ it('selects the active search result with ArrowDown and Enter', async () => {
 
 it('removes stale result buttons before a new search debounce completes', async () => {
 	vi.mocked(searchInstitutions).mockResolvedValue([institution]);
-	render(InstitutionCombobox);
+	await render(InstitutionCombobox);
 
 	const input = page.getByLabelText('Institution');
 	await input.fill('science');
@@ -105,7 +105,7 @@ it('removes stale result buttons before a new search debounce completes', async 
 it('does not choose a stale active result when Enter is pressed after changing the query', async () => {
 	let choice: InstitutionChoice | undefined;
 	vi.mocked(searchInstitutions).mockResolvedValue([institution]);
-	render(InstitutionCombobox, {
+	await render(InstitutionCombobox, {
 		get choice() {
 			return choice;
 		},
@@ -133,7 +133,7 @@ it('does not reopen search results when Escape is pressed during an in-flight se
 				resolveSearch = resolve;
 			})
 	);
-	render(InstitutionCombobox);
+	await render(InstitutionCombobox);
 
 	const input = page.getByLabelText('Institution');
 	await input.fill('science');
@@ -149,7 +149,7 @@ it('does not reopen search results when Escape is pressed during an in-flight se
 });
 
 it('renders an account field error', async () => {
-	render(InstitutionCombobox, { error: 'Choose an institution.' });
+	await render(InstitutionCombobox, { error: 'Choose an institution.' });
 
 	await expect.element(page.getByText('Choose an institution.')).toBeVisible();
 	await expect.element(page.getByLabelText('Institution')).toHaveAttribute('aria-invalid', 'true');

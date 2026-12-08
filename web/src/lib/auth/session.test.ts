@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearSession, getAccessToken, getRefreshToken, saveSession } from './session';
 
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/env', () => ({ browser: true }));
 
 describe('session storage', () => {
 	const store = new Map<string, string>();

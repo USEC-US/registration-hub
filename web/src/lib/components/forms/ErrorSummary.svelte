@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as Alert from '$lib/components/ui/alert';
-	import * as m from '$lib/paraglide/messages';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		errors: readonly string[];

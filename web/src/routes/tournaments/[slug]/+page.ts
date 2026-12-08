@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { ApiRequestError } from '$lib/api/client';
-import { getTournament } from '$lib/api/tournaments';
-import * as m from '$lib/paraglide/messages';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { getTournament } from '#lib/api/tournaments.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ fetch, params }) => {

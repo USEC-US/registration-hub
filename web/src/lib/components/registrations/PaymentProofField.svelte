@@ -1,10 +1,10 @@
 <script lang="ts">
-	import * as Field from '$lib/components/ui/field';
-	import * as FileDropZone from '$lib/components/ui/file-drop-zone';
-	import { Button } from '$lib/components/ui/button';
+	import * as Field from '#lib/components/ui/field/index.ts';
+	import * as FileDropZone from '#lib/components/ui/file-drop-zone/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import Upload from '@lucide/svelte/icons/upload';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import * as m from '$lib/paraglide/messages';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let {
 		file = $bindable<File | undefined>(),

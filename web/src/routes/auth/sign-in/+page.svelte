@@ -1,19 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { assignInternalLocation } from '#lib/auth/navigation.ts';
+	import { match, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import ErrorSummary from '$lib/components/forms/ErrorSummary.svelte';
-	import Field from '$lib/components/forms/Field.svelte';
-	import TurnstileWidget from '$lib/components/forms/TurnstileWidget.svelte';
-	import { formErrorsFrom } from '$lib/forms/api-errors';
-	import { localizeInternalHref, sanitizeInternalRedirect } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { authState } from '$lib/states/auth-state.svelte';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import * as Card from '$lib/components/ui/card';
-	import * as FormField from '$lib/components/ui/field';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
+	import Field from '#lib/components/forms/Field.svelte';
+	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
+	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import { localizeInternalHref, sanitizeInternalRedirect } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as FormField from '#lib/components/ui/field/index.ts';
+	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 
 	let ready = $state(false);
 	onMount(() => {
@@ -49,7 +50,10 @@
 				return;
 			}
 
-			await goto(resolve(sanitizeInternalRedirect(page.url.searchParams.get('redirect'))));
+			const destination = resolve(sanitizeInternalRedirect(page.url.searchParams.get('redirect')));
+			// `goto` rejects for paths outside the app's routes; load those as full pages.
+			if (await match(destination)) await goto(destination);
+			else assignInternalLocation(destination);
 		} catch (cause) {
 			({ fieldErrors, formErrors } = formErrorsFrom(cause, m.auth_sign_in_failed()));
 		} finally {

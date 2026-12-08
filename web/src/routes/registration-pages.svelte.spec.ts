@@ -3,17 +3,17 @@ import { goto } from '$app/navigation';
 import { page as appPage } from '$app/state';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { ApiRequestError } from '$lib/api/client';
+import { ApiRequestError } from '#lib/api/client.ts';
 import {
 	getRegistration,
 	listRegistrations,
 	submitPaymentAttempt,
 	submitRegistration
-} from '$lib/api/registrations';
-import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '$lib/api/types';
-import { clearSession, getAccessToken } from '$lib/auth/session';
-import { replaceInternalLocation } from '$lib/auth/navigation';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+} from '#lib/api/registrations.ts';
+import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '#lib/api/types.ts';
+import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import RegistrationsPage from './account/registrations/+page.svelte';
 import RegistrationDetailPage from './account/registrations/[id]/+page.svelte';
 
@@ -27,10 +27,10 @@ const turnstileTokens = vi.hoisted(() => ({
 }));
 const turnstileDependencies = vi.hoisted(() => ({ reset: vi.fn() }));
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_TURNSTILE_SITE_KEY: 'site-key' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_TURNSTILE_SITE_KEY: 'site-key' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: mockPage }));
-vi.mock('$lib/api/registrations', () => ({
+vi.mock('#lib/api/registrations.ts', () => ({
 	reservePaymentInstructions: vi.fn().mockResolvedValue({
 		token: 'payment-token',
 		transfer_content_template: '{participant} thanh toan le phi Summer',
@@ -47,13 +47,13 @@ vi.mock('$lib/api/registrations', () => ({
 	submitPaymentAttempt: vi.fn(),
 	submitRegistration: vi.fn()
 }));
-vi.mock('$lib/auth/session', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/auth/session')>()),
+vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
 	getAccessToken: vi.fn(),
 	clearSession: vi.fn()
 }));
-vi.mock('$lib/api/institutions', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
-vi.mock('$lib/auth/navigation', () => ({ replaceInternalLocation: vi.fn() }));
+vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
+vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
 
 const accessToken = 'access-token';
 const game: PublicTournamentGame = {
@@ -166,7 +166,7 @@ beforeEach(() => {
 describe('account registration pages', () => {
 	it('lists registration snapshots with links to their details', async () => {
 		mockPage.url = new URL('https://usec.test/account/registrations');
-		const { container } = render(RegistrationsPage);
+		const { container } = await render(RegistrationsPage);
 
 		await expect.element(page.getByText(tournament.name)).toBeInTheDocument();
 		await expect.element(page.getByText(game.game_name)).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe('account registration pages', () => {
 
 	it('renders registration detail and refreshes it after payment submission', async () => {
 		mockPage.url = new URL('https://usec.test/account/registrations/33');
-		const { container } = render(RegistrationDetailPage);
+		const { container } = await render(RegistrationDetailPage);
 
 		await expect.element(page.getByText('teammate')).toBeInTheDocument();
 		expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
@@ -213,7 +213,7 @@ describe('account registration pages', () => {
 		vi.mocked(submitPaymentAttempt).mockRejectedValue(
 			new ApiRequestError(401, 'Authentication credentials were not provided.')
 		);
-		render(RegistrationDetailPage);
+		await render(RegistrationDetailPage);
 
 		await expect.element(page.getByLabelText('Transfer content')).toBeInTheDocument();
 		const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;

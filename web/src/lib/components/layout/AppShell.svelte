@@ -1,21 +1,22 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import type { CurrentUser } from '$lib/api/types';
-	import { localizeCurrentHref, localizeInternalHref } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale, locales } from '$lib/paraglide/runtime';
-	import { authState } from '$lib/states/auth-state.svelte';
+	import type { CurrentUser } from '#lib/api/types.ts';
+	import { assignInternalLocation } from '#lib/auth/navigation.ts';
+	import { localizeCurrentHref, localizeInternalHref } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale, locales } from '#lib/paraglide/runtime.js';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import { onMount } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import { ChevronDown } from '@lucide/svelte';
-	import Discord from '$lib/components/icons/Discord.svelte';
-	import Facebook from '$lib/components/icons/Facebook.svelte';
-	import Gmail from '$lib/components/icons/Gmail.svelte';
-	import RichText from '$lib/i18n/RichText.svelte';
-	import StagingBanner from '$lib/components/layout/StagingBanner.svelte';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import Discord from '#lib/components/icons/Discord.svelte';
+	import Facebook from '#lib/components/icons/Facebook.svelte';
+	import Gmail from '#lib/components/icons/Gmail.svelte';
+	import RichText from '#lib/i18n/RichText.svelte';
+	import StagingBanner from '#lib/components/layout/StagingBanner.svelte';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts';
 
 	interface Props {
 		children: Snippet;
@@ -32,7 +33,7 @@
 	function changeLocale(locale: Locale): void {
 		if (locale === getLocale()) return;
 
-		window.location.assign(resolve(localizeCurrentHref(page.url, locale)));
+		assignInternalLocation(resolve(localizeCurrentHref(page.url, locale)));
 	}
 
 	function welcomeName(user: CurrentUser): string {

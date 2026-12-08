@@ -1,19 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiRequestError } from '$lib/api/client';
-	import { getAccessToken } from '$lib/auth/session';
-	import { getPaymentSession, type RegistrationAccessOptions } from '$lib/api/registrations';
-	import type { RegistrationPaymentSession } from '$lib/api/types';
+	import { ApiRequestError } from '#lib/api/client.ts';
+	import { getAccessToken } from '#lib/auth/session.ts';
+	import { getPaymentSession, type RegistrationAccessOptions } from '#lib/api/registrations.ts';
+	import type { RegistrationPaymentSession } from '#lib/api/types.ts';
 	import {
 		getRegistrationStorage,
 		findSubmittedAccess,
 		forgetAccess
-	} from '$lib/registrations/browser-storage';
-	import RegistrationPaymentPanel from '$lib/components/registrations/RegistrationPaymentPanel.svelte';
-	import { Button } from '$lib/components/ui/button';
-	import * as Alert from '$lib/components/ui/alert';
-	import { Skeleton } from '$lib/components/ui/skeleton';
-	import * as m from '$lib/paraglide/messages';
+	} from '#lib/registrations/browser-storage.ts';
+	import RegistrationPaymentPanel from '#lib/components/registrations/RegistrationPaymentPanel.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
 	import WalletCards from '@lucide/svelte/icons/wallet-cards';
 
 	let { registrationId }: { registrationId: number } = $props();

@@ -1,5 +1,5 @@
-import { browser } from '$app/environment';
-import type { TokenPair } from '$lib/api/types';
+import { browser } from '$app/env';
+import type { TokenPair } from '#lib/api/types.ts';
 
 const ACCESS_TOKEN_KEY = 'usec.accessToken';
 const REFRESH_TOKEN_KEY = 'usec.refreshToken';

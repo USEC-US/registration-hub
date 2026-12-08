@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError } from '$lib/api/client';
-import type { CurrentUser, TokenPair } from '$lib/api/types';
-import { replaceInternalLocation } from '$lib/auth/navigation';
-import { getAccessToken, getRefreshToken, saveSession } from '$lib/auth/session';
+import { ApiRequestError } from '#lib/api/client.ts';
+import type { CurrentUser, TokenPair } from '#lib/api/types.ts';
+import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import { getAccessToken, getRefreshToken, saveSession } from '#lib/auth/session.ts';
 import { AuthState } from './auth-state.svelte';
 
 const dependencies = vi.hoisted(() => ({
@@ -16,13 +16,13 @@ const dependencies = vi.hoisted(() => ({
 	replaceInternalLocation: vi.fn()
 }));
 
-vi.mock('$app/environment', () => ({ browser: true }));
-vi.mock('$lib/api/auth', () => ({
+vi.mock('$app/env', () => ({ browser: true }));
+vi.mock('#lib/api/auth.ts', () => ({
 	getCurrentUser: dependencies.getCurrentUser,
 	signIn: dependencies.requestSignIn,
 	refreshAccessToken: dependencies.refreshAccessToken
 }));
-vi.mock('$lib/auth/session', () => ({
+vi.mock('#lib/auth/session.ts', () => ({
 	isSessionAccessToken: (token: string) => dependencies.accessToken === token,
 	getAccessToken: () => dependencies.accessToken,
 	getRefreshToken: () => dependencies.refreshToken,
@@ -37,13 +37,13 @@ vi.mock('$lib/auth/session', () => ({
 		dependencies.refreshToken = null;
 	}
 }));
-vi.mock('$lib/auth/navigation', () => ({
+vi.mock('#lib/auth/navigation.ts', () => ({
 	replaceInternalLocation: dependencies.replaceInternalLocation
 }));
-vi.mock('$lib/navigation', () => ({
-	localizeInternalHref: (href: string) => href
+vi.mock('#lib/navigation.ts', () => ({
+	localizeInternalHref: (href: string) => href.slice(1)
 }));
-vi.mock('$app/paths', () => ({ resolve: (href: string) => href }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path}` }));
 
 const currentUser: CurrentUser = {
 	id: 7,

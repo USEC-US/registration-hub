@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestJson } from './client';
-import { clearSession, getAccessToken, saveSession } from '$lib/auth/session';
+import { clearSession, getAccessToken, saveSession } from '#lib/auth/session.ts';
 
-vi.mock('$app/environment', () => ({ browser: true, dev: true }));
-vi.mock('$env/dynamic/public', () => ({ env: {} }));
+vi.mock('$app/env', () => ({ browser: true, dev: true }));
+vi.mock('$app/env/public', () => ({
+	PUBLIC_API_BASE_URL: undefined,
+	PUBLIC_TURNSTILE_SITE_KEY: undefined
+}));
 
 const baseUrl = 'http://api.test';
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
@@ -21,7 +24,7 @@ beforeEach(() => {
 describe('automatic token refresh', () => {
 	it('does not send an old page token after another tab signs in as a different account', async () => {
 		vi.resetModules();
-		const otherTab = await import('$lib/auth/session');
+		const otherTab = await import('#lib/auth/session.ts');
 		otherTab.saveSession({ access: 'other-account', refresh: 'other-refresh' });
 		let requests = 0;
 		const fetcher: typeof fetch = async () => {
@@ -36,7 +39,7 @@ describe('automatic token refresh', () => {
 	});
 	it('recognizes a token rotated by another tab', async () => {
 		vi.resetModules();
-		const otherTab = await import('$lib/auth/session');
+		const otherTab = await import('#lib/auth/session.ts');
 		otherTab.rotateSession(
 			{ access: 'fresh-in-other-tab', refresh: 'refresh' },
 			otherTab.getSessionRevision(),

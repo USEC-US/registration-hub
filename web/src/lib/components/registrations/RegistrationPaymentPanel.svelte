@@ -6,33 +6,33 @@
 		getPaymentSession,
 		uploadPaymentProof,
 		type RegistrationAccessOptions
-	} from '$lib/api/registrations';
-	import { searchInstitutions } from '$lib/api/institutions';
-	import { getTournament } from '$lib/api/tournaments';
-	import type { RegistrationPaymentSession } from '$lib/api/types';
+	} from '#lib/api/registrations.ts';
+	import { searchInstitutions } from '#lib/api/institutions.ts';
+	import { getTournament } from '#lib/api/tournaments.ts';
+	import type { RegistrationPaymentSession } from '#lib/api/types.ts';
 	import {
 		getRegistrationStorage,
 		readDraft,
 		writeDraft
-	} from '$lib/registrations/browser-storage';
-	import { localizeInternalHref } from '$lib/navigation';
-	import { paymentStatusMessage } from '$lib/registrations/payment-status';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as Alert from '$lib/components/ui/alert';
-	import { Separator } from '$lib/components/ui/separator';
+	} from '#lib/registrations/browser-storage.ts';
+	import { localizeInternalHref } from '#lib/navigation.ts';
+	import { paymentStatusMessage } from '#lib/registrations/payment-status.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
+	import { Separator } from '#lib/components/ui/separator/index.ts';
 	import Clock3 from '@lucide/svelte/icons/clock-3';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Download from '@lucide/svelte/icons/download';
 	import QrCode from '@lucide/svelte/icons/qr-code';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import PaymentProofField from './PaymentProofField.svelte';
-	import TurnstileWidget from '$lib/components/forms/TurnstileWidget.svelte';
-	import ErrorSummary from '$lib/components/forms/ErrorSummary.svelte';
+	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
+	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
 	import StatusTimeline from './StatusTimeline.svelte';
-	import { formErrorsFrom } from '$lib/forms/api-errors';
+	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
 	let {
 		session,
 		authority,

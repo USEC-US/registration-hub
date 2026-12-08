@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import type { PublicTournament } from '$lib/api/types';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
-import { resolveDisplayTimeZone } from '$lib/time/tournament-time';
+import type { PublicTournament } from '#lib/api/types.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import { resolveDisplayTimeZone } from '#lib/time/tournament-time.ts';
 import TournamentCard from './TournamentCard.svelte';
 import '../../../routes/layout.css';
 
@@ -52,12 +52,12 @@ afterEach(() => {
 describe('TournamentCard', () => {
 	it.each(['grid', 'featured'] as const)(
 		'renders a 16:9 %s cover with localized alt text',
-		(variant) => {
+		async (variant) => {
 			const coveredTournament = {
 				...tournament,
 				cover_image: '/media/tournaments/covers/usec-summer.jpg'
 			};
-			const { container } = render(TournamentCard, {
+			const { container } = await render(TournamentCard, {
 				tournament: coveredTournament,
 				displayTimeZone,
 				variant
@@ -74,8 +74,8 @@ describe('TournamentCard', () => {
 		}
 	);
 
-	it('omits the cover image slot when no cover image exists', () => {
-		const { container } = render(TournamentCard, {
+	it('omits the cover image slot when no cover image exists', async () => {
+		const { container } = await render(TournamentCard, {
 			tournament,
 			displayTimeZone,
 			variant: 'grid'
@@ -86,7 +86,7 @@ describe('TournamentCard', () => {
 	});
 
 	it('uses a single whole-card link target for the grid card', async () => {
-		const { container } = render(TournamentCard, {
+		const { container } = await render(TournamentCard, {
 			tournament,
 			displayTimeZone,
 			variant: 'grid'
@@ -102,8 +102,8 @@ describe('TournamentCard', () => {
 			.toHaveAttribute('href', '/en/tournaments/usec-summer-2026');
 	});
 
-	it('lets the grid card date range occupy the full bottom row', () => {
-		const { container } = render(TournamentCard, {
+	it('lets the grid card date range occupy the full bottom row', async () => {
+		const { container } = await render(TournamentCard, {
 			tournament,
 			displayTimeZone,
 			variant: 'grid'
@@ -117,8 +117,8 @@ describe('TournamentCard', () => {
 		expect(metadataCells.at(-1)).toBe(datesCell);
 	});
 
-	it('keeps date, location, and game-count metadata in the featured card', () => {
-		const { container } = render(TournamentCard, {
+	it('keeps date, location, and game-count metadata in the featured card', async () => {
+		const { container } = await render(TournamentCard, {
 			tournament,
 			displayTimeZone,
 			variant: 'featured'
@@ -127,7 +127,7 @@ describe('TournamentCard', () => {
 
 		expect(labels).toEqual(['Dates', 'Location', 'Games']);
 		expect(container.querySelectorAll('time')).toHaveLength(2);
-		expect(container).toHaveTextContent('HCMUS');
-		expect(container).toHaveTextContent('1');
+		expect(container).toMatchTextContent('HCMUS');
+		expect(container).toMatchTextContent('1');
 	});
 });

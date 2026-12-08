@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { RegistrationSubmissionPayload } from '$lib/api/types';
-	import * as Card from '$lib/components/ui/card';
-	import * as m from '$lib/paraglide/messages';
+	import type { RegistrationSubmissionPayload } from '#lib/api/types.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
 	let {
 		fields,
 		institutionLabels,

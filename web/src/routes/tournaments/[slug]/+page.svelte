@@ -1,9 +1,9 @@
 <script lang="ts">
-	import TournamentGameRow from '$lib/components/tournaments/TournamentGameRow.svelte';
-	import { Separator } from '$lib/components/ui/separator';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatTournamentDateTime } from '$lib/time/tournament-time';
+	import TournamentGameRow from '#lib/components/tournaments/TournamentGameRow.svelte';
+	import { Separator } from '#lib/components/ui/separator/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatTournamentDateTime } from '#lib/time/tournament-time.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

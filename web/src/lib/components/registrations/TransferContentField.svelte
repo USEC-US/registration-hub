@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ApiRequestError } from '$lib/api/client';
-	import { reservePaymentInstructions, getPaymentInstructions } from '$lib/api/registrations';
-	import * as m from '$lib/paraglide/messages';
-	import * as Field from '$lib/components/ui/field';
+	import { ApiRequestError } from '#lib/api/client.ts';
+	import { reservePaymentInstructions, getPaymentInstructions } from '#lib/api/registrations.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import * as Field from '#lib/components/ui/field/index.ts';
 	import { transferContent } from './transfer-content';
-	import { Button } from '$lib/components/ui/button';
+	import { Button } from '#lib/components/ui/button/index.ts';
 
 	let {
 		gameId,

@@ -7,7 +7,7 @@ import {
 	DEFAULT_DISPLAY_TIME_ZONE,
 	DISPLAY_TIME_ZONE_COOKIE,
 	DISPLAY_TIME_ZONE_DEPENDENCY
-} from '$lib/time/tournament-time';
+} from '#lib/time/tournament-time.ts';
 import RootLayout from './+layout.svelte';
 
 vi.mock('$app/navigation', () => ({ invalidate: vi.fn() }));
@@ -24,7 +24,7 @@ describe('display timezone hydration sync', () => {
 	it('stores a different detected viewer zone and invalidates only the layout dependency', async () => {
 		vi.spyOn(Temporal.Now, 'timeZoneId').mockReturnValue('America/New_York');
 
-		render(RootLayout, {
+		await render(RootLayout, {
 			children,
 			data: { displayTimeZone: DEFAULT_DISPLAY_TIME_ZONE }
 		} as never);
@@ -39,7 +39,7 @@ describe('display timezone hydration sync', () => {
 	it('does not write or invalidate when server and viewer zones already match', async () => {
 		vi.spyOn(Temporal.Now, 'timeZoneId').mockReturnValue(DEFAULT_DISPLAY_TIME_ZONE);
 
-		render(RootLayout, {
+		await render(RootLayout, {
 			children,
 			data: { displayTimeZone: DEFAULT_DISPLAY_TIME_ZONE }
 		} as never);

@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { createRawSnippet } from 'svelte';
-import type { PublicTournament, RegistrationRead } from '$lib/api/types';
-import { localizeCurrentHref } from '$lib/navigation';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import type { PublicTournament, RegistrationRead } from '#lib/api/types.ts';
+import { localizeCurrentHref } from '#lib/navigation.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import ErrorSummary from './forms/ErrorSummary.svelte';
 import Field from './forms/Field.svelte';
 import AppShell from './layout/AppShell.svelte';
@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe('form components', () => {
 	it('associates the field label and error with its input', async () => {
-		render(Field, {
+		await render(Field, {
 			label: 'Email',
 			name: 'email',
 			value: '',
@@ -80,15 +80,15 @@ describe('form components', () => {
 			autocomplete: 'email' as const,
 			spellcheck: false
 		};
-		render(Field, fieldProps);
+		await render(Field, fieldProps);
 
 		const input = page.getByRole('textbox', { name: 'Email' });
 		await expect.element(input).toHaveAttribute('autocomplete', 'email');
 		await expect.element(input).toHaveAttribute('spellcheck', 'false');
 	});
 
-	it('renders no error summary container when there are no errors', () => {
-		const { container } = render(ErrorSummary, { errors: [] });
+	it('renders no error summary container when there are no errors', async () => {
+		const { container } = await render(ErrorSummary, { errors: [] });
 
 		expect(container.childElementCount).toBe(0);
 	});
@@ -97,8 +97,8 @@ describe('form components', () => {
 describe('tournament components', () => {
 	it('localizes tournament chrome and registration state without translating source content', async () => {
 		overwriteGetLocale(() => 'vi');
-		render(TournamentCard, { tournament, displayTimeZone: 'Asia/Ho_Chi_Minh' });
-		render(TournamentGameRow, {
+		await render(TournamentCard, { tournament, displayTimeZone: 'Asia/Ho_Chi_Minh' });
+		await render(TournamentGameRow, {
 			tournament,
 			game: tournament.tournament_games[0],
 			displayTimeZone: 'Asia/Ho_Chi_Minh'
@@ -112,7 +112,7 @@ describe('tournament components', () => {
 
 	it('uses the numeric game id and current locale in the registration route', async () => {
 		overwriteGetLocale(() => 'vi');
-		render(TournamentGameRow, {
+		await render(TournamentGameRow, {
 			tournament,
 			game: tournament.tournament_games[0],
 			displayTimeZone: 'Asia/Ho_Chi_Minh'
@@ -123,20 +123,20 @@ describe('tournament components', () => {
 			.toHaveAttribute('href', '/tournaments/giai-mua-he/games/31/register');
 	});
 
-	it('uses Vietnamese paths for public shell and tournament navigation', () => {
+	it('uses Vietnamese paths for public shell and tournament navigation', async () => {
 		overwriteGetLocale(() => 'vi');
 		const children = createRawSnippet(() => ({ render: () => '<p>Content</p>' }));
-		const shell = render(AppShell, { children });
-		const card = render(TournamentCard, { tournament, displayTimeZone: 'Asia/Ho_Chi_Minh' });
+		const shell = await render(AppShell, { children });
+		const card = await render(TournamentCard, { tournament, displayTimeZone: 'Asia/Ho_Chi_Minh' });
 
 		expect(shell.container.querySelector('a[href="/"]')).not.toBeNull();
 		expect(shell.container.querySelector('a[href="/tournaments"]')).not.toBeNull();
 		expect(card.container.querySelectorAll('a[href="/tournaments/giai-mua-he"]')).toHaveLength(1);
 	});
 
-	it('uses the supplied responsive logo instead of the decorative brand dot', () => {
+	it('uses the supplied responsive logo instead of the decorative brand dot', async () => {
 		const children = createRawSnippet(() => ({ render: () => '<p>Content</p>' }));
-		const { container } = render(AppShell, { children });
+		const { container } = await render(AppShell, { children });
 		const brandLink = container.querySelector('nav > a[href="/"]');
 
 		expect(brandLink?.querySelector('source[type="image/avif"]')).toHaveAttribute(
@@ -161,13 +161,13 @@ describe('tournament components', () => {
 			hash: '#games'
 		};
 
-		expect(localizeCurrentHref(currentUrl, 'vi')).toBe('/tournaments?registration=open#games');
-		expect(localizeCurrentHref(currentUrl, 'en')).toBe('/en/tournaments?registration=open#games');
+		expect(localizeCurrentHref(currentUrl, 'vi')).toBe('tournaments?registration=open#games');
+		expect(localizeCurrentHref(currentUrl, 'en')).toBe('en/tournaments?registration=open#games');
 	});
 
 	it('renders Vietnamese as the current locale in the switcher', async () => {
 		const children = createRawSnippet(() => ({ render: () => '<p>Content</p>' }));
-		render(AppShell, { children });
+		await render(AppShell, { children });
 
 		await expect
 			.element(page.getByRole('button', { name: 'Ngôn ngữ' }))
@@ -182,7 +182,7 @@ describe('StatusTimeline', () => {
 			{ to_status: 'SUBMITTED', created_at: '2026-07-21T01:00:00Z' },
 			{ to_status: 'UNDER_REVIEW', created_at: '2026-07-22T02:30:00Z' }
 		];
-		const { container } = render(StatusTimeline, { props: { events } });
+		const { container } = await render(StatusTimeline, { props: { events } });
 
 		await expect
 			.element(page.getByRole('list', { name: 'Registration status timeline' }))

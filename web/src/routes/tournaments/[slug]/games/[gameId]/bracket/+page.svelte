@@ -11,16 +11,16 @@
 		PublicCompetitionMatchSlot,
 		PublicCompetitionMatchSnapshot,
 		PublicCompetitionRound
-	} from '$lib/api/types';
-	import TftStage from '$lib/components/competitions/TftStage.svelte';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Field from '$lib/components/ui/field';
-	import * as Alert from '$lib/components/ui/alert';
-	import { localizeInternalHref } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatTournamentDateTime } from '$lib/time/tournament-time';
+	} from '#lib/api/types.ts';
+	import TftStage from '#lib/components/competitions/TftStage.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Field from '#lib/components/ui/field/index.ts';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
+	import { localizeInternalHref } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatTournamentDateTime } from '#lib/time/tournament-time.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
