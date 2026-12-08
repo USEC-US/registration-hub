@@ -194,7 +194,6 @@ export class AuthState {
 		operationGeneration: number
 	): boolean {
 		const initialization = this.#initialization;
-
 		return (
 			initialization?.accessToken === accessToken &&
 			this.#sessionGeneration === generation &&

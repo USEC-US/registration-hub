@@ -41,9 +41,9 @@ vi.mock('#lib/auth/navigation.ts', () => ({
 	replaceInternalLocation: dependencies.replaceInternalLocation
 }));
 vi.mock('#lib/navigation.ts', () => ({
-	localizeInternalHref: (href: string) => href
+	localizeInternalHref: (href: string) => href.slice(1)
 }));
-vi.mock('$app/paths', () => ({ resolve: (href: string) => href }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path}` }));
 
 const currentUser: CurrentUser = {
 	id: 7,

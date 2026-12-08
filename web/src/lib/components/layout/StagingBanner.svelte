@@ -34,9 +34,12 @@
 			</Dialog.Header>
 
 			<div class="space-y-3 text-sm leading-relaxed text-foreground">
-				<p>{m.staging_dialog_p1()}</p>
-				<p>{m.staging_dialog_demo()}</p>
-
+				<p>
+					{m.staging_dialog_p1()}
+				</p>
+				<p>
+					{m.staging_dialog_demo()}
+				</p>
 				<p>
 					<RichText message={m.staging_dialog_p2} inputs={{}}>
 						{#snippet linkOverride(p)}

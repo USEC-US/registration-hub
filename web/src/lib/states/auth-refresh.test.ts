@@ -5,8 +5,8 @@ import { updateCurrentUser } from '#lib/api/auth.ts';
 
 vi.mock('$app/env', () => ({ browser: true, dev: true }));
 vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
-vi.mock('#lib/navigation.ts', () => ({ localizeInternalHref: (href: string) => href }));
-vi.mock('$app/paths', () => ({ resolve: (href: string) => href }));
+vi.mock('#lib/navigation.ts', () => ({ localizeInternalHref: (href: string) => href.slice(1) }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path}` }));
 vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
 
 const user = {

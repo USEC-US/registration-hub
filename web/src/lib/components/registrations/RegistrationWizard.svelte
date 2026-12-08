@@ -200,13 +200,7 @@
 		void stage;
 		untrack(edited);
 	});
-
-	beforeNavigate(({ shallow, type }) => {
-		if (shallow && type === 'goto') return;
-
-		return flush();
-	});
-
+	beforeNavigate(() => flush());
 	function restoreDraft() {
 		if (!restore) return;
 		const f = restore.fields;
@@ -271,7 +265,6 @@
 				const next = allowed.includes(requested as DraftStage)
 					? (requested as DraftStage)
 					: 'details';
-
 				if (stage !== next) stage = next;
 				if (requested && requested !== next) {
 					const url = new URL(page.url.href);
@@ -426,7 +419,6 @@
 		if (stage !== 'review') {
 			if ((stage === 'details' && !detailsValid()) || (stage === 'roster' && !rosterValid())) {
 				formErrors = [stage === 'details' ? m.stages_invalid() : m.stages_roster_invalid()];
-
 				await tick();
 				if (active) focusRegion?.focus();
 				return;
@@ -520,18 +512,10 @@
 	{:else}
 		{#if warning}<Alert.Root class="mb-4">
 				<Alert.Description>{m.stages_storage()}</Alert.Description>
-			</Alert.Root>
-		{/if}
-
+			</Alert.Root>{/if}
 		<SavedRegistrationChoices {entries} onrecover={recover} onforget={forget} />
-
-		{#if confirmation}
-			<h2>{m.registration_confirmed_heading()}</h2>
-
-			<p>
-				{m.registration_reference({ id: confirmation.id })}
-			</p>
-
+		{#if confirmation}<h2>{m.registration_confirmed_heading()}</h2>
+			<p>{m.registration_reference({ id: confirmation.id })}</p>
 			<p>{m.registration_corrections()}</p>
 		{:else if legacyBlocked}<Alert.Root class="mb-6">
 				<Alert.Title>{m.stages_legacy_title()}</Alert.Title><Alert.Description>
@@ -588,8 +572,7 @@
 								action="registration-submit"
 							/><Button type="submit" disabled={submitting}>{m.stages_recover()}</Button>
 						{:else}
-							{#if stage === 'details'}
-								<RegistrationDetailsStep
+							{#if stage === 'details'}<RegistrationDetailsStep
 									{teamRequired}
 									{fieldErrors}
 									bind:teamName

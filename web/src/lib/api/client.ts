@@ -25,7 +25,6 @@ async function renewAccessToken(baseUrl: string, fetcher: typeof fetch): Promise
 			});
 			const payload = await response.json().catch(() => null);
 			if (!response.ok) throw normalizeErrors(response.status, payload);
-
 			if (
 				!payload ||
 				typeof payload.access !== 'string' ||
