@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { CurrentUser } from '#lib/api/types.ts';
+	import { assignInternalLocation } from '#lib/auth/navigation.ts';
 	import { localizeCurrentHref, localizeInternalHref } from '#lib/navigation.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale, locales } from '#lib/paraglide/runtime.js';
@@ -32,7 +33,7 @@
 	function changeLocale(locale: Locale): void {
 		if (locale === getLocale()) return;
 
-		window.location.assign(resolve(localizeCurrentHref(page.url, locale)));
+		assignInternalLocation(resolve(localizeCurrentHref(page.url, locale)));
 	}
 
 	function welcomeName(user: CurrentUser): string {

@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
+import { match } from '$app/paths';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { ApiRequestError } from '#lib/api/client.ts';
 import { registerAccount, signIn, updateCurrentUser } from '#lib/api/auth.ts';
 import { searchInstitutions } from '#lib/api/institutions.ts';
 import type { CurrentUser, Institution, TokenPair } from '#lib/api/types.ts';
+import { assignInternalLocation } from '#lib/auth/navigation.ts';
 import { saveSession } from '#lib/auth/session.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
@@ -49,6 +51,7 @@ vi.mock('$app/paths', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$app/paths')>()),
 	match: vi.fn(async () => true)
 }));
+vi.mock('#lib/auth/navigation.ts', () => ({ assignInternalLocation: vi.fn() }));
 vi.mock('$app/state', () => ({
 	page: mockPage
 }));
@@ -108,6 +111,8 @@ beforeEach(() => {
 	overwriteGetLocale(() => 'en');
 	mockPage.url = new URL('https://usec.test/vi/account/profile?section=identity#school');
 	vi.mocked(goto).mockReset().mockResolvedValue(undefined);
+	vi.mocked(match).mockReset().mockResolvedValue({ id: '/', params: {} });
+	vi.mocked(assignInternalLocation).mockReset();
 	vi.mocked(registerAccount).mockReset();
 	vi.mocked(signIn).mockReset();
 	vi.mocked(updateCurrentUser).mockReset();
@@ -192,6 +197,21 @@ describe('sign-in page', () => {
 		await vi.waitFor(() =>
 			expect(goto).toHaveBeenCalledWith('/vi/account/registrations?status=pending#payment')
 		);
+	});
+
+	it('loads a redirect outside the app routes as a full page', async () => {
+		mockPage.url.searchParams.set('redirect', '/admin/');
+		vi.mocked(match).mockResolvedValue(null);
+		authStateMock.signIn.mockResolvedValue(user);
+		await render(SignInPage);
+
+		await page.getByLabelText('Email').fill('player@example.com');
+		await page.getByLabelText('Password').fill('strong-password');
+		await page.getByRole('button', { name: 'Sign in' }).click();
+
+		await vi.waitFor(() => expect(assignInternalLocation).toHaveBeenCalledWith('/admin/'));
+		expect(match).toHaveBeenCalledWith('/admin/');
+		expect(goto).not.toHaveBeenCalled();
 	});
 
 	it('ignores a legacy redirect parameter and uses the safe fallback', async () => {
@@ -379,6 +399,26 @@ describe('account creation page', () => {
 		);
 		expect(signIn).toHaveBeenCalledWith('player@example.com', 'strong-password', 'sign-in-token');
 		expect(saveSession).toHaveBeenCalledWith(tokens);
+	});
+
+	it('loads a post-registration redirect outside the app routes as a full page', async () => {
+		mockPage.url.searchParams.set('redirect', '/admin/');
+		vi.mocked(match).mockResolvedValue(null);
+		vi.mocked(registerAccount).mockResolvedValue(user);
+		vi.mocked(signIn).mockResolvedValue(tokens);
+		await render(RegisterPage);
+
+		await page.getByLabelText('Email').fill('player@example.com');
+		await page.getByLabelText('Password').fill('strong-password');
+		await page.getByLabelText(m.field_first_name(), { exact: true }).fill('Minh');
+		await page.getByLabelText(m.field_last_name(), { exact: true }).fill('Nguyen');
+		await page.getByLabelText('Institution').fill('science');
+		await page.getByRole('option', { name: /University of Science/ }).click();
+		await page.getByRole('button', { name: 'Create account' }).click();
+
+		await vi.waitFor(() => expect(assignInternalLocation).toHaveBeenCalledWith('/admin/'));
+		expect(match).toHaveBeenCalledWith('/admin/');
+		expect(goto).not.toHaveBeenCalled();
 	});
 
 	it('submits a custom institution choice with required account names', async () => {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { assignInternalLocation } from '#lib/auth/navigation.ts';
 	import { match, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { registerAccount, signIn } from '#lib/api/auth.ts';
@@ -58,7 +59,7 @@
 			const destination = resolve(returnTo);
 			// `goto` rejects for paths outside the app's routes; load those as full pages.
 			if (await match(destination)) await goto(destination);
-			else window.location.assign(destination);
+			else assignInternalLocation(destination);
 		} catch {
 			password = '';
 			phase = 'recovery';

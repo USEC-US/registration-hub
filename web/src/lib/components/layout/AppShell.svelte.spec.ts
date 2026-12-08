@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { createRawSnippet } from 'svelte';
 import type { CurrentUser } from '#lib/api/types.ts';
+import { assignInternalLocation } from '#lib/auth/navigation.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import AppShell from './AppShell.svelte';
@@ -23,6 +24,7 @@ vi.mock('$app/env/public', () => ({
 vi.mock('$app/state', () => ({
 	page: pageStateMock
 }));
+vi.mock('#lib/auth/navigation.ts', () => ({ assignInternalLocation: vi.fn() }));
 vi.mock('#lib/states/auth-state.svelte.ts', () => ({ authState: authStateMock }));
 
 const children = createRawSnippet(() => ({ render: () => '<p>Page content</p>' }));
@@ -53,6 +55,7 @@ beforeEach(() => {
 	authStateMock.status = 'idle';
 	authStateMock.currentUser = null;
 	authStateMock.initialize.mockReset().mockResolvedValue(null);
+	vi.mocked(assignInternalLocation).mockReset();
 });
 
 afterEach(() => {
@@ -110,6 +113,24 @@ describe('AppShell secondary navigation', () => {
 		await expect
 			.element(page.getByRole('menuitemradio', { name: m.locale_name_vi() }))
 			.toHaveAttribute('aria-checked', 'false');
+	});
+
+	it('reloads the current page in the chosen language and ignores the current one', async () => {
+		overwriteGetLocale(() => 'vi');
+		authStateMock.status = 'signed-out';
+		pageStateMock.url = new URL('https://usec.test/tournaments?status=open#list');
+		await renderShell();
+		const localeTrigger = page.getByRole('button', { name: m.locale_switcher_label() });
+
+		await localeTrigger.click();
+		await page.getByRole('menuitemradio', { name: m.locale_name_vi() }).click();
+		expect(assignInternalLocation).not.toHaveBeenCalled();
+
+		await localeTrigger.click();
+		await page.getByRole('menuitemradio', { name: m.locale_name_en() }).click();
+		expect(assignInternalLocation).toHaveBeenCalledExactlyOnceWith(
+			'/en/tournaments?status=open#list'
+		);
 	});
 
 	it('uses English name order for the signed-in welcome link', async () => {
