@@ -78,8 +78,8 @@ COPY web ./web
 # The project's build check requires a Turnstile site key.
 # This is Cloudflare's public always-pass TEST site key, not a secret.
 #
-# The real staging site key can still be provided at runtime because the
-# application uses $env/dynamic/public.
+# The real staging site key can still be provided at runtime because
+# web/src/env.ts declares it as a non-static public variable for $app/env/public.
 ARG PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA
 
 ENV PUBLIC_TURNSTILE_SITE_KEY=${PUBLIC_TURNSTILE_SITE_KEY}
