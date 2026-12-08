@@ -1,8 +1,8 @@
 <script lang="ts">
-	import * as Stepper from '$lib/components/ui/stepper';
+	import * as Stepper from '#lib/components/ui/stepper/index.ts';
 	import Check from '@lucide/svelte/icons/check';
-	import type { DraftStage } from '$lib/registrations/browser-storage';
-	import * as m from '$lib/paraglide/messages';
+	import type { DraftStage } from '#lib/registrations/browser-storage.ts';
+	import * as m from '#lib/paraglide/messages.js';
 	let {
 		stage,
 		completed,

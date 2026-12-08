@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { useStepperRoot } from '$lib/components/ui/stepper/stepper.svelte.js';
-	import type { StepperRootProps } from '$lib/components/ui/stepper/types';
+	import { useStepperRoot } from '#lib/components/ui/stepper/stepper.svelte.js';
+	import type { StepperRootProps } from '#lib/components/ui/stepper/types.ts';
 	import { box } from 'svelte-toolbelt';
 
 	let { step = $bindable(1), children }: StepperRootProps = $props();

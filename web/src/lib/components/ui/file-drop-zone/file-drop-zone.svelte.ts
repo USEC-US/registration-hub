@@ -1,5 +1,5 @@
 import type { ReadableBoxedValues } from 'svelte-toolbelt';
-import type { FileRejectedReason } from '$lib/components/ui/file-drop-zone/types';
+import type { FileRejectedReason } from '#lib/components/ui/file-drop-zone/types.ts';
 import { Context } from 'runed';
 import type { HTMLAttributes } from 'svelte/elements';
 

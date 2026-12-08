@@ -1,4 +1,4 @@
-import { ApiRequestError } from '$lib/api/client';
+import { ApiRequestError } from '#lib/api/client.ts';
 
 export interface FormErrorState {
 	fieldErrors: Record<string, string[]>;

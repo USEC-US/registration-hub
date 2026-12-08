@@ -4,7 +4,9 @@ import { render } from 'vitest-browser-svelte';
 import ErrorSummary from './ErrorSummary.svelte';
 
 it('renders every error within the generated destructive alert structure', async () => {
-	const { container } = render(ErrorSummary, { errors: ['First problem.', 'Second problem.'] });
+	const { container } = await render(ErrorSummary, {
+		errors: ['First problem.', 'Second problem.']
+	});
 
 	await expect.element(page.getByRole('alert')).toHaveAttribute('data-slot', 'alert');
 	await expect.element(page.getByRole('heading')).toHaveAttribute('data-slot', 'alert-title');

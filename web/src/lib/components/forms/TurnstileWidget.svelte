@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/env';
-	import { m } from '$lib/paraglide/messages';
-	import { getTurnstileSiteKey, type TurnstileAction } from '$lib/turnstile/config';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getTurnstileSiteKey, type TurnstileAction } from '#lib/turnstile/config.ts';
 	import { onMount } from 'svelte';
 
 	export const DEVELOPMENT_TURNSTILE_BYPASS_TOKEN = 'development-turnstile-bypass';

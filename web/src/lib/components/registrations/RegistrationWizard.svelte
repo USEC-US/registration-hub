@@ -8,9 +8,9 @@
 		RegistrationSubmissionPayload,
 		SubmitterRole,
 		RegistrationMemberInput
-	} from '$lib/api/types';
-	import { getAccessToken } from '$lib/auth/session';
-	import { authState } from '$lib/states/auth-state.svelte';
+	} from '#lib/api/types.ts';
+	import { getAccessToken } from '#lib/auth/session.ts';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import {
 		getRegistrationStorage,
 		readDraft,
@@ -22,37 +22,37 @@
 		type RegistrationDraft,
 		type SavedRegistrationAccess,
 		type PendingSavedRegistrationAccess
-	} from '$lib/registrations/browser-storage';
+	} from '#lib/registrations/browser-storage.ts';
 	import {
 		submitRegistrationAttempt,
 		recoverRegistrationAttempt,
 		type RegistrationSubmissionResult
-	} from '$lib/registrations/submission';
-	import RegistrationDetailsStep from '$lib/components/registrations/RegistrationDetailsStep.svelte';
-	import RegistrationReviewStep from '$lib/components/registrations/RegistrationReviewStep.svelte';
-	import RegistrationSteps from '$lib/components/registrations/RegistrationSteps.svelte';
-	import SavedRegistrationChoices from '$lib/components/registrations/SavedRegistrationChoices.svelte';
-	import RosterEditor from '$lib/components/registrations/RosterEditor.svelte';
-	import TurnstileWidget from '$lib/components/forms/TurnstileWidget.svelte';
-	import ErrorSummary from '$lib/components/forms/ErrorSummary.svelte';
-	import { Button } from '$lib/components/ui/button';
-	import * as Alert from '$lib/components/ui/alert';
-	import * as Card from '$lib/components/ui/card';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Separator } from '$lib/components/ui/separator';
-	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { Spinner } from '$lib/components/ui/spinner';
+	} from '#lib/registrations/submission.ts';
+	import RegistrationDetailsStep from '#lib/components/registrations/RegistrationDetailsStep.svelte';
+	import RegistrationReviewStep from '#lib/components/registrations/RegistrationReviewStep.svelte';
+	import RegistrationSteps from '#lib/components/registrations/RegistrationSteps.svelte';
+	import SavedRegistrationChoices from '#lib/components/registrations/SavedRegistrationChoices.svelte';
+	import RosterEditor from '#lib/components/registrations/RosterEditor.svelte';
+	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
+	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Separator } from '#lib/components/ui/separator/index.ts';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Check from '@lucide/svelte/icons/check';
 	import Gamepad2 from '@lucide/svelte/icons/gamepad-2';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UserRound from '@lucide/svelte/icons/user-round';
-	import { formErrorsFrom } from '$lib/forms/api-errors';
-	import { localizeInternalHref } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import type { PublicTournament, PublicTournamentGame } from '$lib/api/types';
+	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import { localizeInternalHref } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import type { PublicTournament, PublicTournamentGame } from '#lib/api/types.ts';
 	let { data }: { data: { tournament: PublicTournament; game: PublicTournamentGame } } = $props();
 	// The keyed instance owns these rules through its final departure flush, even if incoming props change first.
 	const instanceData = untrack(() => ({
@@ -200,7 +200,13 @@
 		void stage;
 		untrack(edited);
 	});
-	beforeNavigate(() => flush());
+
+	beforeNavigate(({ shallow, type }) => {
+		if (shallow && type === 'goto') return;
+
+		return flush();
+	});
+
 	function restoreDraft() {
 		if (!restore) return;
 		const f = restore.fields;
@@ -240,12 +246,11 @@
 		if (!allowed.includes(next)) next = allowed.at(-1)!;
 		stage = next;
 		formErrors = [];
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('step', next);
 		await goto(resolve(localizeInternalHref(`${url.pathname}${url.search}${url.hash}`)), {
-			replaceState: replace,
-			keepFocus: true,
-			noScroll: true
+			replace,
+			reset: false
 		});
 		await tick();
 		if (!active) return;
@@ -266,14 +271,14 @@
 				const next = allowed.includes(requested as DraftStage)
 					? (requested as DraftStage)
 					: 'details';
+
 				if (stage !== next) stage = next;
 				if (requested && requested !== next) {
-					const url = new URL(page.url);
+					const url = new URL(page.url.href);
 					url.searchParams.set('step', next);
 					void goto(resolve(localizeInternalHref(`${url.pathname}${url.search}${url.hash}`)), {
-						replaceState: true,
-						keepFocus: true,
-						noScroll: true
+						replace: true,
+						reset: false
 					});
 				}
 				void tick().then(() => {
@@ -421,6 +426,7 @@
 		if (stage !== 'review') {
 			if ((stage === 'details' && !detailsValid()) || (stage === 'roster' && !rosterValid())) {
 				formErrors = [stage === 'details' ? m.stages_invalid() : m.stages_roster_invalid()];
+
 				await tick();
 				if (active) focusRegion?.focus();
 				return;
@@ -514,10 +520,18 @@
 	{:else}
 		{#if warning}<Alert.Root class="mb-4">
 				<Alert.Description>{m.stages_storage()}</Alert.Description>
-			</Alert.Root>{/if}
+			</Alert.Root>
+		{/if}
+
 		<SavedRegistrationChoices {entries} onrecover={recover} onforget={forget} />
-		{#if confirmation}<h2>{m.registration_confirmed_heading()}</h2>
-			<p>{m.registration_reference({ id: confirmation.id })}</p>
+
+		{#if confirmation}
+			<h2>{m.registration_confirmed_heading()}</h2>
+
+			<p>
+				{m.registration_reference({ id: confirmation.id })}
+			</p>
+
 			<p>{m.registration_corrections()}</p>
 		{:else if legacyBlocked}<Alert.Root class="mb-6">
 				<Alert.Title>{m.stages_legacy_title()}</Alert.Title><Alert.Description>
@@ -574,7 +588,8 @@
 								action="registration-submit"
 							/><Button type="submit" disabled={submitting}>{m.stages_recover()}</Button>
 						{:else}
-							{#if stage === 'details'}<RegistrationDetailsStep
+							{#if stage === 'details'}
+								<RegistrationDetailsStep
 									{teamRequired}
 									{fieldErrors}
 									bind:teamName

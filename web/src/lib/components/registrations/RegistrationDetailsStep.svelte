@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { SubmitterRole } from '$lib/api/types';
-	import Field from '$lib/components/forms/Field.svelte';
-	import * as m from '$lib/paraglide/messages';
-	import * as Card from '$lib/components/ui/card';
-	import * as FormField from '$lib/components/ui/field';
-	import * as RadioGroup from '$lib/components/ui/radio-group';
+	import type { SubmitterRole } from '#lib/api/types.ts';
+	import Field from '#lib/components/forms/Field.svelte';
+	import * as m from '#lib/paraglide/messages.js';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as FormField from '#lib/components/ui/field/index.ts';
+	import * as RadioGroup from '#lib/components/ui/radio-group/index.ts';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';

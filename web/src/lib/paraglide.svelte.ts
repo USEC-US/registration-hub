@@ -1,9 +1,9 @@
-import type { Pathname } from '$app/types';
 import { resolve } from '$app/paths';
-import type { Locale as _Locale } from '$lib/paraglide/runtime';
-import { browser } from '$app/environment';
+import type { Locale as _Locale } from '#lib/paraglide/runtime.js';
+import { browser } from '$app/env';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { toPath } from '#lib/navigation.ts';
 
 import {
 	baseLocale,
@@ -11,7 +11,7 @@ import {
 	overwriteGetLocale,
 	overwriteSetLocale,
 	toLocale
-} from '$lib/paraglide/runtime';
+} from '#lib/paraglide/runtime.js';
 
 export class Locale {
 	#current: _Locale = $state(
@@ -23,7 +23,7 @@ export class Locale {
 
 		overwriteSetLocale((locale) => {
 			this.#current = locale;
-			goto(resolve(localizeHref(page.url.pathname, { locale }) as Pathname));
+			goto(resolve(toPath(localizeHref(page.url.pathname, { locale }))));
 		});
 	}
 }

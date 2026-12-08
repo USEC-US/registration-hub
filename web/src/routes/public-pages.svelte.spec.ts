@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import type { PublicTournament } from '$lib/api/types';
-import * as m from '$lib/paraglide/messages';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
-import { resolveDisplayTimeZone } from '$lib/time/tournament-time';
+import type { PublicTournament } from '#lib/api/types.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import { resolveDisplayTimeZone } from '#lib/time/tournament-time.ts';
 import HomePage from './+page.svelte';
 import TournamentListPage from './tournaments/+page.svelte';
 import TournamentDetailPage from './tournaments/[slug]/+page.svelte';
@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe('public tournament pages', () => {
 	it('renders the localized home chrome and real tournament data', async () => {
-		render(HomePage, { data: { tournaments: [tournament], displayTimeZone }, params: {} });
+		await render(HomePage, { data: { tournaments: [tournament], displayTimeZone }, params: {} });
 
 		await expect
 			.element(
@@ -100,7 +100,10 @@ describe('public tournament pages', () => {
 			makeTournament({ id: 4, name: 'Fourth Tournament', slug: 'fourth-tournament' })
 		];
 
-		const { container } = render(HomePage, { data: { tournaments, displayTimeZone }, params: {} });
+		const { container } = await render(HomePage, {
+			data: { tournaments, displayTimeZone },
+			params: {}
+		});
 
 		expect(container.querySelectorAll('article')).toHaveLength(1);
 		expect(getComputedStyle(container.querySelector('.spotlight-art img')!).objectFit).toBe(
@@ -117,8 +120,8 @@ describe('public tournament pages', () => {
 
 	it('renders a localized empty state without fabricated tournament cards', async () => {
 		overwriteGetLocale(() => 'vi');
-		render(HomePage, { data: { tournaments: [], displayTimeZone }, params: {} });
-		render(TournamentListPage, { data: { tournaments: [], displayTimeZone }, params: {} });
+		await render(HomePage, { data: { tournaments: [], displayTimeZone }, params: {} });
+		await render(TournamentListPage, { data: { tournaments: [], displayTimeZone }, params: {} });
 
 		expect(page.getByText('Hiện không có giải đấu nào được công bố.').elements()).toHaveLength(2);
 		expect(page.getByText('Hãy quay lại sau để xem các giải đấu sắp tới.').elements()).toHaveLength(
@@ -128,7 +131,7 @@ describe('public tournament pages', () => {
 	});
 
 	it('renders the direct tournament index heading and semantic card hierarchy', async () => {
-		render(TournamentListPage, {
+		await render(TournamentListPage, {
 			data: { tournaments: [tournament], displayTimeZone },
 			params: {}
 		});
@@ -141,14 +144,14 @@ describe('public tournament pages', () => {
 			.toBeInTheDocument();
 	});
 
-	it('renders all published tournaments in a responsive listing grid once each', () => {
+	it('renders all published tournaments in a responsive listing grid once each', async () => {
 		const tournaments = [
 			makeTournament({ id: 1, name: 'Featured Cup', slug: 'featured-cup', is_featured: true }),
 			makeTournament({ id: 2, name: 'Campus Clash', slug: 'campus-clash' }),
 			makeTournament({ id: 3, name: 'Spring Arena', slug: 'spring-arena' })
 		];
 
-		const { container } = render(TournamentListPage, {
+		const { container } = await render(TournamentListPage, {
 			data: { tournaments, displayTimeZone },
 			params: {}
 		});
@@ -161,26 +164,26 @@ describe('public tournament pages', () => {
 		}
 	});
 
-	it('uses the wide featured treatment before compact listing cards', () => {
+	it('uses the wide featured treatment before compact listing cards', async () => {
 		const tournaments = [
 			makeTournament({ id: 1, name: 'Featured Cup', slug: 'featured-cup', is_featured: true }),
 			makeTournament({ id: 2, name: 'Campus Clash', slug: 'campus-clash' })
 		];
 
-		const { container } = render(TournamentListPage, {
+		const { container } = await render(TournamentListPage, {
 			data: { tournaments, displayTimeZone },
 			params: {}
 		});
 		const articles = [...container.querySelectorAll('article')];
 
 		expect(articles[0]).toHaveClass('col-span-full');
-		expect(articles[0]).toHaveTextContent('Featured Cup');
+		expect(articles[0]).toMatchTextContent('Featured Cup');
 		expect(articles[1]).not.toHaveClass('col-span-full');
-		expect(articles[1]).toHaveTextContent('Campus Clash');
+		expect(articles[1]).toMatchTextContent('Campus Clash');
 	});
 
-	it('uses the full bottom metadata row for the longer Dates datum', () => {
-		const { container } = render(TournamentListPage, {
+	it('uses the full bottom metadata row for the longer Dates datum', async () => {
+		const { container } = await render(TournamentListPage, {
 			data: { tournaments: [tournament], displayTimeZone },
 			params: {}
 		});
@@ -190,8 +193,8 @@ describe('public tournament pages', () => {
 
 		expect(datesTerm?.parentElement).toHaveClass('col-span-2');
 	});
-	it('keeps explanatory tournament-list prose in the body typeface', () => {
-		const { container } = render(TournamentListPage, {
+	it('keeps explanatory tournament-list prose in the body typeface', async () => {
+		const { container } = await render(TournamentListPage, {
 			data: { tournaments: [tournament], displayTimeZone },
 			params: {}
 		});
@@ -206,11 +209,11 @@ describe('public tournament pages', () => {
 		overwriteGetLocale(() => 'vi');
 		const tournamentWithoutLocation = { ...tournament, location: '' };
 
-		render(TournamentListPage, {
+		await render(TournamentListPage, {
 			data: { tournaments: [tournamentWithoutLocation], displayTimeZone },
 			params: {}
 		});
-		render(TournamentDetailPage, {
+		await render(TournamentDetailPage, {
 			data: { tournament: tournamentWithoutLocation, displayTimeZone },
 			params: { slug: tournament.slug }
 		});
@@ -222,7 +225,7 @@ describe('public tournament pages', () => {
 		const coveredTournament = makeTournament({
 			cover_image: '/media/tournaments/covers/usec-summer.jpg'
 		});
-		const { container } = render(TournamentDetailPage, {
+		const { container } = await render(TournamentDetailPage, {
 			data: { tournament: coveredTournament, displayTimeZone },
 			params: { slug: coveredTournament.slug }
 		});
@@ -238,7 +241,7 @@ describe('public tournament pages', () => {
 		expect(frame.width).toBeGreaterThan(0);
 		expect(frame.height).toBeCloseTo((frame.width * 9) / 16, 1);
 	});
-	it('keeps UTC values in semantic times and formats them in the merged display zone', () => {
+	it('keeps UTC values in semantic times and formats them in the merged display zone', async () => {
 		const boundaryTournament = {
 			...tournament,
 			starts_at: '2026-08-15T01:00:00Z',
@@ -253,7 +256,7 @@ describe('public tournament pages', () => {
 		};
 		const viewerTimeZone = resolveDisplayTimeZone('America/New_York');
 
-		const card = render(TournamentListPage, {
+		const card = await render(TournamentListPage, {
 			data: { tournaments: [boundaryTournament], displayTimeZone: viewerTimeZone },
 			params: {}
 		});
@@ -264,7 +267,7 @@ describe('public tournament pages', () => {
 		]);
 		expect(cardTimes[0]).toHaveTextContent('08/14/2026');
 
-		const detail = render(TournamentDetailPage, {
+		const detail = await render(TournamentDetailPage, {
 			data: { tournament: boundaryTournament, displayTimeZone: viewerTimeZone },
 			params: { slug: boundaryTournament.slug }
 		});
@@ -279,7 +282,7 @@ describe('public tournament pages', () => {
 		expect(detailTimes[2]).toHaveTextContent('08/14/2026, 11:00 PM EDT');
 	});
 	it('renders tournament metadata, configured games, and an open registration action', async () => {
-		const { container } = render(TournamentDetailPage, {
+		const { container } = await render(TournamentDetailPage, {
 			data: { tournament, displayTimeZone },
 			params: { slug: tournament.slug }
 		});
@@ -317,7 +320,7 @@ describe('public tournament pages', () => {
 			is_registration_open: false
 		}));
 
-		render(TournamentDetailPage, {
+		await render(TournamentDetailPage, {
 			data: {
 				tournament: { ...tournament, tournament_games: unavailableGames },
 				displayTimeZone
@@ -336,7 +339,7 @@ describe('public tournament pages', () => {
 		expect(page.getByText('Closed', { exact: true }).elements()).toHaveLength(2);
 	});
 	it('keeps open games visibly actionable on the detail page', async () => {
-		render(TournamentDetailPage, {
+		await render(TournamentDetailPage, {
 			data: { tournament, displayTimeZone },
 			params: { slug: tournament.slug }
 		});
@@ -348,7 +351,7 @@ describe('public tournament pages', () => {
 	});
 	it('shows a localized empty game state and no registration action', async () => {
 		overwriteGetLocale(() => 'vi');
-		render(TournamentDetailPage, {
+		await render(TournamentDetailPage, {
 			data: { tournament: { ...tournament, tournament_games: [] }, displayTimeZone },
 			params: { slug: tournament.slug }
 		});

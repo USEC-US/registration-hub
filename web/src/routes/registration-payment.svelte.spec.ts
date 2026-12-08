@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { ApiRequestError } from '$lib/api/client';
+import { ApiRequestError } from '#lib/api/client.ts';
 import {
 	getRegistration,
 	listRegistrations,
@@ -11,28 +11,28 @@ import {
 	submitSavedRegistration,
 	getPaymentSession,
 	uploadPaymentProof
-} from '$lib/api/registrations';
-import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '$lib/api/types';
-import { clearSession, getAccessToken } from '$lib/auth/session';
-import { replaceInternalLocation } from '$lib/auth/navigation';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+} from '#lib/api/registrations.ts';
+import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '#lib/api/types.ts';
+import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
-import { registrationRoutePage as mockPage } from '$lib/test/registration-route-state.svelte';
+import { registrationRoutePage as mockPage } from '#lib/test/registration-route-state.svelte.ts';
 const turnstileTokens = vi.hoisted(() => ({
 	'registration-submit': 'registration-submit-token',
 	'payment-proof-submit': 'payment-proof-submit-token'
 }));
 const turnstileDependencies = vi.hoisted(() => ({ reset: vi.fn() }));
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_TURNSTILE_SITE_KEY: 'site-key' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_TURNSTILE_SITE_KEY: 'site-key' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
-vi.mock('$lib/states/auth-state.svelte', () => ({
+vi.mock('#lib/states/auth-state.svelte.ts', () => ({
 	authState: { initialize: vi.fn().mockResolvedValue(null), currentUser: null }
 }));
 vi.mock('$app/state', async () => ({
-	page: (await import('$lib/test/registration-route-state.svelte')).registrationRoutePage
+	page: (await import('#lib/test/registration-route-state.svelte.ts')).registrationRoutePage
 }));
-vi.mock('$lib/api/registrations', () => ({
+vi.mock('#lib/api/registrations.ts', () => ({
 	reservePaymentInstructions: vi.fn().mockResolvedValue({
 		token: 'payment-token',
 		transfer_content_template: '{participant} thanh toan le phi Summer',
@@ -53,13 +53,13 @@ vi.mock('$lib/api/registrations', () => ({
 	getPaymentSession: vi.fn(),
 	uploadPaymentProof: vi.fn()
 }));
-vi.mock('$lib/auth/session', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/auth/session')>()),
+vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
 	getAccessToken: vi.fn(),
 	clearSession: vi.fn()
 }));
-vi.mock('$lib/api/institutions', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
-vi.mock('$lib/auth/navigation', () => ({ replaceInternalLocation: vi.fn() }));
+vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
+vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
 
 const game: PublicTournamentGame = {
 	id: 10,
@@ -171,8 +171,8 @@ beforeEach(() => {
 	};
 });
 
-import PaymentPanel from '$lib/components/registrations/RegistrationPaymentPanel.svelte';
-import type { RegistrationPaymentSession } from '$lib/api/types';
+import PaymentPanel from '#lib/components/registrations/RegistrationPaymentPanel.svelte';
+import type { RegistrationPaymentSession } from '#lib/api/types.ts';
 const privateSession: RegistrationPaymentSession = {
 	tournament_slug: tournament.slug,
 	registration,
@@ -212,7 +212,7 @@ const privateSession: RegistrationPaymentSession = {
 };
 describe('private payment panel', () => {
 	it('shows saved bank data and requires full text when the QR omits it', async () => {
-		render(PaymentPanel, {
+		await render(PaymentPanel, {
 			session: privateSession,
 			authority: { credential: 'ab'.repeat(32) },
 			onupdated: vi.fn()
@@ -238,7 +238,7 @@ describe('private payment panel', () => {
 	it.each(['PENDING', 'VERIFIED'] as const)(
 		'protects %s reservations and hides actionable payment controls',
 		async (state) => {
-			render(PaymentPanel, {
+			await render(PaymentPanel, {
 				session: {
 					...privateSession,
 					payment_state: state,
@@ -258,7 +258,7 @@ describe('private payment panel', () => {
 		}
 	);
 	it('shows registration approval for an approved paid session', async () => {
-		render(PaymentPanel, {
+		await render(PaymentPanel, {
 			session: {
 				...privateSession,
 				registration: { ...registration, status: 'APPROVED' },
@@ -281,7 +281,7 @@ describe('private payment panel', () => {
 			.not.toBeInTheDocument();
 	});
 	it('shows review guidance and contact options while payment proof is pending', async () => {
-		render(PaymentPanel, {
+		await render(PaymentPanel, {
 			session: {
 				...privateSession,
 				payment_state: 'PENDING',
@@ -304,7 +304,7 @@ describe('private payment panel', () => {
 			.toHaveAttribute('href', 'mailto:hcmusec@gmail.com');
 	});
 	it('hides the payment deadline after proof has been submitted', async () => {
-		render(PaymentPanel, {
+		await render(PaymentPanel, {
 			session: {
 				...privateSession,
 				payment_state: 'PENDING',
@@ -332,7 +332,7 @@ it('labels removal of locally saved registration access', async () => {
 		})
 	);
 	vi.mocked(getPaymentSession).mockReset().mockResolvedValue(privateSession);
-	render(PaymentPage);
+	await render(PaymentPage);
 	await expect
 		.element(page.getByRole('heading', { name: 'Delete saved registration on this device' }))
 		.toBeVisible();
@@ -359,7 +359,7 @@ it('loads the private payment page with saved access and never falls through a w
 	);
 	vi.mocked(getAccessToken).mockReturnValue('owner-token');
 	vi.mocked(getPaymentSession).mockRejectedValue(new ApiRequestError(404, 'Not found'));
-	render(PaymentPage);
+	await render(PaymentPage);
 	await expect.element(page.getByText(/No saved access is available/)).toBeVisible();
 	expect(getPaymentSession).toHaveBeenCalledWith(33, { credential: 'ab'.repeat(32) });
 	await expect.element(page.getByText('001234')).not.toBeInTheDocument();
@@ -372,7 +372,7 @@ it('uploads validated proof with a fresh challenge and displays the returned pro
 		instructions: null
 	});
 	const updated = vi.fn();
-	render(PaymentPanel, {
+	await render(PaymentPanel, {
 		session: privateSession,
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: updated
@@ -394,7 +394,7 @@ it('uploads validated proof with a fresh challenge and displays the returned pro
 });
 it('shows copy failure without losing the full saved transfer content', async () => {
 	const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
-	render(PaymentPanel, {
+	await render(PaymentPanel, {
 		session: privateSession,
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: vi.fn()
@@ -418,7 +418,7 @@ it('uses server time, refreshes at the deadline, and cleans visibility listeners
 			instructions: null
 		});
 	const updated = vi.fn();
-	const view = render(PaymentPanel, {
+	const view = await render(PaymentPanel, {
 		session: { ...privateSession, payment_due_at: '2026-07-19T00:00:01Z' },
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: updated
@@ -431,7 +431,7 @@ it('uses server time, refreshes at the deadline, and cleans visibility listeners
 	expect(getPaymentSession).toHaveBeenCalledTimes(calls);
 });
 it('formats the countdown in hours and minutes without second-by-second churn', async () => {
-	render(PaymentPanel, {
+	await render(PaymentPanel, {
 		session: { ...privateSession, payment_due_at: '2026-07-19T01:02:00Z' },
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: vi.fn()
@@ -441,16 +441,16 @@ it('formats the countdown in hours and minutes without second-by-second churn', 
 	await expect.element(page.getByText('Time remaining: 1 hr 2 min')).toBeVisible();
 });
 it('shows a calm final-minute countdown instead of raw seconds', async () => {
-	render(PaymentPanel, {
+	await render(PaymentPanel, {
 		session: { ...privateSession, payment_due_at: '2026-07-19T00:00:30Z' },
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: vi.fn()
 	});
 	await expect.element(page.getByText('Time remaining: less than 1 min')).toBeVisible();
 });
-import { getTournament } from '$lib/api/tournaments';
-import { searchInstitutions } from '$lib/api/institutions';
-vi.mock('$lib/api/tournaments', () => ({ getTournament: vi.fn() }));
+import { getTournament } from '#lib/api/tournaments.ts';
+import { searchInstitutions } from '#lib/api/institutions.ts';
+vi.mock('#lib/api/tournaments.ts', () => ({ getTournament: vi.fn() }));
 it('expired payment has no actionable QR and copies still-valid schools into a fresh draft without changing history', async () => {
 	vi.mocked(getTournament).mockResolvedValue(tournament);
 	vi.mocked(searchInstitutions).mockResolvedValue([
@@ -485,7 +485,7 @@ it('expired payment has no actionable QR and copies still-valid schools into a f
 		institution_labels: { '1': 'Current school' },
 		saved_submission: { ...privateSession.saved_submission, members: [member] }
 	};
-	render(PaymentPanel, {
+	await render(PaymentPanel, {
 		session: expired,
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: vi.fn()
@@ -524,7 +524,7 @@ it('isolates private sessions while the same page navigates between saved regist
 			...privateSession,
 			registration: { ...registration, id, team_name: `Team ${id}` }
 		}));
-	render(PaymentPage);
+	await render(PaymentPage);
 	await expect.element(page.getByText(/Team 33/)).toBeVisible();
 	mockPage.params = { id: '34' };
 	mockPage.url = new URL('https://usec.test/registrations/34/payment');
@@ -544,7 +544,7 @@ it('clears the first record when the second route ID has no authority and ignore
 					finish = resolve;
 				})
 		);
-	render(PaymentPage);
+	await render(PaymentPage);
 	await vi.waitFor(() => expect(getPaymentSession).toHaveBeenCalledOnce());
 	mockPage.params = { id: '34' };
 	mockPage.url = new URL('https://usec.test/registrations/34/payment');
@@ -560,7 +560,7 @@ it('retains saved authority after a temporary load failure and offers retry', as
 		.mockReset()
 		.mockRejectedValueOnce(new ApiRequestError(503, 'Unavailable'))
 		.mockResolvedValueOnce(privateSession);
-	render(PaymentPage);
+	await render(PaymentPage);
 	await expect
 		.element(
 			page.getByText(
@@ -575,7 +575,7 @@ it('retains saved authority after a temporary load failure and offers retry', as
 });
 it('directs terminal participants who already transferred to the organizers', async () => {
 	vi.mocked(getTournament).mockResolvedValue(tournament);
-	render(PaymentPanel, {
+	await render(PaymentPanel, {
 		session: { ...privateSession, expired: true, instructions: null, can_upload_proof: false },
 		authority: { credential: 'ab'.repeat(32) },
 		onupdated: vi.fn()
@@ -588,13 +588,13 @@ it('directs terminal participants who already transferred to the organizers', as
 		)
 		.toBeVisible();
 	await expect
-		.element(page.getByRole('link', { name: 'Contact organizers' }))
+		.element(page.getByRole('link', { name: 'Contact organizers on Facebook' }))
 		.toHaveAttribute('href', 'https://facebook.com/hcmusec');
 });
 it('removes an already displayed private session when navigating to a registration without saved authority', async () => {
 	savedPayment(33, 'ab');
 	vi.mocked(getPaymentSession).mockReset().mockResolvedValue(privateSession);
-	render(PaymentPage);
+	await render(PaymentPage);
 	await expect.element(page.getByText('001234', { exact: true })).toBeVisible();
 	mockPage.params = { id: '34' };
 	mockPage.url = new URL('https://usec.test/registrations/34/payment');

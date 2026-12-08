@@ -1,5 +1,5 @@
-import { ApiRequestError } from '$lib/api/client';
-import { CompetitionRevisionMismatchError, getCompetitionSnapshot } from '$lib/api/competitions';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { CompetitionRevisionMismatchError, getCompetitionSnapshot } from '#lib/api/competitions.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ fetch, params, url }) => {

@@ -1,5 +1,5 @@
-import type { Pathname } from '$app/types';
-import { getLocale, locales, localizeHref } from '$lib/paraglide/runtime';
+import type { Path } from '$app/types';
+import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
 
 type Locale = (typeof locales)[number];
 type CurrentUrl = Pick<URL, 'pathname' | 'search' | 'hash'>;
@@ -17,17 +17,22 @@ function hasUnsafeRedirectCharacter(value: string): boolean {
 	return false;
 }
 
-export function localizeInternalHref(href: string): Pathname {
-	return localizeHref(href, { locale: getLocale() }) as Pathname;
+// SvelteKit 3 `Path`s have no leading `/`; `resolve` parses a `/`-prefixed string as a route ID.
+export function toPath(href: string): Path {
+	return href.slice(1) as Path;
 }
 
-export function localizeCurrentHref(currentUrl: CurrentUrl, locale: Locale): Pathname {
-	return localizeHref(`${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`, {
-		locale
-	}) as Pathname;
+export function localizeInternalHref(href: string): Path {
+	return toPath(localizeHref(href, { locale: getLocale() }));
 }
 
-export function sanitizeInternalRedirect(destination: string | null | undefined): Pathname {
+export function localizeCurrentHref(currentUrl: CurrentUrl, locale: Locale): Path {
+	return toPath(
+		localizeHref(`${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`, { locale })
+	);
+}
+
+export function sanitizeInternalRedirect(destination: string | null | undefined): Path {
 	const fallback = () => localizeInternalHref('/account/registrations');
 	if (!destination || !destination.startsWith('/') || destination.startsWith('//')) {
 		return fallback();
@@ -47,5 +52,8 @@ export function sanitizeInternalRedirect(destination: string | null | undefined)
 		return fallback();
 	}
 
-	return destination as Pathname;
+	const path = toPath(destination);
+	// Without its `/`, `/foo:bar` reads as a URL scheme, and `resolve` throws on it.
+	if (/^[a-z][a-z\d+\-.]*:/i.test(path)) return fallback();
+	return path;
 }

@@ -1,12 +1,12 @@
-import { browser, dev } from '$app/environment';
-import { env } from '$env/dynamic/public';
+import { browser, dev } from '$app/env';
+import { PUBLIC_API_BASE_URL } from '$app/env/public';
 import {
 	getAccessToken,
 	getRefreshToken,
 	getSessionRevision,
 	isSessionAccessToken,
 	rotateSession
-} from '$lib/auth/session';
+} from '#lib/auth/session.ts';
 
 const refreshes = new Map<string, Promise<string | null>>();
 
@@ -25,6 +25,7 @@ async function renewAccessToken(baseUrl: string, fetcher: typeof fetch): Promise
 			});
 			const payload = await response.json().catch(() => null);
 			if (!response.ok) throw normalizeErrors(response.status, payload);
+
 			if (
 				!payload ||
 				typeof payload.access !== 'string' ||
@@ -49,13 +50,13 @@ async function renewAccessToken(baseUrl: string, fetcher: typeof fetch): Promise
 }
 
 function getDefaultApiBaseUrl(): string {
-	if (env.PUBLIC_API_BASE_URL) {
+	if (PUBLIC_API_BASE_URL) {
 		try {
-			const configuredUrl = new URL(env.PUBLIC_API_BASE_URL);
+			const configuredUrl = new URL(PUBLIC_API_BASE_URL);
 			if (configuredUrl.protocol !== 'http:' && configuredUrl.protocol !== 'https:') {
 				throw new Error();
 			}
-			return env.PUBLIC_API_BASE_URL.replace(/\/+$/, '');
+			return PUBLIC_API_BASE_URL.replace(/\/+$/, '');
 		} catch {
 			throw new Error('PUBLIC_API_BASE_URL must be an absolute HTTP(S) URL.');
 		}

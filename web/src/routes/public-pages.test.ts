@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError } from '$lib/api/client';
-import { getTournament, listTournaments } from '$lib/api/tournaments';
-import type { PublicTournament } from '$lib/api/types';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { getTournament, listTournaments } from '#lib/api/tournaments.ts';
+import type { PublicTournament } from '#lib/api/types.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { load as homeLoad } from './+page';
 import { load as tournamentListLoad } from './tournaments/+page';
 import { load as tournamentDetailLoad } from './tournaments/[slug]/+page';
 import { load as registrationLoad } from './tournaments/[slug]/games/[gameId]/register/+page';
 
-vi.mock('$lib/api/tournaments', () => ({
+vi.mock('#lib/api/tournaments.ts', () => ({
 	listTournaments: vi.fn(),
 	getTournament: vi.fn()
 }));

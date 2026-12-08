@@ -1,4 +1,4 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 export function replaceInternalLocation(href: string): void {
 	if (!browser) return;

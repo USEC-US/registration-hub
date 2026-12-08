@@ -2,7 +2,7 @@ import { fromStore, writable } from 'svelte/store';
 import { expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import DatePicker from './DatePicker.svelte';
 
 it.each([
@@ -13,7 +13,7 @@ it.each([
 	async (locale, displayed, openLabel, monthLabel, yearLabel) => {
 		overwriteGetLocale(() => locale);
 		const state = fromStore(writable('2005-03-12'));
-		const { container } = render(DatePicker, {
+		const { container } = await render(DatePicker, {
 			id: 'birthday',
 			name: 'birthday',
 			locale,
@@ -57,7 +57,7 @@ it.each([
 it('clears stale ISO values and blocks invalid or future dates without discarding typed text', async () => {
 	overwriteGetLocale(() => 'en');
 	const state = fromStore(writable('2005-03-12'));
-	render(DatePicker, {
+	await render(DatePicker, {
 		id: 'birthday',
 		name: 'birthday',
 		locale: 'en',
@@ -84,7 +84,7 @@ it('clears stale ISO values and blocks invalid or future dates without discardin
 it('reformats an existing birth date when the site language changes', async () => {
 	const language = fromStore(writable('en'));
 	const birthday = fromStore(writable('2005-03-12'));
-	render(DatePicker, {
+	await render(DatePicker, {
 		id: 'birthday',
 		name: 'birthday',
 		get locale() {

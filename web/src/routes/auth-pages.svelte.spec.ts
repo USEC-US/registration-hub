@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { ApiRequestError } from '$lib/api/client';
-import { registerAccount, signIn, updateCurrentUser } from '$lib/api/auth';
-import { searchInstitutions } from '$lib/api/institutions';
-import type { CurrentUser, Institution, TokenPair } from '$lib/api/types';
-import { saveSession } from '$lib/auth/session';
-import * as m from '$lib/paraglide/messages';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
-import type { AuthSessionSnapshot } from '$lib/states/auth-state.svelte';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { registerAccount, signIn, updateCurrentUser } from '#lib/api/auth.ts';
+import { searchInstitutions } from '#lib/api/institutions.ts';
+import type { CurrentUser, Institution, TokenPair } from '#lib/api/types.ts';
+import { saveSession } from '#lib/auth/session.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import type { AuthSessionSnapshot } from '#lib/states/auth-state.svelte.ts';
 import ProfilePage from './account/profile/+page.svelte';
 import LogoutPage from './auth/logout/+page.svelte';
 import RegisterPage from './auth/register/+page.svelte';
@@ -39,23 +39,31 @@ const turnstileDependencies = vi.hoisted(() => ({
 	reset: vi.fn()
 }));
 
-vi.mock('$env/dynamic/public', () => ({ env: turnstileDependencies.env }));
+// Browser-mode mocks snapshot exported values at load, so expose the per-test key through a function.
+vi.mock('#lib/turnstile/config.ts', () => ({
+	getTurnstileSiteKey: () => turnstileDependencies.env.PUBLIC_TURNSTILE_SITE_KEY ?? ''
+}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+// The test runner has no app routes, so an unmocked `match` would trigger a real full-page navigation.
+vi.mock('$app/paths', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$app/paths')>()),
+	match: vi.fn(async () => true)
+}));
 vi.mock('$app/state', () => ({
 	page: mockPage
 }));
-vi.mock('$lib/api/auth', () => ({
+vi.mock('#lib/api/auth.ts', () => ({
 	getCurrentUser: vi.fn(),
 	registerAccount: vi.fn(),
 	signIn: vi.fn(),
 	updateCurrentUser: vi.fn()
 }));
-vi.mock('$lib/api/institutions', () => ({ searchInstitutions: vi.fn() }));
-vi.mock('$lib/auth/session', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/auth/session')>()),
+vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn() }));
+vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
 	saveSession: vi.fn()
 }));
-vi.mock('$lib/states/auth-state.svelte', () => ({ authState: authStateMock }));
+vi.mock('#lib/states/auth-state.svelte.ts', () => ({ authState: authStateMock }));
 
 const tokens: TokenPair = { access: 'access-token', refresh: 'refresh-token' };
 const sessionSnapshot: AuthSessionSnapshot = {
@@ -141,7 +149,7 @@ describe.each([
 	['account registration', RegisterPage, 'Create account']
 ] as const)('%s after hydration', (_name, Component, buttonName) => {
 	it('enables its submit action with a POST fallback once the client is ready', async () => {
-		const { container } = render(Component);
+		const { container } = await render(Component);
 		await expect.element(page.getByRole('button', { name: buttonName, exact: true })).toBeEnabled();
 		expect(container.querySelector('form')?.method).toBe('post');
 	});
@@ -150,7 +158,7 @@ describe.each([
 describe('sign-in page', () => {
 	it('delegates sign-in to auth state before a locale-safe fallback navigation', async () => {
 		authStateMock.signIn.mockResolvedValue(user);
-		const { container } = render(SignInPage);
+		const { container } = await render(SignInPage);
 
 		const email = page.getByLabelText('Email');
 		const password = page.getByLabelText('Password');
@@ -175,7 +183,7 @@ describe('sign-in page', () => {
 			'https://usec.test/auth/sign-in?redirect=%2Fvi%2Faccount%2Fregistrations%3Fstatus%3Dpending%23payment'
 		);
 		authStateMock.signIn.mockResolvedValue(user);
-		render(SignInPage);
+		await render(SignInPage);
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
@@ -192,7 +200,7 @@ describe('sign-in page', () => {
 			`https://usec.test/auth/sign-in?${legacyRedirectParameter}=%2Fvi%2Faccount%2Fregistrations`
 		);
 		authStateMock.signIn.mockResolvedValue(user);
-		render(SignInPage);
+		await render(SignInPage);
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
@@ -208,7 +216,7 @@ describe('sign-in page', () => {
 				resolveSignIn = resolve;
 			})
 		);
-		const { container } = render(SignInPage);
+		const { container } = await render(SignInPage);
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
 		const button = page.getByRole('button', { name: 'Sign in' }).elements()[0] as HTMLButtonElement;
@@ -231,7 +239,7 @@ describe('sign-in page', () => {
 				'The email or password is incorrect.'
 			])
 		);
-		render(SignInPage);
+		await render(SignInPage);
 		await page.getByLabelText('Email').fill('invalid@example.com');
 		await page.getByLabelText('Password').fill('wrong-password');
 		await page.getByRole('button', { name: 'Sign in' }).click();
@@ -242,7 +250,7 @@ describe('sign-in page', () => {
 
 	it('stays on the form when sign-in cannot hydrate the current user', async () => {
 		authStateMock.signIn.mockResolvedValue(null);
-		render(SignInPage);
+		await render(SignInPage);
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
@@ -254,7 +262,7 @@ describe('sign-in page', () => {
 
 	it('blocks sign-in until Turnstile has a token', async () => {
 		turnstileTokens['sign-in'] = '';
-		render(SignInPage);
+		await render(SignInPage);
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
@@ -268,7 +276,7 @@ describe('sign-in page', () => {
 		delete turnstileDependencies.env.PUBLIC_TURNSTILE_SITE_KEY;
 		window.turnstile = undefined;
 		authStateMock.signIn.mockResolvedValue(user);
-		render(SignInPage);
+		await render(SignInPage);
 
 		await expect.element(page.getByText(/PUBLIC_TURNSTILE_SITE_KEY/)).toBeVisible();
 		await page.getByLabelText('Email').fill('player@example.com');
@@ -281,7 +289,7 @@ describe('sign-in page', () => {
 
 	it('requires a fresh Turnstile callback before retrying sign-in', async () => {
 		authStateMock.signIn.mockRejectedValue(new Error('Request failed.'));
-		render(SignInPage);
+		await render(SignInPage);
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
@@ -299,7 +307,7 @@ describe('sign-in page', () => {
 describe('logout page', () => {
 	it('signs out and redirects to the localized home page', async () => {
 		authStateMock.signOutAndRedirect.mockClear();
-		render(LogoutPage);
+		await render(LogoutPage);
 
 		await vi.waitFor(() => expect(authStateMock.signOutAndRedirect).toHaveBeenCalledWith('/en/'));
 		await expect.element(page.getByText(m.auth_signed_out_redirecting())).toBeVisible();
@@ -310,7 +318,7 @@ describe('account creation page', () => {
 	it('requires a fresh Turnstile callback before retrying account registration', async () => {
 		vi.mocked(registerAccount).mockRejectedValue(new Error('Request failed.'));
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
-		render(RegisterPage);
+		await render(RegisterPage);
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
@@ -339,7 +347,7 @@ describe('account creation page', () => {
 		overwriteGetLocale(() => 'vi');
 		vi.mocked(registerAccount).mockResolvedValue({ ...user, email: 'player@example.com' });
 		vi.mocked(signIn).mockResolvedValue(tokens);
-		const { container } = render(RegisterPage);
+		const { container } = await render(RegisterPage);
 		expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
 		expect(container.querySelector('button[type="submit"]')).toHaveAttribute('data-slot', 'button');
 
@@ -377,7 +385,7 @@ describe('account creation page', () => {
 		vi.mocked(registerAccount).mockResolvedValue(user);
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
 		vi.mocked(signIn).mockResolvedValue(tokens);
-		const { container } = render(RegisterPage);
+		const { container } = await render(RegisterPage);
 
 		const firstName = container.querySelector('input[name="first_name"]');
 		const lastName = container.querySelector('input[name="last_name"]');
@@ -412,7 +420,7 @@ describe('account creation page', () => {
 			])
 		);
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
-		render(RegisterPage);
+		await render(RegisterPage);
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
 		await page.getByLabelText('First name').fill(user.first_name);
@@ -431,7 +439,7 @@ describe('account creation page', () => {
 		vi.mocked(registerAccount).mockResolvedValue(user);
 		vi.mocked(signIn).mockRejectedValue(new ApiRequestError(401, 'Invalid credentials.'));
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
-		render(RegisterPage);
+		await render(RegisterPage);
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
 		await page.getByLabelText('First name').fill(user.first_name);
@@ -452,7 +460,7 @@ describe('account creation page', () => {
 	it('blocks account registration until Turnstile has a token', async () => {
 		turnstileTokens['account-register'] = '';
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
-		render(RegisterPage);
+		await render(RegisterPage);
 
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
@@ -470,7 +478,7 @@ describe('account creation page', () => {
 describe('profile page', () => {
 	it('delegates missing tokens to auth state and renders its redirecting UI', async () => {
 		authStateMock.requireAccessToken.mockReturnValue(null);
-		render(ProfilePage);
+		await render(ProfilePage);
 
 		await vi.waitFor(() => expect(authStateMock.requireAccessToken).toHaveBeenCalledOnce());
 		await expect.element(page.getByText(m.auth_redirecting_to_sign_in())).toBeVisible();
@@ -484,7 +492,7 @@ describe('profile page', () => {
 			...user,
 			institution: { ...institution, label: 'HCMUS - VNU' }
 		});
-		const { container } = render(ProfilePage);
+		const { container } = await render(ProfilePage);
 		await vi.waitFor(() => expect(authStateMock.initialize).toHaveBeenCalledOnce());
 		authStateMock.updateCurrentUser.mockClear();
 
@@ -526,7 +534,7 @@ describe('profile page', () => {
 				resolveUpdate = resolve;
 			})
 		);
-		render(ProfilePage);
+		await render(ProfilePage);
 		await vi.waitFor(() => expect(authStateMock.initialize).toHaveBeenCalledOnce());
 
 		await page.getByRole('button', { name: 'Save profile' }).click();
@@ -557,7 +565,7 @@ describe('profile page', () => {
 			})
 		);
 		authStateMock.handleAuthenticationError.mockReturnValue(true);
-		render(ProfilePage);
+		await render(ProfilePage);
 		await vi.waitFor(() => expect(authStateMock.initialize).toHaveBeenCalledOnce());
 
 		await page.getByRole('button', { name: 'Save profile' }).click();
@@ -587,7 +595,7 @@ describe('profile page', () => {
 				rejectUpdate = reject;
 			})
 		);
-		render(ProfilePage);
+		await render(ProfilePage);
 		await vi.waitFor(() => expect(authStateMock.initialize).toHaveBeenCalledOnce());
 
 		await page.getByRole('button', { name: 'Save profile' }).click();
@@ -617,7 +625,7 @@ describe('profile page', () => {
 		authStateMock.requireAccessToken.mockReturnValue(tokens.access);
 		authStateMock.initialize.mockResolvedValue(null);
 		authStateMock.status = 'unavailable';
-		render(ProfilePage);
+		await render(ProfilePage);
 
 		await expect.element(page.getByText(m.profile_load_failed())).toBeVisible();
 		expect(authStateMock.handleAuthenticationError).not.toHaveBeenCalled();
@@ -629,7 +637,7 @@ describe('profile page', () => {
 		authStateMock.currentUser = user;
 		authStateMock.handleAuthenticationError.mockReturnValue(true);
 		vi.mocked(updateCurrentUser).mockRejectedValue(new ApiRequestError(403, 'Forbidden.'));
-		render(ProfilePage);
+		await render(ProfilePage);
 
 		await page.getByRole('button', { name: 'Save profile' }).click();
 		await vi.waitFor(() => expect(authStateMock.handleAuthenticationError).toHaveBeenCalledOnce());
@@ -644,7 +652,7 @@ describe('profile page', () => {
 				institution_label: ['Use 128 characters or fewer.']
 			})
 		);
-		render(ProfilePage);
+		await render(ProfilePage);
 
 		await page.getByRole('button', { name: 'Save profile' }).click();
 		await expect.element(page.getByText('Use 128 characters or fewer.')).toBeInTheDocument();

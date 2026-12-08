@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { updateCurrentUser } from '$lib/api/auth';
-	import type { InstitutionChoice } from '$lib/api/types';
-	import ErrorSummary from '$lib/components/forms/ErrorSummary.svelte';
-	import Field from '$lib/components/forms/Field.svelte';
-	import InstitutionCombobox from '$lib/components/forms/InstitutionCombobox.svelte';
-	import { formErrorsFrom } from '$lib/forms/api-errors';
-	import { authState } from '$lib/states/auth-state.svelte';
-	import * as m from '$lib/paraglide/messages';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import * as Card from '$lib/components/ui/card';
-	import * as FormField from '$lib/components/ui/field';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import { updateCurrentUser } from '#lib/api/auth.ts';
+	import type { InstitutionChoice } from '#lib/api/types.ts';
+	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
+	import Field from '#lib/components/forms/Field.svelte';
+	import InstitutionCombobox from '#lib/components/forms/InstitutionCombobox.svelte';
+	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as FormField from '#lib/components/ui/field/index.ts';
+	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 	import { onMount } from 'svelte';
 
 	let firstName = $state('');

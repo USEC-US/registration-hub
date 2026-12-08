@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { fromStore, writable } from 'svelte/store';
-import { ApiRequestError } from '$lib/api/client';
-import { reservePaymentInstructions } from '$lib/api/registrations';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { reservePaymentInstructions } from '#lib/api/registrations.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import TransferContentField from './TransferContentField.svelte';
 
-vi.mock('$lib/api/registrations', () => ({
+vi.mock('#lib/api/registrations.ts', () => ({
 	reservePaymentInstructions: vi.fn(),
 	getPaymentInstructions: vi.fn()
 }));
@@ -37,7 +37,7 @@ it('displays accent-free transfer content and resumes its private token on reloa
 			state.current = token;
 		}
 	};
-	const first = render(TransferContentField, props);
+	const first = await render(TransferContentField, props);
 	await expect
 		.element(page.getByLabelText('Transfer content'))
 		.toHaveTextContent('Dang#VN thanh toan le phi Summer');
@@ -46,7 +46,7 @@ it('displays accent-free transfer content and resumes its private token on reloa
 	await expect.element(page.getByLabelText('Payment reference')).not.toBeInTheDocument();
 	expect(sessionStorage.getItem('usec-payment-intent:10')).toBe(intent.token);
 	await first.unmount();
-	render(TransferContentField, props);
+	await render(TransferContentField, props);
 	await expect
 		.element(page.getByLabelText('Transfer content'))
 		.toHaveTextContent('Dang#VN thanh toan le phi Summer');
@@ -54,7 +54,7 @@ it('displays accent-free transfer content and resumes its private token on reloa
 });
 it('preserves issued instructions and blocks submission when the fee changes', async () => {
 	const state = fromStore(writable(''));
-	render(TransferContentField, {
+	await render(TransferContentField, {
 		gameId: 10,
 		participant: 'Đặng#VN',
 		amount: '60000.00',
@@ -76,7 +76,7 @@ it('preserves issued instructions and blocks submission when the fee changes', a
 it('retries failed initialization with the existing token instead of silently replacing it', async () => {
 	sessionStorage.setItem('usec-payment-intent:10', intent.token);
 	vi.mocked(reservePaymentInstructions).mockRejectedValueOnce(new Error('Network unavailable'));
-	render(TransferContentField, {
+	await render(TransferContentField, {
 		gameId: 10,
 		participant: 'Đặng#VN',
 		amount: '50000.00',
@@ -92,7 +92,7 @@ it('retries failed initialization with the existing token instead of silently re
 it('updates transfer text as the participant changes and blocks overlong content', async () => {
 	const participant = fromStore(writable('ABC'));
 	const ready = fromStore(writable(false));
-	render(TransferContentField, {
+	await render(TransferContentField, {
 		gameId: 10,
 		amount: '50000.00',
 		currency: 'VND',
@@ -132,7 +132,7 @@ it('keeps an old payment session until the participant explicitly starts again w
 		new ApiRequestError(400, 'Invalid session', { code: ['legacy_payment_session'] })
 	);
 	const token = fromStore(writable(''));
-	render(TransferContentField, {
+	await render(TransferContentField, {
 		gameId: 10,
 		participant: 'AB',
 		amount: '50000.00',
@@ -165,7 +165,7 @@ it('preserves the old saved token if loading fresh instructions fails and retrie
 			new ApiRequestError(400, 'Invalid session', { code: ['legacy_payment_session'] })
 		)
 		.mockRejectedValueOnce(new Error('Network unavailable'));
-	render(TransferContentField, {
+	await render(TransferContentField, {
 		gameId: 10,
 		participant: 'AB',
 		amount: '50000.00',
@@ -189,7 +189,7 @@ it('resumes the replacement quote if its changed fee blocks the current form', a
 			new ApiRequestError(400, 'Invalid session', { code: ['legacy_payment_session'] })
 		)
 		.mockResolvedValue({ ...intent, amount: '60000.00' });
-	render(TransferContentField, {
+	await render(TransferContentField, {
 		gameId: 10,
 		participant: 'AB',
 		amount: '50000.00',

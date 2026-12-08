@@ -2,11 +2,11 @@ import { fromStore, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { ApiRequestError } from '$lib/api/client';
-import { submitPaymentAttempt } from '$lib/api/registrations';
-import type { RegistrationMemberInput } from '$lib/api/types';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
-import * as m from '$lib/paraglide/messages';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { submitPaymentAttempt } from '#lib/api/registrations.ts';
+import type { RegistrationMemberInput } from '#lib/api/types.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import * as m from '#lib/paraglide/messages.js';
 import PaymentAttemptForm from './PaymentAttemptForm.svelte';
 import RosterEditor from './RosterEditor.svelte';
 const turnstileTokens = vi.hoisted(() => ({
@@ -14,11 +14,11 @@ const turnstileTokens = vi.hoisted(() => ({
 }));
 const turnstileReset = vi.hoisted(() => vi.fn());
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_TURNSTILE_SITE_KEY: 'site-key' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_TURNSTILE_SITE_KEY: 'site-key' }));
 
-vi.mock('$lib/api/institutions', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
+vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
 
-vi.mock('$lib/api/registrations', () => ({
+vi.mock('#lib/api/registrations.ts', () => ({
 	submitPaymentAttempt: vi.fn(),
 	reservePaymentInstructions: vi.fn(),
 	getPaymentInstructions: vi.fn().mockResolvedValue({
@@ -48,7 +48,7 @@ beforeEach(() => {
 describe('RosterEditor', () => {
 	it.each([false, true])('collects player identity with studentsOnly=%s', async (studentsOnly) => {
 		const state = fromStore(writable<RegistrationMemberInput[]>([]));
-		render(RosterEditor, {
+		await render(RosterEditor, {
 			mainRosterSize: 1,
 			substituteLimit: 1,
 			studentsOnly,
@@ -101,7 +101,7 @@ describe('RosterEditor', () => {
 	});
 	it('retains each institution selection when a preceding optional row is removed', async () => {
 		const state = fromStore(writable<RegistrationMemberInput[]>([]));
-		render(RosterEditor, {
+		await render(RosterEditor, {
 			mainRosterSize: 1,
 			substituteLimit: 2,
 			get members() {
@@ -129,7 +129,7 @@ describe('RosterEditor', () => {
 
 	it('requires main players and adds optional substitutes without removing main slots', async () => {
 		const state = fromStore(writable<RegistrationMemberInput[]>([]));
-		const { container } = render(RosterEditor, {
+		const { container } = await render(RosterEditor, {
 			submitterRole: 'manager',
 			mainRosterSize: 2,
 			substituteLimit: 1,
@@ -166,8 +166,8 @@ describe('RosterEditor', () => {
 		expect(state.current.filter((member) => member.is_captain)).toHaveLength(1);
 		expect(state.current[0].is_captain).toBe(true);
 	});
-	it('renders one empty captain row for a solo game', () => {
-		const { container } = render(RosterEditor, {
+	it('renders one empty captain row for a solo game', async () => {
+		const { container } = await render(RosterEditor, {
 			mainRosterSize: 1,
 			substituteLimit: 0
 		});
@@ -185,8 +185,8 @@ describe('RosterEditor', () => {
 	});
 
 	it('renders the fixed team size with empty members and moves the only captain marker', async () => {
-		let members: import('$lib/api/types').RegistrationMemberInput[] = [];
-		const { container } = render(RosterEditor, {
+		let members: import('#lib/api/types.ts').RegistrationMemberInput[] = [];
+		const { container } = await render(RosterEditor, {
 			submitterRole: 'manager',
 			mainRosterSize: 2,
 			substituteLimit: 0,
@@ -237,7 +237,7 @@ describe('RosterEditor', () => {
 	it('propagates text edits through the bound members array', async () => {
 		let members: RegistrationMemberInput[] = [];
 		let memberUpdates = 0;
-		render(RosterEditor, {
+		await render(RosterEditor, {
 			submitterRole: 'manager',
 			mainRosterSize: 2,
 			substituteLimit: 0,
@@ -282,7 +282,7 @@ describe('PaymentAttemptForm', () => {
 			created_at: '2026-07-19T00:00:00Z'
 		});
 		const onSuccess = vi.fn();
-		const { container } = render(PaymentAttemptForm, {
+		const { container } = await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -327,7 +327,7 @@ describe('PaymentAttemptForm', () => {
 					});
 			})
 		);
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -351,7 +351,7 @@ describe('PaymentAttemptForm', () => {
 		resolveUpload();
 	});
 	it('rejects a reference without an image', async () => {
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -370,7 +370,7 @@ describe('PaymentAttemptForm', () => {
 		new File(['pdf'], 'proof.pdf', { type: 'application/pdf' }),
 		new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'proof.png', { type: 'image/png' })
 	])('rejects unsupported or oversized files before submission', async (file) => {
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -384,7 +384,7 @@ describe('PaymentAttemptForm', () => {
 	});
 
 	it('requires a proof image', async () => {
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -400,7 +400,7 @@ describe('PaymentAttemptForm', () => {
 
 	it('requires Turnstile before uploading payment evidence', async () => {
 		turnstileTokens['payment-proof-submit'] = '';
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -420,7 +420,7 @@ describe('PaymentAttemptForm', () => {
 
 	it('requires a fresh Turnstile callback before retrying payment proof upload', async () => {
 		vi.mocked(submitPaymentAttempt).mockRejectedValue(new Error('Request failed.'));
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -446,7 +446,7 @@ describe('PaymentAttemptForm', () => {
 		vi.mocked(submitPaymentAttempt).mockRejectedValue(
 			new ApiRequestError(400, 'Request failed.', { amount: ['Enter a valid amount.'] })
 		);
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',
@@ -468,7 +468,7 @@ describe('PaymentAttemptForm', () => {
 			new ApiRequestError(401, 'Session expired.', {}, [], 'Session expired.')
 		);
 		const onAuthenticationError = vi.fn();
-		render(PaymentAttemptForm, {
+		await render(PaymentAttemptForm, {
 			registrationId: 12,
 			accessToken: 'access-token',
 			initialAmount: '50000.00',

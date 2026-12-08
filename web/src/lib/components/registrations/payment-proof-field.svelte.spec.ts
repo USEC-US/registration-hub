@@ -2,14 +2,14 @@ import { fromStore, writable } from 'svelte/store';
 import { beforeEach, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import PaymentProofField from './PaymentProofField.svelte';
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
 
-function setup(disabled = false) {
+async function setup(disabled = false) {
 	const state = fromStore(writable<File | undefined>());
-	const view = render(PaymentProofField, {
+	const view = await render(PaymentProofField, {
 		required: true,
 		disabled,
 		get file() {
@@ -39,7 +39,7 @@ function choose(container: HTMLElement, files: File[], drop = false) {
 }
 
 it('keeps picked and dropped images in state after the native input resets', async () => {
-	const { state, container } = setup();
+	const { state, container } = await setup();
 	const first = new File(['image'], 'first.png', { type: 'image/png' });
 	choose(container, [first]);
 	await expect.element(page.getByText('first.png', { exact: true })).toBeVisible();
@@ -61,7 +61,7 @@ it.each([
 	new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }),
 	new File([], 'empty.png', { type: 'image/png' })
 ])('rejects an invalid image and clears the previous selection', async (invalid) => {
-	const { state, container } = setup();
+	const { state, container } = await setup();
 	choose(container, [new File(['image'], 'first.png', { type: 'image/png' })]);
 	await expect.element(page.getByText('first.png', { exact: true })).toBeVisible();
 	choose(container, [invalid], true);
@@ -72,7 +72,7 @@ it.each([
 });
 
 it('rejects a batch containing more than one image', async () => {
-	const { state, container } = setup();
+	const { state, container } = await setup();
 	choose(
 		container,
 		['one.png', 'two.png'].map((name) => new File(['image'], name, { type: 'image/png' })),
@@ -85,7 +85,7 @@ it('rejects a batch containing more than one image', async () => {
 });
 
 it('ignores dropped images while submitting', async () => {
-	const { state, container } = setup(true);
+	const { state, container } = await setup(true);
 	choose(container, [new File(['image'], 'proof.png', { type: 'image/png' })], true);
 	expect(state.current).toBeUndefined();
 	await expect

@@ -1,5 +1,5 @@
 export function isStagingHost(
-	url: { hostname: string; searchParams?: URLSearchParams },
+	url: { hostname: string; searchParams?: Pick<URLSearchParams, 'has'> },
 	isDev: boolean = false
 ): boolean {
 	if (url.hostname.includes('staging')) {

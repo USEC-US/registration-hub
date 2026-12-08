@@ -6,8 +6,8 @@ import type {
 	PublicCompetitionStage,
 	PublicCompetitionTftRotation,
 	PublicCompetitionTftStanding
-} from '$lib/api/types';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+} from '#lib/api/types.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import TftStage from './TftStage.svelte';
 import '../../../routes/layout.css';
 
@@ -141,7 +141,7 @@ afterEach(() => overwriteGetLocale(() => 'en'));
 
 describe('TftStage standings', () => {
 	it('renders rank, player, points, firsts, top fours, per-game placements and status', async () => {
-		const { container } = render(TftStage, { stage: tftStage() });
+		const { container } = await render(TftStage, { stage: tftStage() });
 		const table = container.querySelector('table')!;
 		const headers = Array.from(table.querySelectorAll('thead th'), (th) => th.textContent?.trim());
 		expect(headers).toEqual([
@@ -179,13 +179,13 @@ describe('TftStage standings', () => {
 	});
 
 	it('has no carried column and no tiebreak note about carry without carry_points', async () => {
-		const { container } = render(TftStage, { stage: tftStage() });
+		const { container } = await render(TftStage, { stage: tftStage() });
 		expect(container.querySelector('table')!.textContent).not.toContain('Carried');
 		await expect.element(page.getByText(/Simple tiebreak/)).toBeVisible();
 	});
 
 	it('adds a carried column and names the RIOT tiebreak preset when points carry over', async () => {
-		const { container } = render(TftStage, { stage: tftStage({}, true) });
+		const { container } = await render(TftStage, { stage: tftStage({}, true) });
 		const headers = Array.from(
 			container.querySelector('table')!.querySelectorAll('thead th'),
 			(th) => th.textContent?.trim()
@@ -213,7 +213,7 @@ describe('TftStage standings', () => {
 	});
 
 	it('shows the champion and the qualifiers when present', async () => {
-		render(TftStage, {
+		await render(TftStage, {
 			stage: tftStage({
 				champion: { id: 1, display_name: 'Ann', display_tag: '' },
 				qualification: {
@@ -231,7 +231,9 @@ describe('TftStage standings', () => {
 	});
 
 	it('shows the no-champion notice when the stage completed without one', async () => {
-		render(TftStage, { stage: tftStage({ champion: null, completed_without_champion: true }) });
+		await render(TftStage, {
+			stage: tftStage({ champion: null, completed_without_champion: true })
+		});
 		await expect.element(page.getByText('Champion', { exact: true })).toBeVisible();
 		await expect.element(page.getByText('No champion', { exact: true })).toBeVisible();
 	});
@@ -239,7 +241,7 @@ describe('TftStage standings', () => {
 
 describe('TftStage lobbies', () => {
 	it('lists each published rotation with games range, seats and recorded placements', async () => {
-		const { container } = render(TftStage, { stage: tftStage() });
+		const { container } = await render(TftStage, { stage: tftStage() });
 		await expect
 			.element(page.getByRole('heading', { name: 'Rotation 1 · Games 1–2' }))
 			.toBeVisible();
@@ -261,13 +263,13 @@ describe('TftStage lobbies', () => {
 	});
 
 	it('explains the missing top placements of short lobbies', async () => {
-		render(TftStage, { stage: tftStage() });
+		await render(TftStage, { stage: tftStage() });
 		await expect.element(page.getByText('No 1st place in this lobby')).toBeVisible();
 		await expect.element(page.getByText('No 1st or 2nd place in this lobby')).toBeVisible();
 	});
 
 	it('keeps vacated seats and labels moved, withdrawn and disqualified entrants', async () => {
-		const { container } = render(TftStage, { stage: tftStage() });
+		const { container } = await render(TftStage, { stage: tftStage() });
 		const seats = Array.from(
 			container.querySelectorAll('section[aria-labelledby^="tft-lobby-"] tbody tr')
 		);
@@ -281,7 +283,7 @@ describe('TftStage lobbies', () => {
 	});
 
 	it('renders no lobby section before a rotation is published', async () => {
-		const { container } = render(TftStage, { stage: tftStage({ tft_rotations: [] }) });
+		const { container } = await render(TftStage, { stage: tftStage({ tft_rotations: [] }) });
 		expect(container.querySelector('section[aria-labelledby^="tft-lobby-"]')).toBeNull();
 	});
 });
@@ -289,7 +291,7 @@ describe('TftStage lobbies', () => {
 describe('TftStage in Vietnamese', () => {
 	it('renders the vi strings', async () => {
 		overwriteGetLocale(() => 'vi');
-		const { container } = render(TftStage, { stage: tftStage({}, true) });
+		const { container } = await render(TftStage, { stage: tftStage({}, true) });
 		const headers = Array.from(container.querySelectorAll('thead th'), (th) =>
 			th.textContent?.trim()
 		);
@@ -315,7 +317,7 @@ describe('TftStage in Vietnamese', () => {
 describe('TftStage Checkmate', () => {
 	it('marks checked players, the Checkmate winner, and explains the rule', async () => {
 		const base = tftStage();
-		const { container } = render(TftStage, {
+		const { container } = await render(TftStage, {
 			stage: tftStage({
 				tft_rules: { ...base.tft_rules!, advancement_mode: '', checkmate_threshold: 18 },
 				tft_standings: [
@@ -336,7 +338,7 @@ describe('TftStage Checkmate', () => {
 	});
 
 	it('says nothing about Checkmate when it is off', async () => {
-		const { container } = render(TftStage, { stage: tftStage() });
+		const { container } = await render(TftStage, { stage: tftStage() });
 		expect(container.textContent).not.toContain('Checkmate');
 	});
 });

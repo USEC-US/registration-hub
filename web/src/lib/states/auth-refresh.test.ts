@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AuthState } from './auth-state.svelte';
-import { getAccessToken, saveSession } from '$lib/auth/session';
-import { updateCurrentUser } from '$lib/api/auth';
+import { getAccessToken, saveSession } from '#lib/auth/session.ts';
+import { updateCurrentUser } from '#lib/api/auth.ts';
 
-vi.mock('$app/environment', () => ({ browser: true, dev: true }));
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
-vi.mock('$lib/navigation', () => ({ localizeInternalHref: (href: string) => href }));
+vi.mock('$app/env', () => ({ browser: true, dev: true }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
+vi.mock('#lib/navigation.ts', () => ({ localizeInternalHref: (href: string) => href }));
 vi.mock('$app/paths', () => ({ resolve: (href: string) => href }));
-vi.mock('$lib/auth/navigation', () => ({ replaceInternalLocation: vi.fn() }));
+vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
 
 const user = {
 	id: 1,

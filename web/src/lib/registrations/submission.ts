@@ -1,10 +1,10 @@
-import { ApiRequestError } from '$lib/api/client';
-import { resumeRegistration, submitSavedRegistration } from '$lib/api/registrations';
+import { ApiRequestError } from '#lib/api/client.ts';
+import { resumeRegistration, submitSavedRegistration } from '#lib/api/registrations.ts';
 import type {
 	RegistrationPaymentSession,
 	RegistrationRead,
 	RegistrationSubmissionPayload
-} from '$lib/api/types';
+} from '#lib/api/types.ts';
 import {
 	clearDraft,
 	createCredential,

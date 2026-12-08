@@ -1,5 +1,5 @@
-import type { RegistrationRead } from '$lib/api/types';
-import * as m from '$lib/paraglide/messages';
+import type { RegistrationRead } from '#lib/api/types.ts';
+import * as m from '#lib/paraglide/messages.js';
 
 export function paymentStatusMessage({
 	payment_state,

@@ -1,17 +1,17 @@
-import type { CurrentUser } from '$lib/api/types';
+import type { CurrentUser } from '#lib/api/types.ts';
 import {
 	getAccessToken,
 	getRefreshToken,
 	saveSession,
 	clearSession,
 	isSessionAccessToken
-} from '$lib/auth/session';
-import { getCurrentUser, refreshAccessToken, signIn as requestSignIn } from '$lib/api/auth';
-import { browser } from '$app/environment';
-import { localizeInternalHref } from '$lib/navigation';
+} from '#lib/auth/session.ts';
+import { getCurrentUser, refreshAccessToken, signIn as requestSignIn } from '#lib/api/auth.ts';
+import { browser } from '$app/env';
+import { localizeInternalHref } from '#lib/navigation.ts';
 import { resolve } from '$app/paths';
-import { replaceInternalLocation } from '$lib/auth/navigation';
-import { ApiRequestError } from '$lib/api/client';
+import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import { ApiRequestError } from '#lib/api/client.ts';
 
 export type AuthStatus = 'idle' | 'loading' | 'signed-in' | 'signed-out' | 'unavailable';
 
@@ -194,6 +194,7 @@ export class AuthState {
 		operationGeneration: number
 	): boolean {
 		const initialization = this.#initialization;
+
 		return (
 			initialization?.accessToken === accessToken &&
 			this.#sessionGeneration === generation &&

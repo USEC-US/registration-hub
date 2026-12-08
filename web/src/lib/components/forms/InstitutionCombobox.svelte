@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import { searchInstitutions } from '$lib/api/institutions';
-	import type { Institution, InstitutionChoice } from '$lib/api/types';
-	import * as Field from '$lib/components/ui/field';
-	import { Input } from '$lib/components/ui/input';
-	import * as Popover from '$lib/components/ui/popover';
-	import * as Command from '$lib/components/ui/command';
-	import { Spinner } from '$lib/components/ui/spinner';
-	import * as m from '$lib/paraglide/messages';
+	import { searchInstitutions } from '#lib/api/institutions.ts';
+	import type { Institution, InstitutionChoice } from '#lib/api/types.ts';
+	import * as Field from '#lib/components/ui/field/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import * as Popover from '#lib/components/ui/popover/index.ts';
+	import * as Command from '#lib/components/ui/command/index.ts';
+	import { Spinner } from '#lib/components/ui/spinner/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		choice?: InstitutionChoice;

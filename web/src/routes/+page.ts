@@ -1,4 +1,4 @@
-import { listTournaments } from '$lib/api/tournaments';
+import { listTournaments } from '#lib/api/tournaments.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ fetch }) => ({

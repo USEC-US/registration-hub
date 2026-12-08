@@ -4,3 +4,7 @@ packages:
 onlyBuiltDependencies:
   - '@tailwindcss/oxide'
   - esbuild
+peerDependencyRules:
+  allowedVersions:
+    # bits-ui@2.24 still pins runed@^0.35, whose peer range predates SvelteKit 3
+    runed>@sveltejs/kit: '3'

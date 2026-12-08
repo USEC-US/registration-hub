@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { ApiRequestError } from '$lib/api/client';
-	import { submitPaymentAttempt } from '$lib/api/registrations';
-	import ErrorSummary from '$lib/components/forms/ErrorSummary.svelte';
-	import TurnstileWidget from '$lib/components/forms/TurnstileWidget.svelte';
+	import { ApiRequestError } from '#lib/api/client.ts';
+	import { submitPaymentAttempt } from '#lib/api/registrations.ts';
+	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
+	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
 	import PaymentProofField from './PaymentProofField.svelte';
 	import TransferContentField from './TransferContentField.svelte';
-	import { formErrorsFrom } from '$lib/forms/api-errors';
-	import * as m from '$lib/paraglide/messages';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import * as Card from '$lib/components/ui/card';
-	import * as Field from '$lib/components/ui/field';
-	import { Input } from '$lib/components/ui/input';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Field from '#lib/components/ui/field/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 
 	interface Props {
 		registrationId: number;

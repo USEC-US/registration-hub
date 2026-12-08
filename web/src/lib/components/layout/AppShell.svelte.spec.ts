@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { createRawSnippet } from 'svelte';
-import type { CurrentUser } from '$lib/api/types';
-import * as m from '$lib/paraglide/messages';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import type { CurrentUser } from '#lib/api/types.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import AppShell from './AppShell.svelte';
 
 const authStateMock = vi.hoisted(() => ({
@@ -16,11 +16,14 @@ const pageStateMock = vi.hoisted(() => ({
 	url: new URL('https://usec.test/tournaments')
 }));
 
-vi.mock('$env/dynamic/public', () => ({ env: {} }));
+vi.mock('$app/env/public', () => ({
+	PUBLIC_API_BASE_URL: undefined,
+	PUBLIC_TURNSTILE_SITE_KEY: undefined
+}));
 vi.mock('$app/state', () => ({
 	page: pageStateMock
 }));
-vi.mock('$lib/states/auth-state.svelte', () => ({ authState: authStateMock }));
+vi.mock('#lib/states/auth-state.svelte.ts', () => ({ authState: authStateMock }));
 
 const children = createRawSnippet(() => ({ render: () => '<p>Page content</p>' }));
 const user: CurrentUser = {
@@ -58,7 +61,7 @@ afterEach(() => {
 
 describe('AppShell secondary navigation', () => {
 	it('renders a compact public row below the brand header', async () => {
-		renderShell();
+		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_tournaments() })).toBeVisible();
 		const rules = page.getByText('Rules');
@@ -67,7 +70,7 @@ describe('AppShell secondary navigation', () => {
 	});
 
 	it('lets public navigation cells grow with configurable minimum widths', async () => {
-		renderShell();
+		await renderShell();
 
 		const tournaments = page.getByRole('link', { name: m.nav_tournaments() });
 		const rules = page.getByText('Rules');
@@ -85,7 +88,7 @@ describe('AppShell secondary navigation', () => {
 	it('marks tournament navigation active on prefixed tournament routes', async () => {
 		pageStateMock.url = new URL('https://usec.test/en/tournaments/usec-summer-2026');
 
-		renderShell();
+		await renderShell();
 
 		const tournaments = page.getByRole('link', { name: m.nav_tournaments() });
 		await expect.element(tournaments).toHaveAttribute('href', '/en/tournaments');
@@ -94,7 +97,7 @@ describe('AppShell secondary navigation', () => {
 
 	it('renders sign-in, register, and the current language in a radio dropdown without a session', async () => {
 		authStateMock.status = 'signed-out';
-		renderShell();
+		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_sign_in() })).toBeVisible();
 		await expect.element(page.getByRole('link', { name: 'Register' })).toBeVisible();
@@ -113,7 +116,7 @@ describe('AppShell secondary navigation', () => {
 		authStateMock.status = 'signed-in';
 		authStateMock.currentUser = user;
 		authStateMock.initialize.mockResolvedValue(user);
-		const { container } = renderShell();
+		const { container } = await renderShell();
 
 		await expect
 			.element(page.getByRole('link', { name: m.nav_welcome({ name: 'Thắng Nguyễn Hữu Quốc' }) }))
@@ -129,7 +132,7 @@ describe('AppShell secondary navigation', () => {
 		authStateMock.currentUser = user;
 		authStateMock.initialize.mockResolvedValue(user);
 
-		renderShell();
+		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_logout() })).toBeVisible();
 		expect(page.getByRole('link', { name: m.nav_logout() })).toHaveAttribute(
@@ -144,7 +147,7 @@ describe('AppShell secondary navigation', () => {
 		authStateMock.currentUser = user;
 		authStateMock.initialize.mockResolvedValue(user);
 
-		renderShell();
+		await renderShell();
 
 		await expect
 			.element(page.getByRole('link', { name: m.nav_welcome({ name: 'Nguyễn Hữu Quốc Thắng' }) }))
@@ -154,15 +157,15 @@ describe('AppShell secondary navigation', () => {
 
 	it('renders public account controls from shared signed-out state', async () => {
 		authStateMock.status = 'signed-out';
-		renderShell();
+		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_sign_in() })).toBeVisible();
 		await expect.element(page.getByRole('link', { name: m.nav_register() })).toBeVisible();
 	});
 
-	it('keeps account controls unavailable from shared unavailable state', () => {
+	it('keeps account controls unavailable from shared unavailable state', async () => {
 		authStateMock.status = 'unavailable';
-		const { container } = renderShell();
+		const { container } = await renderShell();
 
 		expect(container.querySelector('a[href="/auth/sign-in"]')).toBeNull();
 		expect(container.querySelector('a[href="/auth/register"]')).toBeNull();

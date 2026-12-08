@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import * as Alert from '$lib/components/ui/alert';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import { localizeInternalHref } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatTournamentDate } from '$lib/time/tournament-time';
+	import * as Alert from '#lib/components/ui/alert/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { localizeInternalHref } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatTournamentDate } from '#lib/time/tournament-time.ts';
 	import { ArrowRight, ArrowUpRight, CalendarDays, Gamepad2, MapPin, Trophy } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { sanitizeInternalRedirect } from './navigation';
 
 beforeEach(() => {
@@ -15,7 +15,7 @@ describe('sanitizeInternalRedirect', () => {
 		'/account/profile?section=identity#school',
 		'/vi/account/registrations?status=SUBMITTED#latest'
 	])('keeps a localized internal destination: %s', (destination) => {
-		expect(sanitizeInternalRedirect(destination)).toBe(destination);
+		expect(sanitizeInternalRedirect(destination)).toBe(destination.slice(1));
 	});
 
 	it.each([
@@ -26,14 +26,16 @@ describe('sanitizeInternalRedirect', () => {
 		'/safe%5Cattacker.example',
 		'/safe\nnext',
 		'/safe%0Anext',
-		'/malformed%2'
+		'/malformed%2',
+		'/javascript:alert(1)',
+		'/foo:bar'
 	])('rejects an unsafe or malformed destination: %s', (destination) => {
-		expect(sanitizeInternalRedirect(destination)).toBe('/account/registrations');
+		expect(sanitizeInternalRedirect(destination)).toBe('account/registrations');
 	});
 
 	it('prefixes the registrations fallback when English is selected', () => {
 		overwriteGetLocale(() => 'en');
 
-		expect(sanitizeInternalRedirect(null)).toBe('/en/account/registrations');
+		expect(sanitizeInternalRedirect(null)).toBe('en/account/registrations');
 	});
 });

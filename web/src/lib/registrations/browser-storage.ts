@@ -1,4 +1,4 @@
-import type { RegistrationSubmissionPayload } from '$lib/api/types';
+import type { RegistrationSubmissionPayload } from '#lib/api/types.ts';
 
 const DRAFT_PREFIX = 'usec-registration-draft:v1:';
 const ACCESS_PREFIX = 'usec-registration-access:v1:';

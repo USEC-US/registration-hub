@@ -1,12 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { PublicTournament, PublicTournamentGame, RegistrationState } from '$lib/api/types';
-	import { localizeInternalHref } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import { formatTournamentDateTime } from '$lib/time/tournament-time';
-	import { Badge } from '$lib/components/ui/badge';
-	import * as Card from '$lib/components/ui/card';
+	import type {
+		PublicTournament,
+		PublicTournamentGame,
+		RegistrationState
+	} from '#lib/api/types.ts';
+	import { localizeInternalHref } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatTournamentDateTime } from '#lib/time/tournament-time.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
 
 	interface Props {
 		tournament: PublicTournament;

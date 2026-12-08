@@ -1,28 +1,28 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { match, resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { registerAccount, signIn } from '$lib/api/auth';
-	import type { InstitutionChoice } from '$lib/api/types';
-	import { saveSession } from '$lib/auth/session';
-	import ErrorSummary from '$lib/components/forms/ErrorSummary.svelte';
-	import Field from '$lib/components/forms/Field.svelte';
-	import InstitutionCombobox from '$lib/components/forms/InstitutionCombobox.svelte';
-	import TurnstileWidget from '$lib/components/forms/TurnstileWidget.svelte';
-	import { formErrorsFrom } from '$lib/forms/api-errors';
-	import { localizeInternalHref, sanitizeInternalRedirect } from '$lib/navigation';
-	import * as m from '$lib/paraglide/messages';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import * as Card from '$lib/components/ui/card';
-	import * as FormField from '$lib/components/ui/field';
-	import { Spinner } from '$lib/components/ui/spinner';
+	import { registerAccount, signIn } from '#lib/api/auth.ts';
+	import type { InstitutionChoice } from '#lib/api/types.ts';
+	import { saveSession } from '#lib/auth/session.ts';
+	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
+	import Field from '#lib/components/forms/Field.svelte';
+	import InstitutionCombobox from '#lib/components/forms/InstitutionCombobox.svelte';
+	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
+	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import { localizeInternalHref, sanitizeInternalRedirect } from '#lib/navigation.ts';
+	import * as m from '#lib/paraglide/messages.js';
+	import Button from '#lib/components/ui/button/button.svelte';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as FormField from '#lib/components/ui/field/index.ts';
+	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 
 	type RegistrationPhase = 'form' | 'signing-in' | 'recovery';
 
 	const returnTo = $derived(
 		sanitizeInternalRedirect(
-			page.url.searchParams.get('redirect') ?? localizeInternalHref('/account/profile')
+			page.url.searchParams.get('redirect') ?? `/${localizeInternalHref('/account/profile')}`
 		)
 	);
 	let ready = $state(false);
@@ -55,7 +55,10 @@
 			signInTurnstileWidget?.reset();
 			const tokens = await request;
 			saveSession(tokens);
-			await goto(resolve(returnTo));
+			const destination = resolve(returnTo);
+			// `goto` rejects for paths outside the app's routes; load those as full pages.
+			if (await match(destination)) await goto(destination);
+			else window.location.assign(destination);
 		} catch {
 			password = '';
 			phase = 'recovery';
@@ -146,7 +149,7 @@
 			<a
 				class="mt-6 inline-flex min-h-11 items-center border border-accent px-4 py-2 text-sm font-semibold text-accent"
 				href={resolve(
-					localizeInternalHref(`/auth/sign-in?redirect=${encodeURIComponent(returnTo)}`)
+					localizeInternalHref(`/auth/sign-in?redirect=${encodeURIComponent(`/${returnTo}`)}`)
 				)}
 			>
 				{m.action_go_to_sign_in()}
@@ -236,7 +239,7 @@
 					<a
 						class="font-semibold text-primary"
 						href={resolve(
-							localizeInternalHref(`/auth/sign-in?redirect=${encodeURIComponent(returnTo)}`)
+							localizeInternalHref(`/auth/sign-in?redirect=${encodeURIComponent(`/${returnTo}`)}`)
 						)}
 					>
 						{m.nav_sign_in()}

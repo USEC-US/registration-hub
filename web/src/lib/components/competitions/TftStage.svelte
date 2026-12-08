@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { PublicCompetitionEntry, PublicCompetitionStage } from '$lib/api/types';
-	import { Badge } from '$lib/components/ui/badge';
-	import * as m from '$lib/paraglide/messages';
+	import type { PublicCompetitionEntry, PublicCompetitionStage } from '#lib/api/types.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let { stage }: { stage: PublicCompetitionStage } = $props();
 

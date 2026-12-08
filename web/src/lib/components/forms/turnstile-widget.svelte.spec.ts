@@ -1,7 +1,7 @@
 import { render } from 'vitest-browser-svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import * as m from '$lib/paraglide/messages';
+import * as m from '#lib/paraglide/messages.js';
 import TurnstileWidget from './TurnstileWidget.svelte';
 
 const dependencies = vi.hoisted(() => ({
@@ -11,8 +11,11 @@ const dependencies = vi.hoisted(() => ({
 let appendChildSpy: ReturnType<typeof vi.spyOn> | null = null;
 let preventedTurnstileScriptSrcs: string[] = [];
 
-vi.mock('$app/environment', () => ({ dev: true, browser: true }));
-vi.mock('$env/dynamic/public', () => ({ env: dependencies.env }));
+vi.mock('$app/env', () => ({ dev: true, browser: true }));
+// Browser-mode mocks snapshot exported values at load, so expose the per-test key through a function.
+vi.mock('#lib/turnstile/config.ts', () => ({
+	getTurnstileSiteKey: () => dependencies.env.PUBLIC_TURNSTILE_SITE_KEY ?? ''
+}));
 
 beforeEach(() => {
 	appendChildSpy?.mockRestore();
@@ -37,7 +40,7 @@ beforeEach(() => {
 
 it('renders a development warning when the site key is missing', async () => {
 	let token = '';
-	render(TurnstileWidget, {
+	await render(TurnstileWidget, {
 		action: 'sign-in',
 		get token() {
 			return token;
@@ -54,7 +57,7 @@ it('renders a development warning when the site key is missing', async () => {
 it('appends one pending Turnstile script and renders after it loads with a configured key', async () => {
 	dependencies.env.PUBLIC_TURNSTILE_SITE_KEY = 'site-key';
 
-	render(TurnstileWidget, { action: 'sign-in', token: '' });
+	await render(TurnstileWidget, { action: 'sign-in', token: '' });
 
 	await vi.waitFor(() =>
 		expect(document.head.querySelectorAll('script[data-turnstile-api]')).toHaveLength(1)
@@ -75,7 +78,7 @@ it('appends one pending Turnstile script and renders after it loads with a confi
 it('shows a retryable error when the Turnstile script cannot load', async () => {
 	dependencies.env.PUBLIC_TURNSTILE_SITE_KEY = 'site-key';
 	let token = 'stale-token';
-	render(TurnstileWidget, {
+	await render(TurnstileWidget, {
 		action: 'sign-in',
 		get token() {
 			return token;
@@ -103,7 +106,7 @@ it('renders immediately for a later mount when the Turnstile script is already r
 	window.turnstile = { render: dependencies.render, reset: vi.fn() };
 	let token = '';
 
-	const widget = render(TurnstileWidget, {
+	const widget = await render(TurnstileWidget, {
 		action: 'sign-in',
 		get token() {
 			return token;
@@ -137,7 +140,7 @@ it('shows retryable errors for Turnstile challenge and unsupported-client callba
 	window.turnstile = { render: dependencies.render, reset: vi.fn() };
 	let token = 'verified-token';
 
-	render(TurnstileWidget, {
+	await render(TurnstileWidget, {
 		action: 'sign-in',
 		get token() {
 			return token;
