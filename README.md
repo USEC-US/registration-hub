@@ -23,7 +23,7 @@ Source code for the Tournament Registration Hub, developed by VNUHCM - Universit
 
 ## Tech Stack
 
-- **Frontend**: Svelte 5, SvelteKit 2
+- **Frontend**: Svelte 5, SvelteKit 3
 - **Styling**: TailwindCSS, Shadcn-Svelte with some custom styling.
 - **Backend**: Django 6, Django REST Framework, Django-Unfold Admin
 - **Database**: PostgreSQL
