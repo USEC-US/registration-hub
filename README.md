@@ -12,7 +12,7 @@
 
 ## About
 
-Source code for the Tournament Registration Hub, developed by VNUHCM - University of Science Esports Club, with help and consulting/guidance from OpenAI's Codex.
+Source code for the Tournament Registration Hub, developed by VNUHCM - University of Science Esports Club, with help and consulting/guidance from OpenAI's Codex/Anthropic's Claude Code.
 
 > [!NOTE]
 >

@@ -17,6 +17,7 @@ dependencies = [
     "django-unfold>=0.102.0",
     "djangorestframework>=3.17.1",
     "djangorestframework-simplejwt[crypto]>=5.5.1",
+    "djangorestframework-stubs>=3.17.1",
     "drf-spectacular>=0.30.0",
     "markdown>=3.10.2",
     "networkx==3.7",
