@@ -19,7 +19,7 @@ from competitions.swiss import (
 
 FIXED = "SWISS_FIXED"
 THRESHOLD = "SWISS_THRESHOLD"
-POINTS = (Decimal("3"), Decimal("1"), Decimal("0"))
+POINTS = (Decimal(3), Decimal(1), Decimal(0))
 RULES = ("OPPONENT_POINTS", "GAME_DIFFERENCE", "GAMES_WON")
 
 
@@ -149,13 +149,13 @@ class SwissBoundsTests(SimpleTestCase):
             {"win_target": 1},
             {"format": "ROUND_ROBIN"},
         ):
-            values = dict(
-                entrant_count=8,
-                format=FIXED,
-                round_count=None,
-                win_target=None,
-                loss_limit=None,
-            )
+            values = {
+                "entrant_count": 8,
+                "format": FIXED,
+                "round_count": None,
+                "win_target": None,
+                "loss_limit": None,
+            }
             values.update(kwargs)
             with self.assertRaises(ValueError):
                 resolve_round_limit(**values)

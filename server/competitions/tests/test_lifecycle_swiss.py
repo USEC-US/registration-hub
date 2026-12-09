@@ -7,10 +7,10 @@ from django.test import SimpleTestCase, TestCase
 from competitions import commands, swiss_commands
 from competitions.models import CompetitionEntrant, Match
 from competitions.qualification import stage_qualification
-from competitions.swiss import pair_swiss_round, rank_swiss, SwissResult
+from competitions.swiss import SwissResult, pair_swiss_round, rank_swiss
 from competitions.swiss_corrections import project_swiss_correction
-from competitions.tests import test_swiss_commands as fixtures
 from competitions.tests import test_round_robin_commands as rr_fixtures
+from competitions.tests import test_swiss_commands as fixtures
 
 
 class AvailabilityPairingTests(SimpleTestCase):
@@ -125,13 +125,13 @@ class LifecycleSwissTests(TestCase):
         self.assertEqual(restoration["retired_round_ids"], [replacement.pk])
         match = first.matches.filter(outcome="PLAYED").first()
         changed = {
-            match.pk: dict(
-                status="FINAL",
-                outcome="PLAYED",
-                side_one_score=0,
-                side_two_score=2,
-                winner_id=match.slots.get(position=2).entry_id,
-            )
+            match.pk: {
+                "status": "FINAL",
+                "outcome": "PLAYED",
+                "side_one_score": 0,
+                "side_two_score": 2,
+                "winner_id": match.slots.get(position=2).entry_id,
+            }
         }
         correction = project_swiss_correction(draw, projected_matches=changed)
         self.assertEqual(correction["retired_round_ids"], [second.pk, replacement.pk])
@@ -304,8 +304,8 @@ class LifecycleQualificationTests(TestCase):
 
     def _remove_with_earned_decisions(self, draw, entry):
         from competitions.lifecycle_commands import (
-            preview_entrant_transition,
             apply_entrant_transition,
+            preview_entrant_transition,
         )
 
         self.competition.refresh_from_db()
@@ -327,8 +327,8 @@ class LifecycleQualificationTests(TestCase):
     def test_resolved_tie_keeps_earned_winner_after_lifecycle_supersedes_decision(self):
         from competitions.models import TieResolution
         from competitions.qualification import (
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
         )
         from competitions.round_robin_commands import group_standings
 
@@ -377,10 +377,10 @@ class LifecycleQualificationTests(TestCase):
         )
 
     def test_retired_extra_contests_still_establish_earned_places(self):
-        from competitions.models import TieResolution, Round
+        from competitions.models import Round, TieResolution
         from competitions.qualification import (
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
         )
 
         draw, group = self._group(tied=True)
@@ -422,8 +422,8 @@ class LifecycleQualificationTests(TestCase):
     def test_score_reversal_then_withdrawal_cannot_revive_discarded_decision(self):
         from competitions.models import TieResolution
         from competitions.qualification import (
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
         )
 
         draw, group = self._group(tied=True)
@@ -473,13 +473,14 @@ class LifecycleQualificationTests(TestCase):
         self.assertEqual(after["qualification_state"], "BLOCKED")
 
     def test_two_removals_retain_authoritative_history_after_first_restores(self):
+        import json
+
         from competitions.models import TieResolution
         from competitions.qualification import (
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
         )
         from competitions.serializers import PublicStageSerializer
-        import json
 
         draw, group = self._group(tied=True)
         tie = stage_qualification(draw)["cutoffs"][0]
@@ -523,6 +524,7 @@ class LifecycleQualificationTests(TestCase):
 class RemovalDecisionProvenanceTests(SimpleTestCase):
     def test_only_subject_owned_removal_events_authorize_history(self):
         from types import SimpleNamespace
+
         from competitions.qualification import historical_resolution_entries
 
         change = SimpleNamespace(
@@ -540,13 +542,13 @@ class RemovalDecisionProvenanceTests(SimpleTestCase):
         entry = SimpleNamespace(pk=3, entrant=entrant)
         self.assertEqual(historical_resolution_entries([entry]), {9: {3}})
         for invalid in (
-            dict(competition_id=99),
-            dict(kind="result_corrected"),
-            dict(private_data={"entrant_id": 99, "earned_resolution_ids": [9]}),
-            dict(private_data={"entrant_id": True, "earned_resolution_ids": [9]}),
-            dict(private_data={"entrant_id": 2, "earned_resolution_ids": [True]}),
-            dict(private_data={"entrant_id": 2, "earned_resolution_ids": "9"}),
-            dict(private_data=[]),
+            {"competition_id": 99},
+            {"kind": "result_corrected"},
+            {"private_data": {"entrant_id": 99, "earned_resolution_ids": [9]}},
+            {"private_data": {"entrant_id": True, "earned_resolution_ids": [9]}},
+            {"private_data": {"entrant_id": 2, "earned_resolution_ids": [True]}},
+            {"private_data": {"entrant_id": 2, "earned_resolution_ids": "9"}},
+            {"private_data": []},
         ):
             with self.subTest(invalid=invalid):
                 changed = SimpleNamespace(**(vars(change) | invalid))

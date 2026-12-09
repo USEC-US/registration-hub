@@ -8,8 +8,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from registrations.dev_seed import (
-    account_credentials,
     SCENARIO_SUMMARY,
+    account_credentials,
     seed_development_data,
 )
 

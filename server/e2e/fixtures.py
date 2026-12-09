@@ -21,7 +21,9 @@ def seed_swiss_browser_fixtures(*, organizer):
     """Real guarded commands in the harness's disposable database only."""
     from datetime import timedelta
     from decimal import Decimal
+
     from django.utils import timezone
+
     from registrations.dev_seed import SeedCatalog, _seed_swiss
     from registrations.models import Registration, RegistrationMember
     from tournaments.models import Game, Tournament, TournamentGame
@@ -72,23 +74,26 @@ def seed_swiss_browser_fixtures(*, organizer):
 
 def seed_lifecycle_browser_fixtures(*, organizer):
     from django.utils import timezone
+
     from registrations.dev_seed import _seed_lifecycle
 
     return _seed_lifecycle(now=timezone.now(), organizer=organizer)
 
 
 def seed_lifecycle_swiss_fixture(*, organizer):
-    from django.utils import timezone
     from datetime import timedelta
+
+    from django.utils import timezone
+
     from competitions.commands import (
-        create_competition,
         configure_elimination,
-        select_entrants,
+        create_competition,
         publish_draw,
+        select_entrants,
     )
     from competitions.swiss_commands import configure_swiss, save_swiss_draw
     from registrations.dev_seed import _upsert_development_team
-    from tournaments.models import Tournament, TournamentGame, Game
+    from tournaments.models import Game, Tournament, TournamentGame
 
     now = timezone.now()
     tournament = Tournament.objects.get(slug="dev-usec-lifecycle")

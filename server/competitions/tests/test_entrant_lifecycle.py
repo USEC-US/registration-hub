@@ -5,18 +5,18 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from competitions import commands
-from competitions.tests import test_double_elimination_commands as de_fixtures
-from competitions.tests import test_round_robin_commands as rr_fixtures
-from competitions.tests import test_swiss_commands as swiss_fixtures
-from competitions.tests import test_handoffs as handoff_fixtures
 from competitions.handoff_commands import generate_next_stage_draw
-from competitions.models import Match
-from competitions.tests import test_commands as fixtures
 from competitions.lifecycle_commands import (
     apply_entrant_transition,
     preview_entrant_transition,
     review_lifecycle_preview,
 )
+from competitions.models import Match
+from competitions.tests import test_commands as fixtures
+from competitions.tests import test_double_elimination_commands as de_fixtures
+from competitions.tests import test_handoffs as handoff_fixtures
+from competitions.tests import test_round_robin_commands as rr_fixtures
+from competitions.tests import test_swiss_commands as swiss_fixtures
 
 
 class EntrantLifecycleTests(TestCase):
@@ -185,12 +185,14 @@ class EntrantLifecycleTests(TestCase):
             )
         before = list(Match.objects.values())
         revision = self.competition.revision
-        with patch(
-            "competitions.lifecycle_commands._update_stage_completion",
-            side_effect=RuntimeError("mid-apply"),
+        with (
+            patch(
+                "competitions.lifecycle_commands._update_stage_completion",
+                side_effect=RuntimeError("mid-apply"),
+            ),
+            self.assertRaises(RuntimeError),
         ):
-            with self.assertRaises(RuntimeError):
-                self.apply(preview)
+            self.apply(preview)
         self.entrant.refresh_from_db()
         self.competition.refresh_from_db()
         self.assertEqual(self.entrant.status, "ACTIVE")

@@ -209,16 +209,16 @@ class StageCorrectionTests(TestCase):
         )
 
     def test_invalidated_manual_tie_retires_suffix_even_with_same_resolved_set(self):
+        from competitions.commands import finalize_match
         from competitions.handoff_commands import generate_next_stage_draw
+        from competitions.qualification import stage_qualification
         from competitions.round_robin_commands import (
             configure_round_robin,
-            save_round_robin_draw,
+            confirm_group_tie,
             group_standings,
             preview_group_tie,
-            confirm_group_tie,
+            save_round_robin_draw,
         )
-        from competitions.commands import finalize_match
-        from competitions.qualification import stage_qualification
 
         source, destination = self._chain(
             source_format="ROUND_ROBIN", size=3, advance_count=2, publish=False

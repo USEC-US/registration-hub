@@ -7,6 +7,7 @@ from django.db import transaction
 
 from config.organizers import require_organizer
 from registrations.models import Registration
+
 from .command_support import (
     _check_revision,
     _lock_competition,
@@ -296,7 +297,7 @@ def project_handoff_corrections(
 
 
 def apply_handoff_impact(impact):
-    from .models import StageDraw, Stage
+    from .models import Stage, StageDraw
 
     for retained in impact["retained_draws"]:
         StageDraw.objects.filter(pk=retained["draw_id"]).update(

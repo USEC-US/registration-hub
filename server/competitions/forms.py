@@ -5,9 +5,9 @@ from registrations.models import Registration
 from tournaments.models import TournamentGame
 
 from .admin_workspace import slot_label
+from .command_support import MAX_ENTRANTS, _validate_series_length
 from .commands import _entrant_label
 from .models import CompetitionEntrant, Match, Stage, StageDraw, TieResolution
-from .command_support import MAX_ENTRANTS, _validate_series_length
 from .round_robin import DEFAULT_TIEBREAKS
 from .round_robin_commands import group_standings
 from .swiss import DEFAULT_TIEBREAKS as SWISS_DEFAULT_TIEBREAKS
@@ -193,9 +193,8 @@ class CompetitionSetupForm(RevisionForm):
             if incoming_count
             else "Pending ceil(log2(actual N)); the actual incoming field resolves this saved automatic policy."
         )
-        if not self.is_bound:
-            if self.initial.get("round_count") is None:
-                self.initial["round_count"] = self.recommended_rounds
+        if not self.is_bound and self.initial.get("round_count") is None:
+            self.initial["round_count"] = self.recommended_rounds
         defaults = SWISS_DEFAULT_TIEBREAKS if swiss else DEFAULT_TIEBREAKS
         for index in range(1, 5):
             self.fields[f"tiebreak_{index}"] = forms.ChoiceField(
@@ -498,8 +497,10 @@ class TftGameForm(RevisionForm):
                     *(
                         (
                             n,
-                            f"{n} — recorded {recorded_placement(n, count)}, "
-                            f"{points[recorded_placement(n, count) - 1]} pts",
+                            (
+                                f"{n} — recorded {recorded_placement(n, count)}, "
+                                f"{points[recorded_placement(n, count) - 1]} pts"
+                            ),
                         )
                         for n in range(1, count + 1)
                     ),

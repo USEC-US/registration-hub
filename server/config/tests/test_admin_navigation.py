@@ -4,8 +4,8 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
-from django.utils.http import urlencode
 from django.utils import timezone
+from django.utils.http import urlencode
 
 from accounts.tests.factories import create_account
 from config.admin_navigation import REGISTRATIONS_TO_REVIEW_QUERY, registrations_badge

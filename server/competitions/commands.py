@@ -15,17 +15,17 @@ from tournaments.models import TournamentGame
 from .command_support import (
     MAX_ENTRANTS,
     MAX_MATCHES,
-    _lock_competition,
     _check_revision,
-    _record_change,
+    _lock_competition,
     _match_snapshot,
-    _validate_best_of,
-    _stage_for_command,
-    _validate_stage_sequence,
-    _validate_series_length,
     _persist_stage_draw,
+    _record_change,
+    _stage_for_command,
     _supersede_draws,
     _supersede_ties,
+    _validate_best_of,
+    _validate_series_length,
+    _validate_stage_sequence,
 )
 from .elimination import (
     LoserSlot,
@@ -46,15 +46,14 @@ from .models import (
     StageEntry,
     TieResolution,
 )
-
-from .tft import TFT_MAX_ENTRANTS
 from .result_projection import (
-    _ordered_matches,
     _automatic_result,
+    _ordered_matches,
     _routed_entry_id,
-    project_elimination_results,
     apply_elimination_projection,
+    project_elimination_results,
 )
+from .tft import TFT_MAX_ENTRANTS
 
 CORRECTION_SALT = "competitions.correction"
 
@@ -627,8 +626,8 @@ def _resolve_automatic_matches(draw: StageDraw) -> dict | None:
         Stage.Format.DOUBLE_ELIMINATION,
     ):
         from .lifecycle_commands import (
-            project_removal_results,
             apply_removal_projection,
+            project_removal_results,
         )
 
         if not draw.entries.exclude(
@@ -1254,8 +1253,8 @@ def _correction_payload(
         impacts = [i for i in projection["match_impacts"] if i["match_id"] != match.pk]
         reset_changes = projection["reset_final_changes"]
         projected = projection["matches"]
-    from .qualification import stage_qualification
     from .handoff_commands import project_handoff_corrections
+    from .qualification import stage_qualification
 
     projected.setdefault(match.pk, {}).update(
         status="FINAL",
@@ -1478,8 +1477,8 @@ def apply_correction(*, actor, token: str, internal_reason: str) -> Match:
             Stage.Format.DOUBLE_ELIMINATION,
         ):
             from .lifecycle_commands import (
-                project_removal_results,
                 apply_removal_projection,
+                project_removal_results,
             )
 
             correction_effects = apply_removal_projection(

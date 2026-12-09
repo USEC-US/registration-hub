@@ -375,7 +375,7 @@ class PublicRoundRobinApiTests(APITestCase):
         self.assertEqual(self.competition.revision, revision)
 
     def test_tie_history_and_nested_correction_data_exclude_private_fields(self):
-        from competitions.commands import preview_correction, apply_correction
+        from competitions.commands import apply_correction, preview_correction
 
         self.tied_group()
         resolution = self.confirm(

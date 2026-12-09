@@ -48,25 +48,22 @@ class SwissWorkspaceTests(TestCase):
         )
 
     def _data(self, **overrides):
-        return (
-            dict(
-                expected_revision=self._revision(),
-                name="Swiss",
-                format="SWISS_FIXED",
-                default_series_length=3,
-                series_mode="BEST_OF",
-                round_policy="AUTOMATIC",
-                round_count="",
-                advancement_count=2,
-                win_points=3,
-                draw_points=1,
-                loss_points=0,
-                tiebreak_1="OPPONENT_POINTS",
-                tiebreak_2="GAME_DIFFERENCE",
-                tiebreak_3="GAMES_WON",
-            )
-            | overrides
-        )
+        return {
+            "expected_revision": self._revision(),
+            "name": "Swiss",
+            "format": "SWISS_FIXED",
+            "default_series_length": 3,
+            "series_mode": "BEST_OF",
+            "round_policy": "AUTOMATIC",
+            "round_count": "",
+            "advancement_count": 2,
+            "win_points": 3,
+            "draw_points": 1,
+            "loss_points": 0,
+            "tiebreak_1": "OPPONENT_POINTS",
+            "tiebreak_2": "GAME_DIFFERENCE",
+            "tiebreak_3": "GAMES_WON",
+        } | overrides
 
     def test_known_recommendation_and_custom_rounds_survive_edit(self):
         self._draw(count=8, publish=False, round_count=5)
@@ -390,12 +387,12 @@ class SwissWorkspaceTests(TestCase):
             self.assertFalse(draw.rounds.filter(state="DRAFT").exists())
         response = self.client.post(
             self._url("rematch"),
-            dict(
-                expected_revision=self._revision(),
-                token=token,
-                confirm_rematches="on",
-                internal_reason="No repeat-free complete solution",
-            ),
+            {
+                "expected_revision": self._revision(),
+                "token": token,
+                "confirm_rematches": "on",
+                "internal_reason": "No repeat-free complete solution",
+            },
         )
         self.assertEqual(
             response.status_code,
@@ -485,12 +482,12 @@ class SwissWorkspaceTests(TestCase):
         target = draw.rounds.get(number=1).matches.exclude(outcome="BYE").first()
         response = self.client.post(
             reverse("admin:competitions_match_correct_detail", args=[target.pk]),
-            dict(
-                expected_revision=self._revision(),
-                outcome="PLAYED",
-                side_one_score=0,
-                side_two_score=2,
-            ),
+            {
+                "expected_revision": self._revision(),
+                "outcome": "PLAYED",
+                "side_one_score": 0,
+                "side_two_score": 2,
+            },
         )
         self.assertContains(response, "Swiss rounds becoming historical")
         self.assertContains(response, "Played Swiss results preserved as history")

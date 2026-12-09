@@ -16,15 +16,18 @@ class CompetitionModelTests(TestCase):
         self.stage.format = Stage.Format.ROUND_ROBIN
         self.stage.save()
         for size, quota in ((1, 1), (2, 0), (2, 3)):
-            with self.subTest(size=size, quota=quota):
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    StageGroupPlan.objects.create(
-                        stage=self.stage,
-                        number=1,
-                        name="A",
-                        size=size,
-                        qualifying_places=quota,
-                    )
+            with (
+                self.subTest(size=size, quota=quota),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                StageGroupPlan.objects.create(
+                    stage=self.stage,
+                    number=1,
+                    name="A",
+                    size=size,
+                    qualifying_places=quota,
+                )
         StageGroupPlan.objects.create(
             stage=self.stage, number=1, name="A", size=3, qualifying_places=2
         )
@@ -98,17 +101,20 @@ class CompetitionModelTests(TestCase):
             (3, Stage.Format.DOUBLE_ELIMINATION, "UNKNOWN"),
             (4, Stage.Format.SINGLE_ELIMINATION, "RESET"),
         ):
-            with self.subTest(format=format_, policy=policy):
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    Stage.objects.create(
-                        competition=self.competition,
-                        sequence=sequence,
-                        name=f"Stage {sequence}",
-                        format=format_,
-                        grand_final_policy=policy,
-                        series_mode=Stage.SeriesMode.BEST_OF,
-                        default_series_length=3,
-                    )
+            with (
+                self.subTest(format=format_, policy=policy),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                Stage.objects.create(
+                    competition=self.competition,
+                    sequence=sequence,
+                    name=f"Stage {sequence}",
+                    format=format_,
+                    grand_final_policy=policy,
+                    series_mode=Stage.SeriesMode.BEST_OF,
+                    default_series_length=3,
+                )
 
         for sequence, policy in ((5, "RESET"), (6, "NO_RESET")):
             stage = Stage.objects.create(
@@ -129,25 +135,31 @@ class CompetitionModelTests(TestCase):
 
         for number, outcome in ((2, ""), (3, "UNKNOWN")):
             target = round_.matches.create(number=number, code=f"TARGET-{number}")
-            with self.subTest(source_outcome=outcome):
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    MatchSlot.objects.create(
-                        match=target,
-                        position=1,
-                        source_match=source,
-                        source_outcome=outcome,
-                    )
+            with (
+                self.subTest(source_outcome=outcome),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                MatchSlot.objects.create(
+                    match=target,
+                    position=1,
+                    source_match=source,
+                    source_outcome=outcome,
+                )
 
         for number, outcome in ((4, MatchSlot.SourceOutcome.WINNER), (5, "LOSER")):
             target = round_.matches.create(number=number, code=f"TARGET-{number}")
-            with self.subTest(empty_source_outcome=outcome):
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    MatchSlot.objects.create(
-                        match=target,
-                        position=1,
-                        is_empty=True,
-                        source_outcome=outcome,
-                    )
+            with (
+                self.subTest(empty_source_outcome=outcome),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                MatchSlot.objects.create(
+                    match=target,
+                    position=1,
+                    is_empty=True,
+                    source_outcome=outcome,
+                )
 
         target = round_.matches.create(number=6, code="VALID-TARGET")
         for position, outcome in (
@@ -202,9 +214,12 @@ class SwissSchemaTests(TestCase):
             ("advancement_count", 1),
             ("advancement_count", 257),
         ):
-            with self.subTest(field=field, value=value):
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    Stage.objects.filter(pk=self.stage.pk).update(**{field: value})
+            with (
+                self.subTest(field=field, value=value),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                Stage.objects.filter(pk=self.stage.pk).update(**{field: value})
         self.stage.format = Stage.Format.SWISS_THRESHOLD
         self.stage.advancement_count = None
         self.stage.swiss_win_target = 3
@@ -354,9 +369,12 @@ class CompetitionLifecycleSchemaTests(TestCase):
             {"ended_at": timezone.now()},
             {"ended_stage": self.stage},
         ):
-            with self.subTest(values=values):
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    Competition.objects.filter(pk=self.competition.pk).update(**values)
+            with (
+                self.subTest(values=values),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                Competition.objects.filter(pk=self.competition.pk).update(**values)
         Competition.objects.filter(pk=self.competition.pk).update(
             ended_at=timezone.now(), ended_stage=self.stage
         )

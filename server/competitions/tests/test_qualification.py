@@ -10,8 +10,7 @@ from competitions.commands import (
     select_entrants,
 )
 from competitions.models import Match
-from competitions.tests import test_commands
-from competitions.tests import test_round_robin_commands
+from competitions.tests import test_commands, test_round_robin_commands
 
 
 class QualificationTests(TestCase):
@@ -114,9 +113,9 @@ class QualificationTests(TestCase):
 
     def test_elimination_top_three_requires_manual_cutoff_choice(self):
         from competitions.qualification import (
-            stage_qualification,
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
+            stage_qualification,
         )
 
         draw = self._elimination()
@@ -155,9 +154,9 @@ class QualificationTests(TestCase):
 
     def test_elimination_extra_match_appends_label_and_keeps_main_champion(self):
         from competitions.qualification import (
-            stage_qualification,
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
+            stage_qualification,
         )
 
         draw = self._elimination()
@@ -247,13 +246,14 @@ class SwissQualificationTests(TestCase):
     def test_fixed_cutoff_uses_manual_or_extra_match_workflow_without_ordinary_credit(
         self,
     ):
+        from django.db import transaction
+
         from competitions.qualification import (
-            stage_qualification,
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
+            stage_qualification,
         )
         from competitions.swiss_commands import swiss_standings
-        from django.db import transaction
 
         for method in ("MANUAL", "EXTRA_MATCHES"):
             with self.subTest(method=method), transaction.atomic():

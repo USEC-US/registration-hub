@@ -5,7 +5,8 @@ from unittest.mock import patch
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from competitions import commands, lifecycle_commands as lifecycle
+from competitions import commands
+from competitions import lifecycle_commands as lifecycle
 from competitions.handoff_commands import generate_next_stage_draw
 from competitions.models import (
     CompetitionEntrant,
@@ -24,7 +25,6 @@ from competitions.tft_commands import (
     tft_qualification,
 )
 
-
 SEED = 2
 POINTS = [128, 64, 32, 16, 8, 4, 2, 1]
 
@@ -38,7 +38,7 @@ class TftHandoffTests(TestCase):
 
     def _tft(self, sequence=1, **rules):
         # Powers of two: two players only tie on points with identical placements.
-        return self._plain_tft(sequence, points=POINTS, **{**rules})
+        return self._plain_tft(sequence, points=POINTS, **rules)
 
     def _save_draw(self):
         # Fixed shuffle so the scripted results (and therefore the cuts) never vary.

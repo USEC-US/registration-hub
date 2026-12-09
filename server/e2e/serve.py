@@ -2,9 +2,9 @@
 
 import os
 import secrets
-from pathlib import Path
 import signal
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
@@ -27,6 +27,7 @@ def seed():
     from django.contrib.auth.models import Group
     from django.core.management import call_command
     from django.utils import timezone
+    from rest_framework.test import APIClient
 
     from accounts.models import Institution
     from competitions.commands import (
@@ -47,7 +48,6 @@ def seed():
         RegistrationMember,
     )
     from tournaments.models import Game, Tournament, TournamentGame
-    from rest_framework.test import APIClient
 
     PaymentSettings.objects.update_or_create(
         pk=1,
@@ -101,7 +101,7 @@ def seed():
         organizer=organizer,
         player=user_model.objects.get(email="journey-player@example.test"),
     )
-    from registrations.dev_seed import SeedCatalog, _seed_round_robin, _seed_multi_stage
+    from registrations.dev_seed import SeedCatalog, _seed_multi_stage, _seed_round_robin
 
     rr_tournament = Tournament.objects.create(
         name="Round Robin Journey Test",
@@ -303,24 +303,24 @@ def seed():
     for sequence, rules in (
         (
             1,
-            dict(
-                name="Qualifiers",
-                game_count=2,
-                reseed_interval=1,
-                advancement_mode=Stage.TftAdvancementMode.OVERALL,
-                advancement_count=8,
-                tiebreak_preset=Stage.TftTiebreakPreset.SIMPLE,
-            ),
+            {
+                "name": "Qualifiers",
+                "game_count": 2,
+                "reseed_interval": 1,
+                "advancement_mode": Stage.TftAdvancementMode.OVERALL,
+                "advancement_count": 8,
+                "tiebreak_preset": Stage.TftTiebreakPreset.SIMPLE,
+            },
         ),
         (
             2,
-            dict(
-                name="Final",
-                game_count=2,
-                reseed_interval=None,
-                tiebreak_preset=Stage.TftTiebreakPreset.RIOT,
-                carry_points=True,
-            ),
+            {
+                "name": "Final",
+                "game_count": 2,
+                "reseed_interval": None,
+                "tiebreak_preset": Stage.TftTiebreakPreset.RIOT,
+                "carry_points": True,
+            },
         ),
     ):
         tft_competition.refresh_from_db()

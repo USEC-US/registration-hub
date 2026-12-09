@@ -44,9 +44,9 @@ class RoundRobinCommandTests(TestCase):
                 "meetings": 1,
                 "series_mode": "FIXED_GAMES",
                 "default_series_length": 2,
-                "win_points": Decimal("3"),
-                "draw_points": Decimal("1"),
-                "loss_points": Decimal("0"),
+                "win_points": Decimal(3),
+                "draw_points": Decimal(1),
+                "loss_points": Decimal(0),
                 "tiebreaks": ("HEAD_TO_HEAD", "GAME_DIFFERENCE", "GAMES_WON"),
                 **overrides,
             },
@@ -147,10 +147,10 @@ class RoundRobinCommandTests(TestCase):
     def test_invalid_points_and_criteria(self):
         self.configure()
         for overrides in (
-            {"win_points": Decimal("1")},
+            {"win_points": Decimal(1)},
             {"draw_points": Decimal("1.001")},
             {"win_points": Decimal("Infinity")},
-            {"loss_points": Decimal("-1")},
+            {"loss_points": Decimal(-1)},
             {"tiebreaks": ("UNKNOWN",)},
             {"tiebreaks": ("MATCH_WINS", "MATCH_WINS")},
             {"meetings": 3},

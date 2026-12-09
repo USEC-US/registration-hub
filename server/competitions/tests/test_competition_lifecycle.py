@@ -2,7 +2,8 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from competitions import commands, lifecycle_commands as lifecycle
+from competitions import commands
+from competitions import lifecycle_commands as lifecycle
 from competitions.models import Match, StageDraw
 from competitions.tests import test_handoffs as fixtures
 from competitions.tests import test_swiss_commands as swiss_fixtures
@@ -167,11 +168,11 @@ class CompetitionLifecycleTests(TestCase):
         self.competition.refresh_from_db()
         before = list(Match.objects.values())
         history = list(self.competition.changes.values())
-        common = dict(
-            actor=self.actor,
-            match_id=match.pk,
-            expected_revision=self.competition.revision,
-        )
+        common = {
+            "actor": self.actor,
+            "match_id": match.pk,
+            "expected_revision": self.competition.revision,
+        }
         calls = [
             lambda: commands.start_match(**common),
             lambda: commands.schedule_match(**common, scheduled_at=None),
@@ -192,13 +193,13 @@ class CompetitionLifecycleTests(TestCase):
 
     def test_all_mutation_families_reject_ended_state(self):
         from competitions import (
+            qualification,
+            round_robin_commands,
             stage_commands,
             swiss_commands,
-            round_robin_commands,
-            qualification,
         )
         from competitions.handoff_commands import generate_next_stage_draw
-        from competitions.models import Stage, Round, TieResolution, CompetitionEntrant
+        from competitions.models import CompetitionEntrant, Round, Stage, TieResolution
 
         self.source, destination = self._chain()
         self._finish(self.source)
@@ -207,11 +208,11 @@ class CompetitionLifecycleTests(TestCase):
             self.remove(entry.entrant)
         self.end()
         self.competition.refresh_from_db()
-        base = dict(actor=self.actor, expected_revision=self.competition.revision)
+        base = {"actor": self.actor, "expected_revision": self.competition.revision}
         comp = dict(base, competition_id=self.competition.pk)
         stage = dict(base, stage_id=self.source.stage_id)
         tied = signing.dumps(
-            dict(competition_id=self.competition.pk, method="MANUAL"),
+            {"competition_id": self.competition.pk, "method": "MANUAL"},
             salt=qualification.TIE_SALT,
         )
         correction = commands.preview_correction(
@@ -224,13 +225,13 @@ class CompetitionLifecycleTests(TestCase):
         )
         entrant = self.source.entries.first().entrant
         transition = signing.dumps(
-            dict(
-                competition_id=self.competition.pk,
-                revision=self.competition.revision,
-                entrant_id=entrant.pk,
-                kind="entrant_status_changed",
-                after={"status": "DISQUALIFIED"},
-            ),
+            {
+                "competition_id": self.competition.pk,
+                "revision": self.competition.revision,
+                "entrant_id": entrant.pk,
+                "kind": "entrant_status_changed",
+                "after": {"status": "DISQUALIFIED"},
+            },
             salt=lifecycle.LIFECYCLE_SALT,
         )
         calls = [
@@ -301,23 +302,23 @@ class CompetitionLifecycleTests(TestCase):
             ),
             (
                 qualification.confirm_qualification_tie,
-                dict(actor=self.actor, token=tied, internal_reason="Decision"),
+                {"actor": self.actor, "token": tied, "internal_reason": "Decision"},
             ),
             (
                 round_robin_commands.confirm_group_tie,
-                dict(actor=self.actor, token=tied, internal_reason="Decision"),
+                {"actor": self.actor, "token": tied, "internal_reason": "Decision"},
             ),
             (
                 commands.apply_correction,
-                dict(
-                    actor=self.actor,
-                    token=correction["token"],
-                    internal_reason="Correction",
-                ),
+                {
+                    "actor": self.actor,
+                    "token": correction["token"],
+                    "internal_reason": "Correction",
+                },
             ),
             (
                 lifecycle.apply_entrant_transition,
-                dict(actor=self.actor, token=transition, internal_reason="Change"),
+                {"actor": self.actor, "token": transition, "internal_reason": "Change"},
             ),
         ]
         models = [Match, StageDraw, Stage, Round, TieResolution, CompetitionEntrant]
@@ -333,9 +334,11 @@ class CompetitionLifecycleTests(TestCase):
             self.assertEqual(history, list(self.competition.changes.values()))
 
     def test_published_suffix_requires_permission_and_consent_preserves_history(self):
-        from competitions.handoff_commands import generate_next_stage_draw
-        from django.core.exceptions import PermissionDenied
         from unittest.mock import patch
+
+        from django.core.exceptions import PermissionDenied
+
+        from competitions.handoff_commands import generate_next_stage_draw
 
         self.source, destination = self._chain()
         self._finish(self.source)
@@ -363,13 +366,15 @@ class CompetitionLifecycleTests(TestCase):
 
         self.actor.groups.add(Group.objects.get_or_create(name="Organizers")[0])
         self.actor.is_superuser = False
-        with patch.object(
-            self.actor,
-            "has_perm",
-            side_effect=lambda perm: perm != "competitions.change_match",
+        with (
+            patch.object(
+                self.actor,
+                "has_perm",
+                side_effect=lambda perm: perm != "competitions.change_match",
+            ),
+            self.assertRaises(PermissionDenied),
         ):
-            with self.assertRaises(PermissionDenied):
-                self.end(preview, confirm_resets=True)
+            self.end(preview, confirm_resets=True)
         self.actor.is_superuser = True
         self.end(preview, confirm_resets=True)
         self.assertEqual(before, list(Match.objects.values()))
@@ -424,9 +429,11 @@ class CompetitionLifecycleTests(TestCase):
         self.assertEqual(before, list(Match.objects.values()))
 
     def test_private_suffix_stays_private_and_reopen_permissions(self):
-        from competitions.handoff_commands import generate_next_stage_draw
-        from django.core.exceptions import PermissionDenied
         from unittest.mock import patch
+
+        from django.core.exceptions import PermissionDenied
+
+        from competitions.handoff_commands import generate_next_stage_draw
 
         self.source, destination = self._chain()
         self._finish(self.source)
@@ -553,8 +560,8 @@ class CompetitionLifecycleTests(TestCase):
         self.assertIsNone(self.competition.ended_champion_id)
 
     def test_unfinished_round_robin_group_cannot_fill_its_locked_quota(self):
-        from competitions.stage_commands import set_stage_groups
         from competitions.round_robin_commands import save_round_robin_draw
+        from competitions.stage_commands import set_stage_groups
 
         self.source, _ = self._chain(
             source_format="ROUND_ROBIN", advance_count=2, publish=False
@@ -648,6 +655,7 @@ class CompetitionLifecycleTests(TestCase):
 
     def test_failed_history_write_rolls_back_outcome_and_retirement(self):
         from unittest.mock import patch
+
         from competitions.handoff_commands import generate_next_stage_draw
 
         self.source, destination = self._chain()
@@ -662,13 +670,15 @@ class CompetitionLifecycleTests(TestCase):
         registration.save(update_fields=["status"])
         preview = self.preview()
         revision = self.competition.revision
-        with patch.object(
-            lifecycle,
-            "_record_change",
-            side_effect=RuntimeError("Simulated storage failure"),
+        with (
+            patch.object(
+                lifecycle,
+                "_record_change",
+                side_effect=RuntimeError("Simulated storage failure"),
+            ),
+            self.assertRaises(RuntimeError),
         ):
-            with self.assertRaises(RuntimeError):
-                self.end(preview)
+            self.end(preview)
         self.competition.refresh_from_db()
         suffix.refresh_from_db()
         self.assertIsNone(self.competition.ended_at)
@@ -800,8 +810,8 @@ class SwissEndingTests(TestCase):
         self,
     ):
         from competitions import swiss_commands
-        from competitions.tests.test_swiss_plan import SwissPlanTests
         from competitions.qualification import stage_qualification
+        from competitions.tests.test_swiss_plan import SwissPlanTests
 
         self._competition(8)
         self.stage = self._swiss(

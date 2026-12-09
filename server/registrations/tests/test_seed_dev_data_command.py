@@ -63,12 +63,14 @@ class SeedDevDataCommandTests(TestCase):
             },
         )
         before = PaymentSettings.objects.values().get(pk=1)
-        with patch(
-            "registrations.dev_seed._rebuild_registrations",
-            side_effect=ValidationError("fixture failure"),
+        with (
+            patch(
+                "registrations.dev_seed._rebuild_registrations",
+                side_effect=ValidationError("fixture failure"),
+            ),
+            self.assertRaisesMessage(CommandError, "fixture failure"),
         ):
-            with self.assertRaisesMessage(CommandError, "fixture failure"):
-                self.run_seed()
+            self.run_seed()
         self.assertEqual(PaymentSettings.objects.values().get(pk=1), before)
 
     def test_seed_does_not_leave_fake_receiving_settings_enabled(self):
@@ -128,12 +130,14 @@ class SeedDevDataCommandTests(TestCase):
         )
 
     def test_seed_failure_rolls_back_bootstrap_accounts_and_catalog(self):
-        with patch(
-            "registrations.dev_seed._rebuild_registrations",
-            side_effect=ValidationError("forced failure"),
+        with (
+            patch(
+                "registrations.dev_seed._rebuild_registrations",
+                side_effect=ValidationError("forced failure"),
+            ),
+            self.assertRaises(CommandError),
         ):
-            with self.assertRaises(CommandError):
-                self.run_seed()
+            self.run_seed()
 
         self.assertFalse(
             get_user_model()
@@ -872,6 +876,7 @@ class SeededDevDataCommandTests(TestCase):
         self,
     ):
         from collections import Counter
+
         from competitions.models import TieResolution
 
         stages = Stage.objects.filter(

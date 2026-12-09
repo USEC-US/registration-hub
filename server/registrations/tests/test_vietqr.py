@@ -34,7 +34,7 @@ class VietQrTests(SimpleTestCase):
         payload, includes_content = build_vietqr(
             bank_bin="970415",
             account_number="0011001932418",
-            amount=Decimal("120000"),
+            amount=Decimal(120000),
             transfer_content="ung ho lu lut",
         )
 
@@ -50,13 +50,13 @@ class VietQrTests(SimpleTestCase):
         exact_payload, exact_includes_content = build_vietqr(
             bank_bin="970415",
             account_number="0062001932418",
-            amount=Decimal("62"),
+            amount=Decimal(62),
             transfer_content=exact_content,
         )
         long_payload, long_includes_content = build_vietqr(
             bank_bin="970415",
             account_number="0062001932418",
-            amount=Decimal("62"),
+            amount=Decimal(62),
             transfer_content="B" * 26,
         )
 
@@ -71,7 +71,7 @@ class VietQrTests(SimpleTestCase):
         payload, includes_content = build_vietqr(
             bank_bin="970415",
             account_number="0011001932418",
-            amount=Decimal("1"),
+            amount=Decimal(1),
             transfer_content="thanh toán",
         )
 
@@ -82,7 +82,7 @@ class VietQrTests(SimpleTestCase):
         payload, _ = build_vietqr(
             bank_bin="970415",
             account_number="0" * 19,
-            amount=Decimal("1"),
+            amount=Decimal(1),
             transfer_content="",
         )
 
@@ -92,7 +92,7 @@ class VietQrTests(SimpleTestCase):
                 build_vietqr(
                     bank_bin=bank_bin,
                     account_number="0011001932418",
-                    amount=Decimal("1"),
+                    amount=Decimal(1),
                     transfer_content="",
                 )
         for account_number in ("", "1" * 20, "0011 0019", "tài-khoản"):
@@ -103,16 +103,16 @@ class VietQrTests(SimpleTestCase):
                 build_vietqr(
                     bank_bin="970415",
                     account_number=account_number,
-                    amount=Decimal("1"),
+                    amount=Decimal(1),
                     transfer_content="",
                 )
 
     def test_amount_must_be_positive_whole_dong_with_at_most_13_digits(self):
         for amount in (
-            Decimal("0"),
-            Decimal("-1"),
+            Decimal(0),
+            Decimal(-1),
             Decimal("1.5"),
-            Decimal("10000000000000"),
+            Decimal(10000000000000),
             Decimal("NaN"),
             Decimal("Infinity"),
         ):
@@ -128,7 +128,7 @@ class VietQrTests(SimpleTestCase):
         payload, _ = build_vietqr(
             bank_bin="970415",
             account_number="0011001932418",
-            amount=Decimal("120000"),
+            amount=Decimal(120000),
             transfer_content="ung ho lu lut",
         )
 
@@ -145,7 +145,7 @@ class VietQrTests(SimpleTestCase):
         payload, _ = build_vietqr(
             bank_bin="970415",
             account_number="0011001932418",
-            amount=Decimal("120000"),
+            amount=Decimal(120000),
             transfer_content="",
         )
         plain = Image.open(

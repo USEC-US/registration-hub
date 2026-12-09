@@ -1,13 +1,12 @@
 """Validation and lookup for the site-wide receiving-bank settings."""
 
-from decimal import Decimal
 import re
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 
 from .models import PaymentSettings
 from .vietqr import build_vietqr
-
 
 _ASCII_BIN = re.compile(r"[0-9]{6}\Z", re.ASCII)
 _ASCII_ACCOUNT = re.compile(r"[0-9A-Za-z]{1,19}\Z", re.ASCII)

@@ -6,13 +6,13 @@ from django.urls import reverse
 
 from competitions import commands, swiss_commands
 from competitions.models import Match
-from competitions.swiss_corrections import project_swiss_correction
 from competitions.qualification import (
     confirm_qualification_tie,
     preview_qualification_tie,
-    stage_qualification,
     projected_fixture_matches,
+    stage_qualification,
 )
+from competitions.swiss_corrections import project_swiss_correction
 from competitions.tests import test_swiss_handoffs as fixtures
 
 
@@ -54,7 +54,7 @@ class SwissCorrectionTests(TestCase):
             match_id=match.pk,
             expected_revision=self._revision(),
             outcome=result.pop("outcome", "PLAYED"),
-            **(dict(side_one_score=0, side_two_score=2) | result),
+            **({"side_one_score": 0, "side_two_score": 2} | result),
         )
 
     def _apply(self, preview):
@@ -321,12 +321,12 @@ class SwissCorrectionTests(TestCase):
         self.client.force_login(self.actor)
         response = self.client.post(
             url,
-            dict(
-                expected_revision=self._revision(),
-                outcome="PLAYED",
-                side_one_score=0,
-                side_two_score=2,
-            ),
+            {
+                "expected_revision": self._revision(),
+                "outcome": "PLAYED",
+                "side_one_score": 0,
+                "side_two_score": 2,
+            },
         )
         self.assertEqual(response.status_code, 200)
         impact = response.context["impact"]

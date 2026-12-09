@@ -23,7 +23,7 @@ class SwissCommandTests(TestCase):
 
     def _draw(self, count=5, *, publish=True, **rules):
         self._competition(count)
-        self.stage = self._swiss(**(dict(advancement_count=2) | rules))
+        self.stage = self._swiss(**({"advancement_count": 2} | rules))
         self._elimination(2)
         draw = swiss_commands.save_swiss_draw(
             actor=self.actor,

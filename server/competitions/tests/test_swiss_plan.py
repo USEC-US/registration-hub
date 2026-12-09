@@ -44,24 +44,24 @@ class SwissPlanTests(TestCase):
         from competitions.swiss_commands import configure_swiss
 
         self.competition.refresh_from_db()
-        values = dict(
-            actor=self.actor,
-            competition_id=self.competition.pk,
-            expected_revision=self.competition.revision,
-            stage_sequence=sequence,
-            name=f"Swiss {sequence}",
-            format="SWISS_FIXED",
-            series_mode="BEST_OF",
-            default_series_length=3,
-            round_count=None,
-            win_target=None,
-            loss_limit=None,
-            advancement_count=4,
-            win_points=Decimal(3),
-            draw_points=Decimal(1),
-            loss_points=Decimal(0),
-            tiebreaks=["OPPONENT_POINTS", "GAME_DIFFERENCE", "GAMES_WON"],
-        )
+        values = {
+            "actor": self.actor,
+            "competition_id": self.competition.pk,
+            "expected_revision": self.competition.revision,
+            "stage_sequence": sequence,
+            "name": f"Swiss {sequence}",
+            "format": "SWISS_FIXED",
+            "series_mode": "BEST_OF",
+            "default_series_length": 3,
+            "round_count": None,
+            "win_target": None,
+            "loss_limit": None,
+            "advancement_count": 4,
+            "win_points": Decimal(3),
+            "draw_points": Decimal(1),
+            "loss_points": Decimal(0),
+            "tiebreaks": ["OPPONENT_POINTS", "GAME_DIFFERENCE", "GAMES_WON"],
+        }
         values.update(overrides)
         return configure_swiss(**values)
 

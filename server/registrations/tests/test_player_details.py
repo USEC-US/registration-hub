@@ -1,12 +1,12 @@
 from datetime import date, timedelta
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
-
-from registrations.serializers import RegistrationMemberSubmissionSerializer
-from registrations.models import Registration
 from rest_framework.test import APITestCase
-from django.test import override_settings
+
+from registrations.models import Registration
+from registrations.serializers import RegistrationMemberSubmissionSerializer
+
 from . import test_guest_submission
 
 

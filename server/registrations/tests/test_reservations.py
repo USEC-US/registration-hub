@@ -1,14 +1,16 @@
 from datetime import timedelta
+
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
-from django.core.exceptions import ValidationError
+
 from registrations.models import PaymentAttempt, Registration
-from registrations.tests import test_api
 from registrations.services import (
-    submit_payment_attempt,
-    review_payment_attempt,
     approve_registration,
+    review_payment_attempt,
+    submit_payment_attempt,
 )
+from registrations.tests import test_api
 from registrations.tests.images import payment_image
 
 
@@ -161,6 +163,7 @@ class ReservationTests(TestCase):
 
     def test_deadline_is_checked_after_sanitization(self):
         from unittest.mock import patch
+
         from registrations.images import prepare_payment_image
 
         self.timed()
@@ -175,15 +178,17 @@ class ReservationTests(TestCase):
             )
             return prepared
 
-        with patch("registrations.services.prepare_payment_image", side_effect=prepare):
-            with self.assertRaises(ValidationError):
-                submit_payment_attempt(
-                    actor=self.owner,
-                    registration_id=self.registration.pk,
-                    amount=self.registration.fee_amount_snapshot,
-                    currency="VND",
-                    proof_file=payment_image(),
-                )
+        with (
+            patch("registrations.services.prepare_payment_image", side_effect=prepare),
+            self.assertRaises(ValidationError),
+        ):
+            submit_payment_attempt(
+                actor=self.owner,
+                registration_id=self.registration.pk,
+                amount=self.registration.fee_amount_snapshot,
+                currency="VND",
+                proof_file=payment_image(),
+            )
         self.assertFalse(self.registration.payment_attempts.exists())
 
     def test_boolean_access_cannot_authorize_guest(self):
@@ -204,6 +209,7 @@ class ReservationTests(TestCase):
     def test_failed_payment_save_removes_sanitized_file(self):
         from pathlib import Path
         from unittest.mock import patch
+
         from django.conf import settings
         from django.db import IntegrityError
 
@@ -213,15 +219,17 @@ class ReservationTests(TestCase):
             original(attempt, *args, **kwargs)
             raise IntegrityError("persistence failed")
 
-        with patch.object(PaymentAttempt, "save", fail_after_file_save):
-            with self.assertRaises(IntegrityError):
-                submit_payment_attempt(
-                    actor=self.owner,
-                    registration_id=self.registration.pk,
-                    amount=self.registration.fee_amount_snapshot,
-                    currency="VND",
-                    proof_file=payment_image(),
-                )
+        with (
+            patch.object(PaymentAttempt, "save", fail_after_file_save),
+            self.assertRaises(IntegrityError),
+        ):
+            submit_payment_attempt(
+                actor=self.owner,
+                registration_id=self.registration.pk,
+                amount=self.registration.fee_amount_snapshot,
+                currency="VND",
+                proof_file=payment_image(),
+            )
         self.assertFalse(self.registration.payment_attempts.exists())
         self.assertFalse(
             [p for p in Path(settings.MEDIA_ROOT).rglob("*") if p.is_file()]
@@ -229,6 +237,7 @@ class ReservationTests(TestCase):
 
     def test_expiry_command_is_scoped_and_repeatable(self):
         from io import StringIO
+
         from django.core.management import call_command
 
         self.timed()

@@ -11,14 +11,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from config.organizers import require_organizer
+from registrations.models import Registration
+
 from .command_support import (
     MAX_ENTRANTS,
     MAX_MATCHES,
-    _persist_stage_draw,
-    _stage_for_command,
     _check_revision,
     _lock_competition,
+    _persist_stage_draw,
     _record_change,
+    _stage_for_command,
     _validate_series_length,
     _validate_stage_sequence,
 )
@@ -43,7 +45,6 @@ from .swiss import (
     rank_swiss,
     resolve_round_limit,
 )
-from registrations.models import Registration
 
 
 def _swiss_rules(
@@ -74,11 +75,12 @@ def _swiss_rules(
             raise ValidationError(
                 "Fixed Swiss requires a Top-N quota between 2 and the field size."
             )
-    elif format == Stage.Format.SWISS_THRESHOLD:
-        if advancement_count is not None or series_mode != Stage.SeriesMode.BEST_OF:
-            raise ValidationError(
-                "Threshold Swiss requires best-of matches and no Top-N quota."
-            )
+    elif format == Stage.Format.SWISS_THRESHOLD and (
+        advancement_count is not None or series_mode != Stage.SeriesMode.BEST_OF
+    ):
+        raise ValidationError(
+            "Threshold Swiss requires best-of matches and no Top-N quota."
+        )
     try:
         limit = resolve_round_limit(
             incoming_count if incoming_count is not None else MAX_ENTRANTS,

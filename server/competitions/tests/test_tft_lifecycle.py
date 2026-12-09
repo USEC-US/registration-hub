@@ -56,15 +56,15 @@ class TftLifecycleTests(TestCase):
         return previews
 
     def _move_args(self, draw, lobby=2):
-        return dict(
-            actor=self.actor,
-            lobby_id=LobbyGame.objects.filter(
+        return {
+            "actor": self.actor,
+            "lobby_id": LobbyGame.objects.filter(
                 lobby__rotation__draw=draw, lobby__number=lobby
             )
             .first()
             .lobby_id,
-            expected_revision=self._revision(),
-        )
+            "expected_revision": self._revision(),
+        }
 
     def test_withdraw_after_publish_vacates_seat_only(self):
         draw = self._published(16, game_count=4, reseed_interval=2)

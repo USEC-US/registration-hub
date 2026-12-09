@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import URLError
 
-from django.contrib.auth.models import Group, Permission
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError
@@ -16,8 +16,8 @@ from django.urls import reverse
 from accounts.tests.factories import create_account
 from registrations.admin_forms import PaymentSettingsForm
 from registrations.bank_catalogue import (
-    BankCatalogueError,
     MAX_RESPONSE_BYTES,
+    BankCatalogueError,
     fetch_bank_catalogue,
     sync_bank_catalogue,
 )
@@ -118,9 +118,11 @@ class BankCatalogueTests(TestCase):
                 raise IntegrityError("simulated failure")
             return original(*args, **kwargs)
 
-        with patch.object(Bank.objects, "update_or_create", side_effect=fail_second):
-            with self.assertRaises(IntegrityError):
-                sync_bank_catalogue(payload(bank_row(), bank_row(bin="970436")))
+        with (
+            patch.object(Bank.objects, "update_or_create", side_effect=fail_second),
+            self.assertRaises(IntegrityError),
+        ):
+            sync_bank_catalogue(payload(bank_row(), bank_row(bin="970436")))
         self.assertFalse(Bank.objects.exists())
 
     def test_command_imports_file_and_reports_validation_errors(self):

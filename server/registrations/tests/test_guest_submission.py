@@ -1,6 +1,6 @@
-from datetime import date
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch

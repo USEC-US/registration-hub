@@ -1,13 +1,12 @@
 import re
-
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Sequence
 
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
-from django.contrib.admin.models import CHANGE, LogEntry
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -16,28 +15,28 @@ from accounts.services.institutions import (
     normalize_institution_label,
     resolve_institution,
 )
+from config.organizers import require_organizer
 from realtime.announce import announce
 from tournaments.models import TournamentGame
-from config.organizers import require_organizer
+from tournaments.payment_content import render_transfer_content
 
-from .payments import create_payment_intent
+from .images import prepare_payment_image
+from .models import (
+    PaymentAttempt,
+    PaymentIntent,
+    Registration,
+    RegistrationAccess,
+    RegistrationMember,
+    RegistrationStatusEvent,
+)
 from .payment_settings import require_payment_settings
+from .payments import create_payment_intent
 from .reservations import (
     active_registrations,
     expire_due_registrations,
     is_expired,
     lock_registration,
     payment_state,
-)
-from tournaments.payment_content import render_transfer_content
-from .images import prepare_payment_image
-from .models import (
-    PaymentAttempt,
-    PaymentIntent,
-    Registration,
-    RegistrationMember,
-    RegistrationStatusEvent,
-    RegistrationAccess,
 )
 
 
@@ -101,13 +100,13 @@ def submit_registration(
                 )
                 if replay is not None:
                     return replay
-            contacts = dict(
-                manager_name_snapshot=manager_name_snapshot.strip(),
-                contact_facebook_snapshot=contact_facebook_snapshot.strip(),
-                contact_phone_snapshot=contact_phone_snapshot.strip(),
-                contact_email_snapshot=contact_email_snapshot.strip(),
-                contact_discord_snapshot=contact_discord_snapshot.strip(),
-            )
+            contacts = {
+                "manager_name_snapshot": manager_name_snapshot.strip(),
+                "contact_facebook_snapshot": contact_facebook_snapshot.strip(),
+                "contact_phone_snapshot": contact_phone_snapshot.strip(),
+                "contact_email_snapshot": contact_email_snapshot.strip(),
+                "contact_discord_snapshot": contact_discord_snapshot.strip(),
+            }
             if submitter_role not in Registration.SubmitterRole.values:
                 raise ValidationError({"submitter_role": "Choose captain or manager."})
             for field in ("contact_facebook_snapshot", "contact_phone_snapshot"):

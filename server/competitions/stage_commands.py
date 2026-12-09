@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from config.organizers import require_organizer
+
 from .command_support import (
     MAX_ENTRANTS,
     MAX_MATCHES,
@@ -248,8 +249,8 @@ def validate_stage_field(
     stage, incoming_count: int | None
 ) -> tuple[int | None, int | None]:
     """Validate locked rules; resolve feasibility only for a concrete field."""
-    from .commands import _generate_elimination, _validate_elimination_setup
     from .command_support import _validate_best_of
+    from .commands import _generate_elimination, _validate_elimination_setup
     from .round_robin_commands import _rules
     from .swiss_commands import _swiss_rules
     from .tft_commands import tft_lobby_sizes, tft_outgoing_count

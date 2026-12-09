@@ -27,10 +27,10 @@ def validate_records(payload):
     for index, record in enumerate(records, 1):
         try:
             if not isinstance(record, dict):
-                raise ValueError("entries must be objects")
+                raise ValueError("entries must be objects")  # noqa: TRY004 - ValueError is this loop's validation contract
             value = record.get("value")
             if isinstance(value, bool) or not isinstance(value, (str, int)):
-                raise ValueError("value must be a non-empty string or integer")
+                raise ValueError("value must be a non-empty string or integer")  # noqa: TRY004 - ValueError is this loop's validation contract
             value = str(value).strip()
             if not value or value in values:
                 raise ValueError("value must be non-empty and unique within the file")
@@ -39,14 +39,14 @@ def validate_records(payload):
             for key, field in fields.items():
                 text = record.get(key, "")
                 if not isinstance(text, str):
-                    raise ValueError(f"{key} must be a string")
+                    raise ValueError(f"{key} must be a string")  # noqa: TRY004 - ValueError is this loop's validation contract
                 defaults[field] = " ".join(text.split())
             if not defaults["label"]:
                 raise ValueError("label must not be blank")
             for field in ("aliases", "domains", "provenance"):
                 items = record.get(field, [])
                 if not isinstance(items, list):
-                    raise ValueError(f"{field} must be a list")
+                    raise ValueError(f"{field} must be a list")  # noqa: TRY004 - ValueError is this loop's validation contract
                 if field == "provenance":
                     if any(not isinstance(item, dict) for item in items):
                         raise ValueError("provenance entries must be objects")
