@@ -2,8 +2,8 @@
 
 from urllib.parse import urlencode
 
-from django.urls import reverse
 from django.db.models import Prefetch, Q
+from django.urls import reverse
 
 from .models import (
     CompetitionEntrant,
@@ -386,7 +386,7 @@ def reset_final_changes_display(changes):
 
 def swiss_workspace(draw):
     """Read saved fixtures and current standings; never validate by solving on GET."""
-    from .swiss_commands import swiss_standings, _rank, _swiss_results
+    from .swiss_commands import _rank, _swiss_results, swiss_standings
 
     rows = swiss_standings(draw)
     names = dict(draw.entries.values_list("pk", "entrant__display_name"))

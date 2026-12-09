@@ -65,8 +65,8 @@ class ResultProjectionTests(TestCase):
 
     def test_two_source_updates_reset_one_coherent_final_and_clear_series(self):
         from competitions.result_projection import (
-            project_elimination_results,
             apply_elimination_projection,
+            project_elimination_results,
         )
 
         competition, draw = self.draw(4, policy="NO_RESET")
@@ -136,8 +136,9 @@ class ResultProjectionTests(TestCase):
         self.assertEqual(projection["matches"][final.pk]["status"], "FINAL")
 
     def test_status_overrides_preserve_all_entered_finals_for_both_policies(self):
-        from competitions.result_projection import project_elimination_results
         from django.db import transaction
+
+        from competitions.result_projection import project_elimination_results
 
         for policy in ("RESET", "NO_RESET"):
             with self.subTest(policy=policy), transaction.atomic():
@@ -174,8 +175,8 @@ class ResultProjectionTests(TestCase):
 
     def test_pending_real_fixture_forfeits_and_unresolved_routes_wait(self):
         from competitions.result_projection import (
-            project_elimination_results,
             apply_elimination_projection,
+            project_elimination_results,
         )
 
         _, draw = self.draw(4)
@@ -210,8 +211,8 @@ class ResultProjectionTests(TestCase):
 
     def test_routed_live_fixture_keeps_partial_scores_on_removal_forfeit(self):
         from competitions.result_projection import (
-            project_elimination_results,
             apply_elimination_projection,
+            project_elimination_results,
         )
 
         competition, draw = self.draw(4)

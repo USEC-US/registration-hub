@@ -215,12 +215,14 @@ class RoundRobinTieTests(TestCase):
     def test_history_failure_rolls_back_manual_selection(self):
         self.tied_group()
         preview = self.preview()
-        with patch(
-            "competitions.qualification._record_change",
-            side_effect=RuntimeError("history unavailable"),
+        with (
+            patch(
+                "competitions.qualification._record_change",
+                side_effect=RuntimeError("history unavailable"),
+            ),
+            self.assertRaises(RuntimeError),
         ):
-            with self.assertRaises(RuntimeError):
-                self.confirm(preview)
+            self.confirm(preview)
         self.assertFalse(TieResolution.objects.exists())
         self.saved.stage.refresh_from_db()
         self.assertEqual(self.saved.stage.status, Stage.Status.AWAITING)
@@ -287,14 +289,16 @@ class RoundRobinTieTests(TestCase):
             side_one_score=2,
             side_two_score=0,
         )
-        with patch(
-            "competitions.commands._record_change",
-            side_effect=RuntimeError("history unavailable"),
+        with (
+            patch(
+                "competitions.commands._record_change",
+                side_effect=RuntimeError("history unavailable"),
+            ),
+            self.assertRaises(RuntimeError),
         ):
-            with self.assertRaises(RuntimeError):
-                apply_correction(
-                    actor=self.actor, token=preview["token"], internal_reason="Typo"
-                )
+            apply_correction(
+                actor=self.actor, token=preview["token"], internal_reason="Typo"
+            )
         target.refresh_from_db()
         resolution.refresh_from_db()
         self.assertEqual((target.side_one_score, target.side_two_score), (1, 1))

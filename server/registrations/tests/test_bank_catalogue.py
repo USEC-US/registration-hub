@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import URLError
 
-from django.contrib.auth.models import Group, Permission
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError
@@ -16,8 +16,8 @@ from django.urls import reverse
 from accounts.tests.factories import create_account
 from registrations.admin_forms import PaymentSettingsForm
 from registrations.bank_catalogue import (
-    BankCatalogueError,
     MAX_RESPONSE_BYTES,
+    BankCatalogueError,
     fetch_bank_catalogue,
     sync_bank_catalogue,
 )

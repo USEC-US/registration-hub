@@ -79,7 +79,7 @@ class RoundRobinTests(SimpleTestCase):
         rows = rank_group(
             (1, 2, 3),
             results,
-            points=(Decimal("3"), Decimal("1"), Decimal("0")),
+            points=(Decimal(3), Decimal(1), Decimal(0)),
             tiebreaks=(),
         )
         self.assertEqual(
@@ -88,9 +88,9 @@ class RoundRobinTests(SimpleTestCase):
                 for row in rows
             ],
             [
-                (1, Decimal("4"), 1, 1, 0),
-                (2, Decimal("1"), 0, 1, 1),
-                (3, Decimal("0"), 0, 0, 2),
+                (1, Decimal(4), 1, 1, 0),
+                (2, Decimal(1), 0, 1, 1),
+                (3, Decimal(0), 0, 0, 2),
             ],
         )
         self.assertEqual([row.games_won for row in rows], [1, 1, 0])
@@ -127,7 +127,7 @@ class RoundRobinTests(SimpleTestCase):
         rows = rank_group(
             (1, 2, 3, 4),
             results,
-            points=(Decimal("3"), Decimal("1"), Decimal("0")),
+            points=(Decimal(3), Decimal(1), Decimal(0)),
             tiebreaks=("HEAD_TO_HEAD", "GAME_DIFFERENCE"),
         )
         self.assertEqual(
@@ -138,7 +138,7 @@ class RoundRobinTests(SimpleTestCase):
         rows = rank_group(
             (30, 10, 20),
             (),
-            points=(Decimal("3"), Decimal("1"), Decimal("0")),
+            points=(Decimal(3), Decimal(1), Decimal(0)),
             tiebreaks=("HEAD_TO_HEAD", "GAME_DIFFERENCE", "GAMES_WON"),
         )
         self.assertEqual(
@@ -151,6 +151,6 @@ class RoundRobinTests(SimpleTestCase):
                 rank_group(
                     (1, 2),
                     (),
-                    points=(Decimal("3"), Decimal("1"), Decimal("0")),
+                    points=(Decimal(3), Decimal(1), Decimal(0)),
                     tiebreaks=criteria,
                 )

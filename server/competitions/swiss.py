@@ -7,7 +7,6 @@ from itertools import combinations
 
 import networkx as nx
 
-
 FIXED = "SWISS_FIXED"
 THRESHOLD = "SWISS_THRESHOLD"
 TIEBREAKS = ("OPPONENT_POINTS", "GAME_DIFFERENCE", "GAMES_WON", "MATCH_WINS")
@@ -38,10 +37,10 @@ class SwissStanding:
     wins: int = 0
     draws: int = 0
     losses: int = 0
-    points: Decimal = Decimal("0")
+    points: Decimal = Decimal(0)
     games_won: int = 0
     game_difference: int = 0
-    opponent_points: Decimal = Decimal("0")
+    opponent_points: Decimal = Decimal(0)
     bye_count: int = 0
     status: str = "ACTIVE"
 
@@ -244,7 +243,7 @@ def rank_swiss(
             opponents[ids[1]].append(ids[0])
     for entry, row in rows.items():
         row.opponent_points = sum(
-            (rows[other].points for other in opponents[entry]), Decimal("0")
+            (rows[other].points for other in opponents[entry]), Decimal(0)
         )
     fields = {
         "OPPONENT_POINTS": "opponent_points",

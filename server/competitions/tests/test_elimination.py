@@ -343,6 +343,5 @@ class DoubleEliminationGeneratorTests(SimpleTestCase):
                         entrant_count, grand_final_policy="RESET"
                     )
         for policy in ("", "reset", "UNKNOWN"):
-            with self.subTest(policy=policy):
-                with self.assertRaises(ValueError):
-                    generate_double_elimination(8, grand_final_policy=policy)
+            with self.subTest(policy=policy), self.assertRaises(ValueError):
+                generate_double_elimination(8, grand_final_policy=policy)

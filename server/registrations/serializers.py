@@ -9,8 +9,8 @@ from .models import (
     RegistrationMember,
     RegistrationStatusEvent,
 )
+from .reservations import is_expired, payment_state
 from .services import RegistrationMemberInput
-from .reservations import payment_state, is_expired
 
 
 class TournamentGameSummarySerializer(serializers.ModelSerializer):

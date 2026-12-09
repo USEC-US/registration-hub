@@ -328,7 +328,7 @@ class TftApiTests(TestCase):
 
     def test_missing_top_counts_active_seats(self):
         draw = self._published(14, game_count=2)
-        lobby = lambda: self._stage(draw.stage_id)["tft_rotations"][0]["lobbies"][0]  # noqa: E731
+        lobby = lambda: self._stage(draw.stage_id)["tft_rotations"][0]["lobbies"][0]
         self.assertEqual((lobby()["size"], lobby()["missing_top"]), (7, 1))
         seat = self._seats(self._game(draw, 1))[-1]
         LobbySeat.objects.filter(pk=seat.pk).update(vacated_at=timezone.now())

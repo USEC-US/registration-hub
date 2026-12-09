@@ -242,9 +242,9 @@ class StagePlanTests(TestCase):
 
     def test_scope_quota_order_and_removal_validation(self):
         from competitions.stage_commands import (
-            set_stage_advancement,
-            reorder_stages,
             remove_stage,
+            reorder_stages,
+            set_stage_advancement,
         )
 
         source, destination, _ = self._configure((2, 3), (1, 2))

@@ -11,14 +11,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from config.organizers import require_organizer
+from registrations.models import Registration
+
 from .command_support import (
     MAX_ENTRANTS,
     MAX_MATCHES,
-    _persist_stage_draw,
-    _stage_for_command,
     _check_revision,
     _lock_competition,
+    _persist_stage_draw,
     _record_change,
+    _stage_for_command,
     _validate_series_length,
     _validate_stage_sequence,
 )
@@ -43,7 +45,6 @@ from .swiss import (
     rank_swiss,
     resolve_round_limit,
 )
-from registrations.models import Registration
 
 
 def _swiss_rules(

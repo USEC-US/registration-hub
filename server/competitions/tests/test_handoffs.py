@@ -44,14 +44,14 @@ class HandoffTests(TestCase):
         incoming = size
         for sequence, format_ in enumerate(formats, 1):
             self.competition.refresh_from_db()
-            kwargs = dict(
-                actor=self.actor,
-                competition_id=self.competition.pk,
-                expected_revision=self.competition.revision,
-                name=f"Stage{sequence}",
-                default_series_length=1,
-                stage_sequence=sequence,
-            )
+            kwargs = {
+                "actor": self.actor,
+                "competition_id": self.competition.pk,
+                "expected_revision": self.competition.revision,
+                "name": f"Stage{sequence}",
+                "default_series_length": 1,
+                "stage_sequence": sequence,
+            }
             if format_ == "ROUND_ROBIN":
                 stage = configure_round_robin(
                     **kwargs,
@@ -249,9 +249,9 @@ class HandoffTests(TestCase):
     def test_top_three_manual_choice_feeds_exact_round_robin_field(self):
         from competitions.handoff_commands import generate_next_stage_draw
         from competitions.qualification import (
-            stage_qualification,
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
+            stage_qualification,
         )
 
         source, destination = self._chain(

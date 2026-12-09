@@ -1,14 +1,16 @@
 from datetime import timedelta
+
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
-from django.core.exceptions import ValidationError
+
 from registrations.models import PaymentAttempt, Registration
-from registrations.tests import test_api
 from registrations.services import (
-    submit_payment_attempt,
-    review_payment_attempt,
     approve_registration,
+    review_payment_attempt,
+    submit_payment_attempt,
 )
+from registrations.tests import test_api
 from registrations.tests.images import payment_image
 
 
@@ -161,6 +163,7 @@ class ReservationTests(TestCase):
 
     def test_deadline_is_checked_after_sanitization(self):
         from unittest.mock import patch
+
         from registrations.images import prepare_payment_image
 
         self.timed()
@@ -204,6 +207,7 @@ class ReservationTests(TestCase):
     def test_failed_payment_save_removes_sanitized_file(self):
         from pathlib import Path
         from unittest.mock import patch
+
         from django.conf import settings
         from django.db import IntegrityError
 
@@ -229,6 +233,7 @@ class ReservationTests(TestCase):
 
     def test_expiry_command_is_scoped_and_repeatable(self):
         from io import StringIO
+
         from django.core.management import call_command
 
         self.timed()

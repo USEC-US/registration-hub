@@ -33,11 +33,11 @@ class PaymentSettingsValidationTests(TestCase):
         settings.save()
 
         with self.assertRaises(ValidationError):
-            require_payment_settings(amount=Decimal("50000"), currency="VND")
+            require_payment_settings(amount=Decimal(50000), currency="VND")
 
     def test_missing_settings_are_not_created_as_a_side_effect(self):
         with self.assertRaises(ValidationError):
-            require_payment_settings(amount=Decimal("50000"), currency="VND")
+            require_payment_settings(amount=Decimal(50000), currency="VND")
 
         self.assertEqual(PaymentSettings.objects.count(), 0)
 
@@ -73,7 +73,7 @@ class PaymentSettingsValidationTests(TestCase):
         settings.full_clean()
         settings.save()
 
-        result = require_payment_settings(amount=Decimal("50000"), currency="VND")
+        result = require_payment_settings(amount=Decimal(50000), currency="VND")
 
         self.assertEqual(result.pk, 1)
         self.assertEqual(result.account_number, "00001234")
@@ -81,11 +81,11 @@ class PaymentSettingsValidationTests(TestCase):
     def test_service_rejects_unsupported_or_invalid_amounts(self):
         valid_settings().save()
         cases = (
-            (Decimal("50000"), "USD"),
-            (Decimal("0"), "VND"),
-            (Decimal("-1"), "VND"),
+            (Decimal(50000), "USD"),
+            (Decimal(0), "VND"),
+            (Decimal(-1), "VND"),
             (Decimal("1.5"), "VND"),
-            (Decimal("10000000000000"), "VND"),
+            (Decimal(10000000000000), "VND"),
         )
         for amount, currency in cases:
             with self.subTest(amount=amount, currency=currency):

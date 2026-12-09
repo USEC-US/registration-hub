@@ -1,7 +1,9 @@
 from datetime import timedelta
+
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
+
 from . import test_guest_submission
 
 
@@ -80,6 +82,7 @@ class RegistrationAccessTests(APITestCase):
 
     def test_credential_hash_and_invalid_header_do_not_create_records(self):
         import hashlib
+
         from registrations.models import Registration, RegistrationAccess
 
         before = Registration.objects.count()
@@ -95,6 +98,7 @@ class RegistrationAccessTests(APITestCase):
 
     def test_retry_requires_fresh_challenge_but_resume_does_not(self):
         from unittest.mock import patch
+
         from config.turnstile import TurnstileVerificationResult
 
         self.assertEqual(self.submit().status_code, 201)
@@ -114,9 +118,12 @@ class RegistrationAccessTests(APITestCase):
 
     def test_initial_multipart_proof_replay_binds_original_bytes_and_reference(self):
         import json
+
         from django.core.files.uploadedfile import SimpleUploadedFile
-        from registrations.payments import create_payment_intent
+
         from registrations.models import PaymentAttempt
+        from registrations.payments import create_payment_intent
+
         from .images import payment_image
 
         payload = self.payload()
@@ -194,13 +201,16 @@ class RegistrationAccessTests(APITestCase):
         import json
         from pathlib import Path
         from unittest.mock import patch
+
         from django.conf import settings
+
         from registrations.models import (
             PaymentAttempt,
-            RegistrationAccess,
             Registration,
+            RegistrationAccess,
         )
         from registrations.payments import create_payment_intent
+
         from .images import payment_image
 
         payload = self.payload()
@@ -240,10 +250,12 @@ class RegistrationAccessConcurrencyTests(TransactionTestCase):
     def race(self, different_divisions=False):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
+
         from django.db import close_old_connections
         from rest_framework.test import APIClient
+
         from registrations.models import Registration, RegistrationAccess
-        from tournaments.models import TournamentGame, Game
+        from tournaments.models import Game, TournamentGame
 
         payloads = [self.payload(), self.payload()]
         if different_divisions:

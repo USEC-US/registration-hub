@@ -3,8 +3,8 @@ from urllib.parse import urlencode
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied, ValidationError
 from django.core import signing
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Prefetch
@@ -39,20 +39,19 @@ from .admin_results import (
 )
 from .admin_workspace import (
     correction_display,
-    lifecycle_display,
     grand_final_policy_label,
+    lifecycle_display,
     match_card,
     place_double_elimination,
     reset_final_changes_display,
     result_summary,
     round_label,
     series_label,
-    workspace_url,
     swiss_workspace,
     tft_correction_display,
     tft_workspace,
+    workspace_url,
 )
-
 from .commands import (
     apply_correction,
     configure_elimination,
@@ -61,8 +60,8 @@ from .commands import (
     preview_correction,
     publish_draw,
     review_correction_preview,
-    save_match_progress,
     save_elimination_draw,
+    save_match_progress,
     schedule_match,
     select_entrants,
     set_match_series_length,
@@ -70,29 +69,40 @@ from .commands import (
     start_match,
 )
 from .forms import (
-    CompetitionSetupForm,
-    ResultRowForm,
-    EntrantTransitionForm,
+    TIEBREAK_CHOICES,
     CompetitionEndForm,
-    LifecycleConfirmationForm,
+    CompetitionSetupForm,
     CorrectionReasonForm,
     DrawForm,
     EntrantSelectionForm,
+    EntrantTransitionForm,
+    GroupDrawForm,
+    LifecycleConfirmationForm,
     NewCompetitionForm,
+    NextStageDrawForm,
     ProgressForm,
-    RevisionForm,
+    QualificationTieForm,
     ResultForm,
+    ResultRowForm,
+    RevisionForm,
     ScheduleForm,
     SeriesLengthForm,
-    GroupDrawForm,
-    TieReasonForm,
-    QualificationTieForm,
     StageOrderForm,
-    NextStageDrawForm,
-    SwissRoundForm,
     SwissRematchForm,
+    SwissRoundForm,
     TftGameForm,
     TftMoveForm,
+    TieReasonForm,
+)
+from .handoff_commands import generate_next_stage_draw
+from .lifecycle_commands import (
+    apply_competition_end,
+    apply_competition_reopen,
+    apply_entrant_transition,
+    preview_competition_end,
+    preview_competition_reopen,
+    preview_entrant_transition,
+    review_lifecycle_preview,
 )
 from .models import (
     ChangeSet,
@@ -109,30 +119,33 @@ from .models import (
     StageEntry,
     StageGroup,
 )
+from .qualification import (
+    confirm_qualification_tie,
+    preview_qualification_tie,
+    stage_qualification,
+)
 from .round_robin_commands import (
     TIE_SALT,
     configure_round_robin,
-    save_round_robin_draw,
     group_standings,
+    save_round_robin_draw,
 )
-from .forms import TIEBREAK_CHOICES
 from .stage_commands import (
-    set_stage_groups,
-    set_stage_advancement,
-    reorder_stages,
-    remove_stage,
-    validate_stage_plan,
-    validate_stage_field,
     _configured_incoming_count,
+    remove_stage,
+    reorder_stages,
+    set_stage_advancement,
+    set_stage_groups,
+    validate_stage_field,
+    validate_stage_plan,
 )
+from .status import bracket_state
 from .swiss_commands import (
     configure_swiss,
-    save_swiss_draw,
     generate_swiss_round,
     publish_swiss_round,
+    save_swiss_draw,
 )
-from .handoff_commands import generate_next_stage_draw
-from .status import bracket_state
 from .tft_commands import (
     apply_tft_correction,
     apply_tft_move,
@@ -146,22 +159,6 @@ from .tft_commands import (
     save_tft_draw,
     tft_outgoing_count,
     tft_points_warning,
-)
-from .qualification import (
-    stage_qualification,
-    preview_qualification_tie,
-    confirm_qualification_tie,
-)
-
-
-from .lifecycle_commands import (
-    preview_entrant_transition,
-    apply_entrant_transition,
-    preview_competition_end,
-    apply_competition_end,
-    preview_competition_reopen,
-    apply_competition_reopen,
-    review_lifecycle_preview,
 )
 
 
@@ -1632,7 +1629,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
 
     def stage_remove_view(self, request, competition_id, stage_id):
-        competition, stage = self._plan_stage(request, competition_id, stage_id)
+        _competition, stage = self._plan_stage(request, competition_id, stage_id)
         return self._competition_form_view(
             request,
             competition_id,
@@ -1752,12 +1749,12 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 if form.is_valid():
                     data = form.cleaned_data
                     try:
-                        common = dict(
-                            actor=request.user,
-                            token=token,
-                            internal_reason=data["internal_reason"],
-                            confirm_resets=data.get("confirm_resets", False),
-                        )
+                        common = {
+                            "actor": request.user,
+                            "token": token,
+                            "internal_reason": data["internal_reason"],
+                            "confirm_resets": data.get("confirm_resets", False),
+                        }
                         if entrant:
                             apply_entrant_transition(
                                 **common,
@@ -1782,10 +1779,10 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                         )
         elif request.method == "POST" and form.is_valid():
             try:
-                common = dict(
-                    actor=request.user,
-                    expected_revision=form.cleaned_data["expected_revision"],
-                )
+                common = {
+                    "actor": request.user,
+                    "expected_revision": form.cleaned_data["expected_revision"],
+                }
                 if entrant:
                     impact = preview_entrant_transition(
                         **common,

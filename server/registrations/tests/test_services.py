@@ -1,11 +1,10 @@
-from datetime import date
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from django.contrib.auth.models import Group, Permission
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -422,13 +421,15 @@ class RegistrationServiceTests(TestCase):
             currency="VND",
             proof_file=payment_image(),
         )
-        with patch.object(
-            LogEntry.objects,
-            "log_actions",
-            side_effect=[None, RuntimeError("audit failed")],
+        with (
+            patch.object(
+                LogEntry.objects,
+                "log_actions",
+                side_effect=[None, RuntimeError("audit failed")],
+            ),
+            self.assertRaisesMessage(RuntimeError, "audit failed"),
         ):
-            with self.assertRaisesMessage(RuntimeError, "audit failed"):
-                approve_registration(actor=organizer, registration_id=registration.pk)
+            approve_registration(actor=organizer, registration_id=registration.pk)
         registration.refresh_from_db()
         attempt.refresh_from_db()
         self.assertEqual(registration.status, Registration.Status.UNDER_REVIEW)
@@ -626,6 +627,7 @@ class RegistrationServiceTests(TestCase):
 
     def test_initial_proof_sanitization_cannot_cross_registration_close(self):
         from unittest.mock import patch
+
         from registrations.images import prepare_payment_image
 
         closing = timezone.now() + timedelta(minutes=1)
@@ -656,6 +658,7 @@ class RegistrationServiceTests(TestCase):
 
     def test_initial_proof_cannot_cross_deadline_during_intent_persistence(self):
         from unittest.mock import patch
+
         from registrations.models import PaymentIntent
 
         closing = timezone.now() + timedelta(minutes=1)

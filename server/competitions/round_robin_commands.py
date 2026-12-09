@@ -10,18 +10,19 @@ from django.db import transaction
 from django.utils import timezone
 
 from config.organizers import require_organizer
+
 from .command_support import (
     MAX_ENTRANTS,
     MAX_MATCHES,
     _check_revision,
     _lock_competition,
     _match_snapshot,
-    _record_change,
-    _validate_series_length,
-    _stage_for_command,
-    _validate_stage_sequence,
     _persist_stage_draw,
+    _record_change,
+    _stage_for_command,
     _supersede_ties,
+    _validate_series_length,
+    _validate_stage_sequence,
 )
 from .models import (
     NON_TFT_STAGE_FIELDS,
@@ -39,10 +40,10 @@ from .models import (
 from .round_robin import (
     DEFAULT_TIEBREAKS,
     TIEBREAKS,
+    RoundRobinResult,
     allocate_snake_groups,
     generate_round_robin,
     rank_group,
-    RoundRobinResult,
 )
 
 
@@ -136,10 +137,10 @@ def group_standings(
         ordinary_results, points=points, tiebreaks=stage.tiebreaks
     )
     from .qualification import (
-        select_qualifiers,
-        entry_eligibility,
         current_resolution_states,
+        entry_eligibility,
         historical_resolution_entries,
+        select_qualifiers,
     )
 
     entries = list(
@@ -333,7 +334,7 @@ def _points(win_points, draw_points, loss_points):
         if any(
             not value.is_finite()
             or value < 0
-            or value >= Decimal("100000000")
+            or value >= Decimal(100000000)
             or value != value.quantize(Decimal(".01"))
             for value in values
         ):

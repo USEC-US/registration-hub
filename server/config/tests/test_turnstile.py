@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
-import config.turnstile as turnstile
+from config import turnstile
 from config.turnstile import verify_turnstile_token
 
 

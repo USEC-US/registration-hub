@@ -10,15 +10,17 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from config.organizers import require_organizer
+
 from .command_support import (
-    require_competition_open,
     _check_revision,
     _lock_competition,
     _match_snapshot,
     _record_change,
     _supersede_draws,
     _supersede_ties,
+    require_competition_open,
 )
+from .handoff_commands import apply_handoff_impact, project_handoff_corrections
 from .models import (
     Competition,
     CompetitionEntrant,
@@ -29,17 +31,16 @@ from .models import (
     StageDraw,
     TieResolution,
 )
+from .qualification import projected_fixture_matches, stage_qualification
 from .result_projection import (
     COMPETITIVE_FIELDS,
     _ordered_matches,
     _routed_entry_id,
-    project_elimination_results,
     apply_elimination_projection,
+    project_elimination_results,
 )
-from .qualification import stage_qualification, projected_fixture_matches
+from .swiss_corrections import apply_swiss_correction, project_swiss_correction
 from .tft_commands import tft_vacate_plan, vacate_tft_seats
-from .handoff_commands import project_handoff_corrections, apply_handoff_impact
-from .swiss_corrections import project_swiss_correction, apply_swiss_correction
 
 LIFECYCLE_SALT = "competitions.lifecycle"
 ELIMINATION = (Stage.Format.SINGLE_ELIMINATION, Stage.Format.DOUBLE_ELIMINATION)

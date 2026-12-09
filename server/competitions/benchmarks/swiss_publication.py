@@ -13,10 +13,10 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import psycopg
-from psycopg import sql
 from django.core.management import call_command
 from django.db import connection, connections, transaction
 from django.utils import timezone
+from psycopg import sql
 
 from competitions import swiss_commands as swiss
 from competitions.command_support import _record_change

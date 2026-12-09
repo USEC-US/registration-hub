@@ -1,12 +1,12 @@
 from django.db.models import Count, Prefetch, Q
+from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.permissions import AllowAny
 
 from registrations.reservations import active_registrations
-from django.utils import timezone
 
 from .models import Tournament, TournamentGame
-from .serializers import PublicTournamentSerializer, _AVAILABILITY_TIME_CONTEXT_KEY
+from .serializers import _AVAILABILITY_TIME_CONTEXT_KEY, PublicTournamentSerializer
 
 
 class PublicTournamentViewSet(viewsets.ReadOnlyModelViewSet):

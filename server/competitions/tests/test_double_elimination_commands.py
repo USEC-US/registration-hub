@@ -1,8 +1,8 @@
 from collections import Counter
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
 from django.db import transaction
+from django.test import TestCase
 from django.utils import timezone
 
 from competitions import commands
@@ -94,69 +94,65 @@ class DoubleEliminationCommandTests(TestCase):
         for count in (2, 4, 5, 8):
             for policy in ("RESET", "NO_RESET"):
                 for final_position in (1, 2):
-                    with self.subTest(
-                        count=count, policy=policy, winner=final_position
+                    with (
+                        self.subTest(count=count, policy=policy, winner=final_position),
+                        transaction.atomic(),
                     ):
-                        with transaction.atomic():
-                            competition, draw = self.draw(count, policy)
-                            losses = Counter()
-                            played = 0
-                            while True:
-                                ready = [
-                                    m
-                                    for m in Match.objects.filter(
-                                        round__draw=draw, status=Match.Status.PENDING
-                                    ).select_related("round")
-                                    if all(
-                                        s.is_resolved and s.resolved_entry_id
-                                        for s in m.slots.all()
-                                    )
-                                ]
-                                if not ready:
-                                    break
-                                match = ready[0]
-                                entries = list(
-                                    match.slots.order_by("position").values_list(
-                                        "resolved_entry_id", flat=True
-                                    )
+                        competition, draw = self.draw(count, policy)
+                        losses = Counter()
+                        played = 0
+                        while True:
+                            ready = [
+                                m
+                                for m in Match.objects.filter(
+                                    round__draw=draw, status=Match.Status.PENDING
+                                ).select_related("round")
+                                if all(
+                                    s.is_resolved and s.resolved_entry_id
+                                    for s in m.slots.all()
                                 )
-                                self.assertTrue(all(losses[e] < 2 for e in entries))
-                                position = (
-                                    final_position
-                                    if match.round.section == "FINALS"
-                                    else 1
+                            ]
+                            if not ready:
+                                break
+                            match = ready[0]
+                            entries = list(
+                                match.slots.order_by("position").values_list(
+                                    "resolved_entry_id", flat=True
                                 )
-                                self.finish(competition, match, position)
-                                losses[entries[2 - position]] += 1
-                                played += 1
-                                self.assertLessEqual(played, 2 * count - 1)
-                            stage = Stage.objects.get(pk=draw.stage_id)
-                            self.assertEqual(stage.status, Stage.Status.COMPLETE)
-                            champion = draw.entries.get(entrant_id=stage.champion_id).pk
-                            for entry in draw.entries.all():
-                                if entry.pk != champion:
-                                    expected = (
-                                        1
-                                        if (
-                                            policy == "NO_RESET"
-                                            and final_position == 2
-                                            and losses[entry.pk] == 1
-                                        )
-                                        else 2
-                                    )
-                                    self.assertEqual(losses[entry.pk], expected)
-                            self.assertEqual(
-                                played,
-                                2 * count
-                                - 2
-                                + (policy == "RESET" and final_position == 2),
                             )
-                            for match in Match.objects.filter(
-                                round__draw=draw, outcome__in=("BYE", "EMPTY")
-                            ):
-                                self.assertIsNone(match.side_one_score)
-                                self.assertIsNone(match.side_two_score)
-                            transaction.set_rollback(True)
+                            self.assertTrue(all(losses[e] < 2 for e in entries))
+                            position = (
+                                final_position if match.round.section == "FINALS" else 1
+                            )
+                            self.finish(competition, match, position)
+                            losses[entries[2 - position]] += 1
+                            played += 1
+                            self.assertLessEqual(played, 2 * count - 1)
+                        stage = Stage.objects.get(pk=draw.stage_id)
+                        self.assertEqual(stage.status, Stage.Status.COMPLETE)
+                        champion = draw.entries.get(entrant_id=stage.champion_id).pk
+                        for entry in draw.entries.all():
+                            if entry.pk != champion:
+                                expected = (
+                                    1
+                                    if (
+                                        policy == "NO_RESET"
+                                        and final_position == 2
+                                        and losses[entry.pk] == 1
+                                    )
+                                    else 2
+                                )
+                                self.assertEqual(losses[entry.pk], expected)
+                        self.assertEqual(
+                            played,
+                            2 * count - 2 + (policy == "RESET" and final_position == 2),
+                        )
+                        for match in Match.objects.filter(
+                            round__draw=draw, outcome__in=("BYE", "EMPTY")
+                        ):
+                            self.assertIsNone(match.side_one_score)
+                            self.assertIsNone(match.side_two_score)
+                        transaction.set_rollback(True)
 
     def test_upper_loss_fills_loser_route_and_unresolved_sources_wait(self):
         competition, draw = self.draw()
@@ -402,7 +398,7 @@ class DoubleEliminationCommandTests(TestCase):
             self.publish(competition)
 
     def test_maximum_supported_field_persists_and_publishes(self):
-        competition, draw = self.draw(256)
+        _competition, draw = self.draw(256)
         self.assertEqual(Match.objects.filter(round__draw=draw).count(), 511)
         self.assertEqual(draw.entries.count(), 256)
         self.assertEqual(self.match(draw, "FINALS", 2).status, Match.Status.CONDITIONAL)

@@ -76,21 +76,18 @@ class TftWorkspaceTests(TestCase):
         )
 
     def _data(self, **overrides):
-        return (
-            dict(
-                expected_revision=self._revision(),
-                name="Lobbies",
-                format="TFT",
-                tft_game_count=6,
-                tft_reseed_interval="",
-                tft_placement_method="SNAKE",
-                tft_points="8, 7, 6, 5, 4, 3, 2, 1",
-                tft_advancement_mode="",
-                tft_tiebreak_preset="SIMPLE",
-                advancement_count="",
-            )
-            | overrides
-        )
+        return {
+            "expected_revision": self._revision(),
+            "name": "Lobbies",
+            "format": "TFT",
+            "tft_game_count": 6,
+            "tft_reseed_interval": "",
+            "tft_placement_method": "SNAKE",
+            "tft_points": "8, 7, 6, 5, 4, 3, 2, 1",
+            "tft_advancement_mode": "",
+            "tft_tiebreak_preset": "SIMPLE",
+            "advancement_count": "",
+        } | overrides
 
     def _open_reason(self, text="Scorer swapped two players."):
         return {"internal_reason": text}
@@ -139,16 +136,16 @@ class TftWorkspaceTests(TestCase):
         self._competition(8)
         self.client.force_login(self.actor)
         cases = {
-            "Points must be eight whole numbers": dict(
-                tft_points="1, 2, 3, 4, 5, 6, 7, 8"
-            ),
-            "Enter eight whole numbers": dict(tft_points="8, seven, 6, 5, 4, 3, 2, 1"),
-            "Per-lobby advancement cannot reseed": dict(
-                tft_advancement_mode="PER_LOBBY",
-                advancement_count=2,
-                tft_reseed_interval=3,
-            ),
-            "Reseed interval must be fewer": dict(tft_reseed_interval=6),
+            "Points must be eight whole numbers": {
+                "tft_points": "1, 2, 3, 4, 5, 6, 7, 8"
+            },
+            "Enter eight whole numbers": {"tft_points": "8, seven, 6, 5, 4, 3, 2, 1"},
+            "Per-lobby advancement cannot reseed": {
+                "tft_advancement_mode": "PER_LOBBY",
+                "advancement_count": 2,
+                "tft_reseed_interval": 3,
+            },
+            "Reseed interval must be fewer": {"tft_reseed_interval": 6},
         }
         for message, overrides in cases.items():
             with self.subTest(message):

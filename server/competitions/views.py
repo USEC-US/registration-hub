@@ -1,10 +1,10 @@
 from contextlib import contextmanager
 
-from drf_spectacular.utils import extend_schema
 from django.db import connection, transaction
 from django.db.models import Prefetch, Q
-from django.shortcuts import get_object_or_404
 from django.http import Http404
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework.pagination import CursorPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response

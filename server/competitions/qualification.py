@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from config.organizers import require_organizer
+
 from .command_support import (
     MAX_MATCHES,
     _check_revision,
