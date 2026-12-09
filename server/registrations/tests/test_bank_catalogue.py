@@ -118,9 +118,11 @@ class BankCatalogueTests(TestCase):
                 raise IntegrityError("simulated failure")
             return original(*args, **kwargs)
 
-        with patch.object(Bank.objects, "update_or_create", side_effect=fail_second):
-            with self.assertRaises(IntegrityError):
-                sync_bank_catalogue(payload(bank_row(), bank_row(bin="970436")))
+        with (
+            patch.object(Bank.objects, "update_or_create", side_effect=fail_second),
+            self.assertRaises(IntegrityError),
+        ):
+            sync_bank_catalogue(payload(bank_row(), bank_row(bin="970436")))
         self.assertFalse(Bank.objects.exists())
 
     def test_command_imports_file_and_reports_validation_errors(self):

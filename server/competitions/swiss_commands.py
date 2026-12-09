@@ -75,11 +75,12 @@ def _swiss_rules(
             raise ValidationError(
                 "Fixed Swiss requires a Top-N quota between 2 and the field size."
             )
-    elif format == Stage.Format.SWISS_THRESHOLD:
-        if advancement_count is not None or series_mode != Stage.SeriesMode.BEST_OF:
-            raise ValidationError(
-                "Threshold Swiss requires best-of matches and no Top-N quota."
-            )
+    elif format == Stage.Format.SWISS_THRESHOLD and (
+        advancement_count is not None or series_mode != Stage.SeriesMode.BEST_OF
+    ):
+        raise ValidationError(
+            "Threshold Swiss requires best-of matches and no Top-N quota."
+        )
     try:
         limit = resolve_round_limit(
             incoming_count if incoming_count is not None else MAX_ENTRANTS,

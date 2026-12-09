@@ -540,7 +540,7 @@ def preview_entrant_transition(
 def _load_token(token):
     try:
         if not isinstance(token, str):
-            raise ValueError
+            raise TypeError  # caught below with the other bad-token errors
         payload = signing.loads(token, salt=LIFECYCLE_SALT, max_age=3600)
         if not isinstance(payload, dict) or any(
             type(payload.get(k)) is not int for k in ("competition_id", "revision")

@@ -292,7 +292,7 @@ class ResultsTabTests(TestCase):
         )
         response = self.client.get(workspace_url(competition.pk, "results"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="cw-result-match-%d"' % match.pk)
+        self.assertContains(response, f'id="cw-result-match-{match.pk}"')
         self.assertContains(
             response,
             reverse(

@@ -88,9 +88,11 @@ class PaymentSettingsValidationTests(TestCase):
             (Decimal(10000000000000), "VND"),
         )
         for amount, currency in cases:
-            with self.subTest(amount=amount, currency=currency):
-                with self.assertRaises(ValidationError):
-                    require_payment_settings(amount=amount, currency=currency)
+            with (
+                self.subTest(amount=amount, currency=currency),
+                self.assertRaises(ValidationError),
+            ):
+                require_payment_settings(amount=amount, currency=currency)
 
 
 class PaymentSettingsAdminTests(TestCase):

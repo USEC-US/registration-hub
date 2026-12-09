@@ -642,18 +642,20 @@ class RegistrationServiceTests(TestCase):
 
         time_patch = patch("registrations.services.timezone.now", return_value=closing)
         self.addCleanup(time_patch.stop)
-        with patch("registrations.services.prepare_payment_image", side_effect=prepare):
-            with self.assertRaises(ValidationError):
-                submit_registration(
-                    submitted_by=self.captain,
-                    tournament_game_id=self.tournament_game.pk,
-                    team_name="",
-                    members=[self._member()],
-                    submitter_role="captain",
-                    contact_facebook_snapshot="fb/me",
-                    contact_phone_snapshot="0900000000",
-                    proof_file=payment_image(),
-                )
+        with (
+            patch("registrations.services.prepare_payment_image", side_effect=prepare),
+            self.assertRaises(ValidationError),
+        ):
+            submit_registration(
+                submitted_by=self.captain,
+                tournament_game_id=self.tournament_game.pk,
+                team_name="",
+                members=[self._member()],
+                submitter_role="captain",
+                contact_facebook_snapshot="fb/me",
+                contact_phone_snapshot="0900000000",
+                proof_file=payment_image(),
+            )
         self.assertFalse(Registration.objects.exists())
 
     def test_initial_proof_cannot_cross_deadline_during_intent_persistence(self):
@@ -673,16 +675,18 @@ class RegistrationServiceTests(TestCase):
             time_patch.start()
             return result
 
-        with patch.object(PaymentIntent, "save", save):
-            with self.assertRaises(ValidationError):
-                submit_registration(
-                    submitted_by=self.captain,
-                    tournament_game_id=self.tournament_game.pk,
-                    team_name="",
-                    members=[self._member()],
-                    submitter_role="captain",
-                    contact_facebook_snapshot="fb/me",
-                    contact_phone_snapshot="0900000000",
-                    proof_file=payment_image(),
-                )
+        with (
+            patch.object(PaymentIntent, "save", save),
+            self.assertRaises(ValidationError),
+        ):
+            submit_registration(
+                submitted_by=self.captain,
+                tournament_game_id=self.tournament_game.pk,
+                team_name="",
+                members=[self._member()],
+                submitter_role="captain",
+                contact_facebook_snapshot="fb/me",
+                contact_phone_snapshot="0900000000",
+                proof_file=payment_image(),
+            )
         self.assertFalse(Registration.objects.exists())

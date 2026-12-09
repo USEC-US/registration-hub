@@ -178,15 +178,17 @@ class ReservationTests(TestCase):
             )
             return prepared
 
-        with patch("registrations.services.prepare_payment_image", side_effect=prepare):
-            with self.assertRaises(ValidationError):
-                submit_payment_attempt(
-                    actor=self.owner,
-                    registration_id=self.registration.pk,
-                    amount=self.registration.fee_amount_snapshot,
-                    currency="VND",
-                    proof_file=payment_image(),
-                )
+        with (
+            patch("registrations.services.prepare_payment_image", side_effect=prepare),
+            self.assertRaises(ValidationError),
+        ):
+            submit_payment_attempt(
+                actor=self.owner,
+                registration_id=self.registration.pk,
+                amount=self.registration.fee_amount_snapshot,
+                currency="VND",
+                proof_file=payment_image(),
+            )
         self.assertFalse(self.registration.payment_attempts.exists())
 
     def test_boolean_access_cannot_authorize_guest(self):
@@ -217,15 +219,17 @@ class ReservationTests(TestCase):
             original(attempt, *args, **kwargs)
             raise IntegrityError("persistence failed")
 
-        with patch.object(PaymentAttempt, "save", fail_after_file_save):
-            with self.assertRaises(IntegrityError):
-                submit_payment_attempt(
-                    actor=self.owner,
-                    registration_id=self.registration.pk,
-                    amount=self.registration.fee_amount_snapshot,
-                    currency="VND",
-                    proof_file=payment_image(),
-                )
+        with (
+            patch.object(PaymentAttempt, "save", fail_after_file_save),
+            self.assertRaises(IntegrityError),
+        ):
+            submit_payment_attempt(
+                actor=self.owner,
+                registration_id=self.registration.pk,
+                amount=self.registration.fee_amount_snapshot,
+                currency="VND",
+                proof_file=payment_image(),
+            )
         self.assertFalse(self.registration.payment_attempts.exists())
         self.assertFalse(
             [p for p in Path(settings.MEDIA_ROOT).rglob("*") if p.is_file()]

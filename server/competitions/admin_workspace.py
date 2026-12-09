@@ -159,12 +159,14 @@ def match_card(match, user):
         result_url = reverse(
             "admin:competitions_match_finalize_detail", args=[match.pk]
         )
-    elif can_operate and match.status == Match.Status.FINAL and not automatic:
-        if user.has_perm("competitions.change_competition"):
-            result_url = reverse(
-                "admin:competitions_match_correct_detail", args=[match.pk]
-            )
-            result_label = "Correct result"
+    elif (
+        can_operate
+        and match.status == Match.Status.FINAL
+        and not automatic
+        and user.has_perm("competitions.change_competition")
+    ):
+        result_url = reverse("admin:competitions_match_correct_detail", args=[match.pk])
+        result_label = "Correct result"
     status = match.get_status_display()
     if match.status == Match.Status.PENDING:
         status = "Ready to play" if ready else "Waiting for opponents"
