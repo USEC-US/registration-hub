@@ -95,6 +95,12 @@ def seed():
 
     seed_lifecycle_browser_fixtures(organizer=organizer)
     seed_lifecycle_swiss_fixture(organizer=organizer)
+    from e2e.fixtures import seed_realtime_browser_fixtures
+
+    seed_realtime_browser_fixtures(
+        organizer=organizer,
+        player=user_model.objects.get(email="journey-player@example.test"),
+    )
     from registrations.dev_seed import SeedCatalog, _seed_round_robin, _seed_multi_stage
 
     rr_tournament = Tournament.objects.create(

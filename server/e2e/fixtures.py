@@ -156,3 +156,112 @@ def seed_lifecycle_swiss_fixture(*, organizer):
         competition_id=competition.pk,
         expected_revision=competition.revision,
     )
+
+
+# Only ever stored in the harness's throwaway database, which listens on 127.0.0.1.
+REALTIME_GUEST_CREDENTIAL = "ab" * 32
+
+
+def seed_realtime_browser_fixtures(*, organizer, player):
+    """A published one-match bracket plus two registrations waiting for review."""
+    import hashlib
+    from datetime import timedelta
+    from django.utils import timezone
+    from competitions.commands import (
+        configure_elimination,
+        create_competition,
+        publish_draw,
+        save_elimination_draw,
+        select_entrants,
+    )
+    from registrations.models import (
+        Registration,
+        RegistrationAccess,
+        RegistrationMember,
+        RegistrationStatusEvent,
+    )
+    from tournaments.models import Game, Tournament, TournamentGame
+
+    tournament = Tournament.objects.create(
+        name="Realtime Journey Test", slug="realtime-journey-test", is_published=True
+    )
+    divisions = {}
+    for slug in ("live-bracket", "live-submitter", "live-guest"):
+        divisions[slug] = TournamentGame.objects.create(
+            tournament=tournament,
+            game=Game.objects.create(name=slug, slug=f"realtime-{slug}"),
+            main_roster_size=1,
+            substitute_limit=0,
+            registration_opens_at=timezone.now() - timedelta(days=1),
+            registration_closes_at=timezone.now() + timedelta(days=1),
+            registration_capacity=100,
+            fee_amount="0.00",
+            fee_currency="VND",
+        )
+
+    def registration(division, tag, status, **extra):
+        item = Registration.objects.create(
+            tournament_game=division,
+            status=status,
+            fee_amount_snapshot="0.00",
+            fee_currency_snapshot="VND",
+            **extra,
+        )
+        RegistrationMember.objects.create(
+            registration=item,
+            gamer_tag_snapshot=tag,
+            is_captain=True,
+            display_order=1,
+        )
+        RegistrationStatusEvent.objects.create(
+            registration=item, from_status="", to_status=status
+        )
+        return item
+
+    entrants = [
+        registration(divisions["live-bracket"], f"Live Player {n}", "APPROVED")
+        for n in (1, 2)
+    ]
+    competition = create_competition(
+        actor=organizer, tournament_game_id=divisions["live-bracket"].pk
+    )
+    configure_elimination(
+        format="SINGLE_ELIMINATION",
+        actor=organizer,
+        competition_id=competition.pk,
+        expected_revision=competition.revision,
+        name="Live bracket",
+        default_series_length=3,
+    )
+    competition.refresh_from_db()
+    selected = select_entrants(
+        actor=organizer,
+        competition_id=competition.pk,
+        expected_revision=competition.revision,
+        registration_ids=[item.pk for item in entrants],
+    )
+    competition.refresh_from_db()
+    save_elimination_draw(
+        actor=organizer,
+        competition_id=competition.pk,
+        expected_revision=competition.revision,
+        entrant_order=[item.pk for item in selected],
+    )
+    competition.refresh_from_db()
+    publish_draw(
+        actor=organizer,
+        competition_id=competition.pk,
+        expected_revision=competition.revision,
+    )
+
+    registration(
+        divisions["live-submitter"], "Live Submitter", "SUBMITTED", submitted_by=player
+    )
+    guest = registration(divisions["live-guest"], "Live Guest", "SUBMITTED")
+    RegistrationAccess.objects.create(
+        registration=guest,
+        credential_hash=hashlib.sha256(
+            REALTIME_GUEST_CREDENTIAL.encode("ascii")
+        ).hexdigest(),
+        request_digest="0" * 64,
+    )

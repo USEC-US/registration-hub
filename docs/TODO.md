@@ -219,17 +219,17 @@ Full Beta exit-gate blocker.
 
 ## 6. Realtime competition experience
 
-- [ ] Django Channels WebSockets at `/api/ws/`, with a Postgres LISTEN/NOTIFY bridge; no Redis ([design](superpowers/specs/2026-12-04-realtime-live-updates-design.md)).
-- [ ] Broadcast published bracket, score, result, and advancement changes.
-- [ ] Keep organizer mutations in authenticated HTTP/admin commands; public sockets should be read-only.
-- [ ] Make clients reload an authoritative snapshot after reconnecting or missing events.
-- [ ] Test multiple tabs, reconnects, unauthorized connections, and concurrent updates.
-- [ ] Add realtime connection states without making the bracket unusable when sockets fail.
+- [x] Django Channels WebSockets at `/api/ws/`, with a Postgres LISTEN/NOTIFY bridge; no Redis ([design](superpowers/specs/2026-12-04-realtime-live-updates-design.md)).
+- [x] Broadcast published bracket, score, result, and advancement changes.
+- [x] Keep organizer mutations in authenticated HTTP/admin commands; public sockets should be read-only.
+- [x] Make clients reload an authoritative snapshot after reconnecting or missing events.
+- [x] Test multiple tabs, reconnects, unauthorized connections, and concurrent updates.
+- [x] Add realtime connection states without making the bracket unusable when sockets fail.
 
 ## 7. Full Beta hardening
 
 - [ ] Maintain green backend, frontend, type, lint, and migration checks throughout every slice.
-- [x] Add true full-stack registration browser tests against Django, not only mocked API routes; see [existing journey coverage](testing/registration-journey.md). Single/double-elimination journeys are also covered; realtime journeys remain open.
+- [x] Add true full-stack registration browser tests against Django, not only mocked API routes; see [existing journey coverage](testing/registration-journey.md). Single/double-elimination and realtime journeys are also covered (`web/e2e/django/realtime.spec.ts`).
 - [ ] Complete realistic captain/manager/solo/payment fixture coverage. Single- and
   double-elimination fixtures are delivered; see the [seed guide](testing/competition-double-elimination.md).
 - [ ] Test all participant and organizer permissions.
