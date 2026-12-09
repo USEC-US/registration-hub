@@ -7,13 +7,13 @@ import pytest
 from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
+from channels.testing import WebsocketCommunicator
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.tests.factories import create_account
 from config.asgi import application
 from realtime.listener import stop_listener
-from realtime.tests.communicator import WebsocketCommunicator
 from realtime.topics import ALL_GROUP, group_name
 from registrations.models import Registration, RegistrationAccess
 from tournaments.models import Game, Tournament, TournamentGame
@@ -215,7 +215,7 @@ def test_topic_cap():
 def test_malformed_messages_close_4400(frame):
     async def body():
         communicator = await connect()
-        await communicator.send_to(frame)
+        await communicator.send_to(text_data=frame)
         while True:
             output = await communicator.receive_output(timeout=3)
             if output["type"] == "websocket.close":
