@@ -370,7 +370,7 @@ class CompetitionAdminTests(TestCase):
                 )
 
     def test_lifecycle_private_history_requires_separate_permission_and_csrf(self):
-        competition, draw = self._publish()
+        competition, _draw = self._publish()
         entrant = competition.entrants.first()
         url = reverse(
             "admin:competitions_entrant_transition", args=[competition.pk, entrant.pk]
@@ -679,14 +679,14 @@ class RoundRobinAdminTests(TestCase):
 
     def test_extra_tie_preview_tampering_permissions_and_historical_controls(self):
         from competitions.commands import (
+            apply_correction,
             finalize_match,
             preview_correction,
-            apply_correction,
             start_match,
         )
         from competitions.round_robin_commands import (
-            preview_group_tie,
             confirm_group_tie,
+            preview_group_tie,
         )
 
         self.published_rr()

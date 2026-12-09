@@ -1,41 +1,41 @@
 import hashlib
-from .reservations import lock_registration, is_expired
-from django.utils import timezone
 import json
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiParameter
+from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
 from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from config.turnstile import require_turnstile
 
-from .private_views import PrivateResponseMixin, PrivateProofThrottle
-from .access import hash_credential, submission_digest, replay_registration
+from .access import hash_credential, replay_registration, submission_digest
 from .models import PaymentAttempt, Registration
 from .payments import (
-    reserve_payment_reference,
-    create_payment_intent,
     LegacyPaymentSessionError,
+    create_payment_intent,
+    reserve_payment_reference,
 )
-from django.db import transaction
 from .permissions import IsRegistrationSubmitter
+from .private_views import PrivateProofThrottle, PrivateResponseMixin
+from .reservations import is_expired, lock_registration
 from .serializers import (
-    PaymentCodeReadSerializer,
-    PaymentInstructionsReadSerializer,
-    PaymentReferenceRequestSerializer,
-    PaymentReferenceReadSerializer,
     PaymentAttemptReceiptSerializer,
     PaymentAttemptSubmissionSerializer,
+    PaymentCodeReadSerializer,
+    PaymentInstructionsReadSerializer,
+    PaymentReferenceReadSerializer,
+    PaymentReferenceRequestSerializer,
     RegistrationReadSerializer,
     RegistrationSubmissionSerializer,
 )

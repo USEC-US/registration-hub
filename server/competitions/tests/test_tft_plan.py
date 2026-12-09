@@ -8,8 +8,7 @@ from competitions.stage_commands import (
     validate_stage_field,
     validate_stage_plan,
 )
-from competitions.tests import test_commands
-from competitions.tests import test_swiss_plan
+from competitions.tests import test_commands, test_swiss_plan
 from competitions.tft_commands import tft_outgoing_count, tft_points_warning
 
 
@@ -25,15 +24,15 @@ class TftPlanTests(TestCase):
         from competitions.tft_commands import configure_tft
 
         self.competition.refresh_from_db()
-        values = dict(
-            actor=self.actor,
-            competition_id=self.competition.pk,
-            expected_revision=self.competition.revision,
-            stage_sequence=sequence,
-            name=f"TFT {sequence}",
-            game_count=6,
-            reseed_interval=None,
-        )
+        values = {
+            "actor": self.actor,
+            "competition_id": self.competition.pk,
+            "expected_revision": self.competition.revision,
+            "stage_sequence": sequence,
+            "name": f"TFT {sequence}",
+            "game_count": 6,
+            "reseed_interval": None,
+        }
         values.update(overrides)
         return configure_tft(**values)
 
@@ -87,19 +86,23 @@ class TftPlanTests(TestCase):
     def test_game_reseed_and_enum_validation(self):
         self._competition(2)
         for overrides in (
-            dict(game_count=0),
-            dict(game_count=21),
-            dict(game_count=True),
-            dict(reseed_interval=0),
-            dict(reseed_interval=6),
-            dict(placement_method="ZIGZAG"),
-            dict(tiebreak_preset="OTHER"),
-            dict(advancement_mode="SOME"),
-            dict(advancement_mode="", advancement_count=4),
-            dict(advancement_mode="OVERALL", advancement_count=None),
-            dict(advancement_mode="PER_LOBBY", advancement_count=6),
-            dict(advancement_mode="PER_LOBBY", advancement_count=2, reseed_interval=3),
-            dict(name=" "),
+            {"game_count": 0},
+            {"game_count": 21},
+            {"game_count": True},
+            {"reseed_interval": 0},
+            {"reseed_interval": 6},
+            {"placement_method": "ZIGZAG"},
+            {"tiebreak_preset": "OTHER"},
+            {"advancement_mode": "SOME"},
+            {"advancement_mode": "", "advancement_count": 4},
+            {"advancement_mode": "OVERALL", "advancement_count": None},
+            {"advancement_mode": "PER_LOBBY", "advancement_count": 6},
+            {
+                "advancement_mode": "PER_LOBBY",
+                "advancement_count": 2,
+                "reseed_interval": 3,
+            },
+            {"name": " "},
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValidationError):
                 self._tft(**overrides)

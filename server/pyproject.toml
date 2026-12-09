@@ -49,6 +49,9 @@ addopts = "-n auto"
 testpaths = ["."]
 norecursedirs = [".venv", "staticfiles", "static", "media", "e2e"]
 
+[tool.ruff.lint]
+ignore = ["RUF012"]  # Django and DRF declare mutable class attributes by design
+
 [tool.coverage.run]
 source = ["."]
 omit = ["*/migrations/*", "*/tests/*", "e2e/*", "manage.py", "config/asgi.py", "config/wsgi.py"]

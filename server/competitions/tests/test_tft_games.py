@@ -2,7 +2,8 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
-from competitions import commands, lifecycle_commands as lifecycle
+from competitions import commands
+from competitions import lifecycle_commands as lifecycle
 from competitions.command_support import _persist_stage_draw
 from competitions.models import (
     ChangeSet,
@@ -13,10 +14,8 @@ from competitions.models import (
     Stage,
     StageDraw,
 )
-from competitions.tests import test_commands
-from competitions.tests import test_tft_plan
-from competitions.tft_commands import record_tft_game, tft_standings
-from competitions.tft_commands import tft_pool_draws
+from competitions.tests import test_commands, test_tft_plan
+from competitions.tft_commands import record_tft_game, tft_pool_draws, tft_standings
 
 
 class TftGameTests(TestCase):
@@ -371,7 +370,7 @@ class TftGameTests(TestCase):
 
         self._competition(12)
         self._tft()
-        kwargs = dict(actor=self.actor, competition_id=self.competition.pk)
+        kwargs = {"actor": self.actor, "competition_id": self.competition.pk}
         first = save_tft_draw(**kwargs, expected_revision=self._revision())
         second = save_tft_draw(**kwargs, expected_revision=self._revision())
         self.assertEqual(

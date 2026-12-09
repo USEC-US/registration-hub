@@ -1,9 +1,8 @@
-from contextlib import contextmanager
-from datetime import date
 import json
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 
@@ -25,31 +24,31 @@ from competitions.commands import (
     preview_correction,
     publish_draw,
     save_elimination_draw,
+    save_match_progress,
     schedule_match,
     select_entrants,
     set_round_series_length,
-    save_match_progress,
 )
 from competitions.handoff_commands import generate_next_stage_draw
+from competitions.models import Competition, Match, Round, Stage, StageDraw
+from competitions.qualification import (
+    confirm_qualification_tie,
+    preview_qualification_tie,
+    stage_qualification,
+)
+from competitions.round_robin_commands import (
+    configure_round_robin,
+    confirm_group_tie,
+    group_standings,
+    preview_group_tie,
+    save_round_robin_draw,
+)
+from competitions.stage_commands import set_stage_groups
 from competitions.swiss_commands import (
     configure_swiss,
     generate_swiss_round,
     publish_swiss_round,
     save_swiss_draw,
-)
-from competitions.qualification import (
-    stage_qualification,
-    preview_qualification_tie,
-    confirm_qualification_tie,
-)
-from competitions.stage_commands import set_stage_groups
-from competitions.models import Competition, Match, Round, Stage, StageDraw
-from competitions.round_robin_commands import (
-    configure_round_robin,
-    save_round_robin_draw,
-    group_standings,
-    preview_group_tie,
-    confirm_group_tie,
 )
 from tournaments.models import Game, Tournament, TournamentGame
 
@@ -1822,12 +1821,12 @@ def _seed_swiss(*, now: datetime, organizer, catalog: SeedCatalog) -> None:
 def _seed_lifecycle(*, now: datetime, organizer) -> Tournament:
     """Synthetic lifecycle examples; reruns retain command-owned competitive history."""
     from competitions.lifecycle_commands import (
-        preview_entrant_transition,
+        apply_competition_end,
+        apply_competition_reopen,
         apply_entrant_transition,
         preview_competition_end,
-        apply_competition_end,
         preview_competition_reopen,
-        apply_competition_reopen,
+        preview_entrant_transition,
     )
 
     tournament, _ = Tournament.objects.update_or_create(

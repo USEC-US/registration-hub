@@ -12,7 +12,6 @@ from .admin_workspace import (
     slot_label,
 )
 from .commands import finalize_match
-from .tft_commands import record_tft_game
 from .models import (
     Competition,
     GamePlacement,
@@ -26,6 +25,7 @@ from .models import (
     Stage,
     StageDraw,
 )
+from .tft_commands import record_tft_game
 
 NOTHING_WAITING = (
     "No results are waiting. The next step is on the Bracket & matches tab."

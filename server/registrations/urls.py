@@ -1,13 +1,12 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from .views import RegistrationViewSet, PaymentReferenceView
-
 from .private_views import (
-    RegistrationResumeView,
-    RegistrationPaymentSessionView,
     RegistrationPaymentProofView,
+    RegistrationPaymentSessionView,
+    RegistrationResumeView,
 )
+from .views import PaymentReferenceView, RegistrationViewSet
 
 router = SimpleRouter()
 router.register("registrations", RegistrationViewSet, basename="registration")

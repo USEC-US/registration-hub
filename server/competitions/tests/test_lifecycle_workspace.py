@@ -1,13 +1,12 @@
+from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
-from django.db import connection
 from django.urls import reverse
 
-from competitions.tests import test_workspace as fixture_module
-
-from competitions.models import CompetitionEntrant, ChangeSet
+from competitions.models import ChangeSet, CompetitionEntrant
 from competitions.tests import test_competition_lifecycle as ending_fixtures
 from competitions.tests import test_entrant_lifecycle as entrant_fixtures
+from competitions.tests import test_workspace as fixture_module
 
 
 class LifecycleWorkspaceTests(TestCase):
@@ -47,7 +46,7 @@ class LifecycleWorkspaceTests(TestCase):
         self.assertEqual(competition_queries, [])
 
     def test_workspace_loads_competition_once_for_all_match_cards(self):
-        competition, draw = self._draft(published=True)
+        competition, _draw = self._draft(published=True)
         url = reverse("admin:competitions_competition_change", args=[competition.pk])
         with CaptureQueriesContext(connection) as queries:
             response = self.client.get(url)
@@ -58,7 +57,7 @@ class LifecycleWorkspaceTests(TestCase):
         self.assertEqual(len(competition_queries), 1, competition_queries)
 
     def test_preview_confirm_and_read_only_get(self):
-        competition, draw = self._draft(published=True)
+        competition, _draw = self._draft(published=True)
         entrant = competition.entrants.first()
         url = self.url(competition, entrant)
         revision, history = competition.revision, ChangeSet.objects.count()
@@ -85,7 +84,7 @@ class LifecycleWorkspaceTests(TestCase):
         )
 
     def test_permission_scope_and_stale(self):
-        competition, draw = self._draft(published=True)
+        competition, _draw = self._draft(published=True)
         entrant, other = list(competition.entrants.all())[:2]
         url = self.url(competition, entrant)
         self._grant_viewer("view_competition")
@@ -113,7 +112,7 @@ class LifecycleWorkspaceTests(TestCase):
         self.assertContains(response, "Reload and try again")
 
     def test_nonorganizer_inactive_and_private_history(self):
-        competition, draw = self._draft(published=True)
+        competition, _draw = self._draft(published=True)
         url = self.url(competition, competition.entrants.first())
         self._grant_viewer("view_competition", "change_competition", "change_match")
         self.assertEqual(self.client.get(url).status_code, 200)
@@ -196,7 +195,7 @@ class EndingWorkspaceTests(TestCase):
     preview = ending_fixtures.CompetitionLifecycleTests.preview
 
     def test_end_reopen_read_only_and_explicit_consent(self):
-        self.source, destination = self._chain()
+        self.source, _destination = self._chain()
         self._finish(self.source)
         self.remove(self.source.entries.first().entrant)
         self.competition.refresh_from_db()
@@ -308,10 +307,11 @@ class EndingWorkspaceTests(TestCase):
         self.assertIsNone(self.competition.ended_at)
 
     def test_played_retired_suffix_names_and_permission_matrix(self):
+        from django.contrib.auth.models import Group, Permission
+
+        from accounts.tests.factories import create_account
         from competitions import commands
         from competitions.handoff_commands import generate_next_stage_draw
-        from accounts.tests.factories import create_account
-        from django.contrib.auth.models import Group, Permission
 
         self.source, destination = self._chain()
         self._finish(self.source)

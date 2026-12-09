@@ -417,8 +417,8 @@ class SwissHandoffTests(TestCase):
 
     def test_threshold_unknown_count_becomes_fixed_swiss_quota_for_next_handoff(self):
         from competitions.qualification import (
-            preview_qualification_tie,
             confirm_qualification_tie,
+            preview_qualification_tie,
         )
 
         self._threshold(17)

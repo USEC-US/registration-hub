@@ -328,7 +328,7 @@ class TftApiTests(TestCase):
 
     def test_missing_top_counts_active_seats(self):
         draw = self._published(14, game_count=2)
-        lobby = lambda: self._stage(draw.stage_id)["tft_rotations"][0]["lobbies"][0]  # noqa: E731
+        lobby = lambda: self._stage(draw.stage_id)["tft_rotations"][0]["lobbies"][0]
         self.assertEqual((lobby()["size"], lobby()["missing_top"]), (7, 1))
         seat = self._seats(self._game(draw, 1))[-1]
         LobbySeat.objects.filter(pk=seat.pk).update(vacated_at=timezone.now())
@@ -561,7 +561,7 @@ class TftApiTests(TestCase):
                 advancement_count=2,
             )
             url = f"/api/competition-stages/{draw.stage_id}/"
-            counts.append(self._count(lambda: self.client.get(url)))
+            counts.append(self._count(lambda url=url: self.client.get(url)))
             data = self.client.get(url).json()
             self.assertEqual(data["qualification"]["state"], "RESOLVED")
             self.assertEqual(len(data["qualification"]["qualifiers"]), lobbies * 2)
@@ -574,7 +574,9 @@ class TftApiTests(TestCase):
         counts = []
         for lobbies in (64, 128):
             _, rotation = self._large_stage(lobbies)
-            counts.append(self._count(lambda: _tft_rotation_payload(rotation)))
+            counts.append(
+                self._count(lambda rotation=rotation: _tft_rotation_payload(rotation))
+            )
             payload = _tft_rotation_payload(rotation)
             self.assertEqual(len(payload["lobbies"]), lobbies)
             self.assertEqual(len(payload["lobbies"][0]["entrant_ids"]), 8)

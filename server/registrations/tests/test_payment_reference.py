@@ -1,8 +1,8 @@
 import json
 from unittest.mock import patch
 
-from django.test import override_settings
 from django.core.cache import cache
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from . import test_guest_submission

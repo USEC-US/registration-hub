@@ -38,9 +38,11 @@ class ResetStagingTests(TransactionTestCase):
             first_name="Tester",
             last_name="One",
         )
-        with patch.dict(os.environ, {"STAGING_RESET_ENABLED": ""}):
-            with self.assertRaisesMessage(CommandError, "STAGING_RESET_ENABLED"):
-                call_command("reset_staging")
+        with (
+            patch.dict(os.environ, {"STAGING_RESET_ENABLED": ""}),
+            self.assertRaisesMessage(CommandError, "STAGING_RESET_ENABLED"),
+        ):
+            call_command("reset_staging")
         self.assertTrue(
             get_user_model().objects.filter(email="tester@example.com").exists()
         )

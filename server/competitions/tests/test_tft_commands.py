@@ -11,8 +11,7 @@ from competitions.models import (
     LobbySeat,
     StageDraw,
 )
-from competitions.tests import test_commands
-from competitions.tests import test_tft_plan
+from competitions.tests import test_commands, test_tft_plan
 from competitions.tft_commands import _tft_rotation_payload, save_tft_draw
 from registrations.models import Registration, RegistrationMember
 

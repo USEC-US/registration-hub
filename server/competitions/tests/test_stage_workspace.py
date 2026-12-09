@@ -127,7 +127,7 @@ class StageWorkspaceTests(TestCase):
         self.assertEqual(source.state, "DRAFT")
 
     def test_setup_checks_successor_incoming_count(self):
-        source, destination = self._chain(size=7, advance_count=4, publish=False)
+        _source, destination = self._chain(size=7, advance_count=4, publish=False)
         self.client.force_login(self.actor)
         response = self.client.post(
             self._setup_url(destination),
@@ -214,7 +214,7 @@ class StageWorkspaceTests(TestCase):
         self.assertEqual(source.stage.group_plans.get().size, 4)
 
     def test_stage_context_survives_tabs_and_return_links(self):
-        source, destination = self._chain()
+        _source, destination = self._chain()
         self.client.force_login(self.actor)
         base = reverse(
             "admin:competitions_competition_change", args=[self.competition.pk]
@@ -297,8 +297,8 @@ class StageWorkspaceTests(TestCase):
         self.assertEqual(source.state, "SUPERSEDED")
 
     def test_round_action_preserves_destination_stage(self):
-        from competitions.handoff_commands import generate_next_stage_draw
         from competitions.commands import publish_draw
+        from competitions.handoff_commands import generate_next_stage_draw
 
         source, destination = self._chain()
         self._finish(source)
@@ -330,8 +330,8 @@ class StageWorkspaceTests(TestCase):
         self.assertEqual(response.url, expected)
 
     def test_replacement_private_preview_offers_regeneration(self):
-        from competitions.handoff_commands import generate_next_stage_draw
         from competitions.commands import publish_draw
+        from competitions.handoff_commands import generate_next_stage_draw
 
         source, destination = self._chain(source_format="ROUND_ROBIN")
         self._finish(source)
@@ -367,7 +367,7 @@ class StageWorkspaceTests(TestCase):
         self.assertEqual(replacement.state, "DRAFT")
 
     def test_future_stage_without_published_source_shows_waiting_state(self):
-        source, destination = self._chain(publish=False)
+        _source, destination = self._chain(publish=False)
         self.client.force_login(self.actor)
         response = self.client.get(
             workspace_url(self.competition.pk, "setup", stage_id=destination.pk)
@@ -377,12 +377,12 @@ class StageWorkspaceTests(TestCase):
         self.assertEqual(response.context_data["stage"].pk, destination.pk)
 
     def test_third_stage_waits_when_predecessor_is_unpublished_or_retired(self):
-        from competitions.handoff_commands import generate_next_stage_draw
         from competitions.commands import (
-            publish_draw,
-            preview_correction,
             apply_correction,
+            preview_correction,
+            publish_draw,
         )
+        from competitions.handoff_commands import generate_next_stage_draw
         from competitions.models import Match
 
         source, destination = self._chain(formats=("SINGLE_ELIMINATION",) * 3)

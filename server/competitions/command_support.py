@@ -1,5 +1,7 @@
 from django.core.exceptions import ValidationError
+
 from tournaments.models import TournamentGame
+
 from .models import ChangeSet, Competition, Match, Stage
 
 MAX_ENTRANTS = 256

@@ -1,8 +1,8 @@
 from datetime import timedelta
 from unittest.mock import patch
 
-from django.contrib.admin.sites import AdminSite
 from django.contrib.admin.models import LogEntry
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Group, Permission
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse

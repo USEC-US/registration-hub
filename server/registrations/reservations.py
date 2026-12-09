@@ -5,7 +5,9 @@ from datetime import datetime
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
+
 from tournaments.models import TournamentGame
+
 from .models import PaymentAttempt, Registration, RegistrationStatusEvent
 
 

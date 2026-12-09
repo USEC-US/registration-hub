@@ -15,6 +15,7 @@ class IsRegistrationSubmitter(BasePermission):
 def resolve_private_registration(request, registration_id):
     """A supplied credential must succeed; it never falls through to JWT authority."""
     from django.http import Http404
+
     from .access import resolve_registration_access
     from .models import Registration
 

@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from decimal import Decimal
 from itertools import cycle, groupby
 
-
 TIEBREAKS = ("HEAD_TO_HEAD", "MATCH_WINS", "GAME_DIFFERENCE", "GAMES_WON")
 DEFAULT_TIEBREAKS = ("HEAD_TO_HEAD", "GAME_DIFFERENCE", "GAMES_WON")
 
@@ -34,7 +33,7 @@ class Standing:
     wins: int = 0
     draws: int = 0
     losses: int = 0
-    points: Decimal = Decimal("0")
+    points: Decimal = Decimal(0)
     games_won: int = 0
     game_difference: int = 0
 
@@ -110,7 +109,7 @@ def _match_points(
 ) -> tuple[Decimal, Decimal]:
     win, draw, loss = points
     if result.outcome == "DOUBLE_FORFEIT":
-        return Decimal("0"), Decimal("0")
+        return Decimal(0), Decimal(0)
     if result.winner_id == result.side_one_id:
         return win, loss
     if result.winner_id == result.side_two_id:
@@ -174,7 +173,7 @@ def rank_group(
         for block in blocks:
             if rule == "HEAD_TO_HEAD":
                 ids = {row.entry_id for row in block}
-                values = dict.fromkeys(ids, Decimal("0"))
+                values = dict.fromkeys(ids, Decimal(0))
                 for result in results:
                     if result.side_one_id in ids and result.side_two_id in ids:
                         first, second = _match_points(result, points)

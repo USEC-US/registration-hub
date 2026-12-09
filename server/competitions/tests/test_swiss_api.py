@@ -1,5 +1,5 @@
-from concurrent.futures import ThreadPoolExecutor
 import json
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from django.db import close_old_connections, connection

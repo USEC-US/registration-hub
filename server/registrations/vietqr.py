@@ -1,13 +1,12 @@
 """Strict local VietQR payload construction and PNG rendering."""
 
+import re
 from decimal import Decimal
 from io import BytesIO
-import re
 
+import qrcode
 from django.core.exceptions import ValidationError
 from PIL import Image, ImageDraw, ImageFont
-import qrcode
-
 
 _ASCII_ACCOUNT = re.compile(r"[0-9A-Za-z]{1,19}\Z", re.ASCII)
 _ASCII_BIN = re.compile(r"[0-9]{6}\Z", re.ASCII)

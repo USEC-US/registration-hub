@@ -9,6 +9,7 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 
 from accounts.tests.factories import create_account
+from competitions import lifecycle_commands as lifecycle
 from competitions.commands import (
     apply_correction,
     configure_elimination,
@@ -21,7 +22,6 @@ from competitions.commands import (
     select_entrants,
     start_match,
 )
-from competitions import lifecycle_commands as lifecycle
 from competitions.models import Match, Stage, StageDraw, StageEntry
 from registrations.models import Registration, RegistrationMember
 from registrations.services import approve_registration
@@ -353,8 +353,8 @@ class RoundRobinConcurrencyTests(CompetitionConcurrencyTests):
     def _tied_group(self):
         from competitions.round_robin_commands import (
             configure_round_robin,
-            save_round_robin_draw,
             preview_group_tie,
+            save_round_robin_draw,
         )
 
         competition = create_competition(
@@ -419,7 +419,7 @@ class RoundRobinConcurrencyTests(CompetitionConcurrencyTests):
     def test_concurrent_tie_confirmation_records_one_decision(self):
         from competitions.round_robin_commands import confirm_group_tie
 
-        competition, match, preview = self._tied_group()
+        competition, _match, preview = self._tied_group()
         revision = competition.revision
         results = self._race(
             *(
@@ -934,7 +934,7 @@ class LifecycleConcurrencyTests(TransactionTestCase):
         self.assertIsNone(suffix.published_at)
 
     def test_duplicate_reopen_keeps_retired_history_and_reopens_once(self):
-        source, _, preview = self._blocked_chain(complete=True)
+        _source, _, preview = self._blocked_chain(complete=True)
         self._end(preview)
         self.competition.refresh_from_db()
         revision = self.competition.revision

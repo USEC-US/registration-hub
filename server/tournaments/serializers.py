@@ -1,11 +1,11 @@
 import nh3
-from django.utils import timezone
 from django.core.exceptions import ValidationError
-from registrations.models import PaymentSettings
-from registrations.vietqr import build_vietqr
+from django.utils import timezone
 from rest_framework import serializers
 
+from registrations.models import PaymentSettings
 from registrations.reservations import active_registrations
+from registrations.vietqr import build_vietqr
 
 from .models import Tournament, TournamentGame
 

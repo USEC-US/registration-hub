@@ -7,7 +7,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.tests.factories import create_account
-
 from competitions.forms import NewCompetitionForm
 from competitions.models import Competition
 from registrations.models import PaymentIntent, Registration

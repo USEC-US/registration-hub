@@ -62,8 +62,8 @@ class ResultsSaveTests(TestCase):
         )
         final = Match.objects.get(round__draw=draw, round__number=2)
         self.assertContains(response, 'hx-swap-oob="beforeend:#cw-results-pending"')
-        self.assertContains(response, 'id="cw-result-match-%d"' % final.pk)
-        self.assertContains(response, 'id="cw-result-match-%d"' % match.pk)
+        self.assertContains(response, f'id="cw-result-match-{final.pk}"')
+        self.assertContains(response, f'id="cw-result-match-{match.pk}"')
 
     def test_forfeit_win_for_side_two(self):
         competition, draw = self._bracket(3)
@@ -95,7 +95,7 @@ class ResultsSaveTests(TestCase):
             response, "A final best-of score must have one winner at the win target."
         )
         self.assertContains(response, 'value="3"')
-        self.assertContains(response, 'id="cw-result-match-%d"' % match.pk)
+        self.assertContains(response, f'id="cw-result-match-{match.pk}"')
         match.refresh_from_db()
         self.assertEqual(match.status, Match.Status.PENDING)
 
@@ -122,7 +122,7 @@ class ResultsSaveTests(TestCase):
         competition, draw = self._bracket(4)
         first, second = self._first_round(draw)
         response = self._post(competition, first, side_one_score=2, side_two_score=0)
-        self.assertNotContains(response, 'id="cw-result-match-%d"' % second.pk)
+        self.assertNotContains(response, f'id="cw-result-match-{second.pk}"')
         self.assertNotContains(response, "cw-results-pending")
 
     def test_changed_pairing_is_refused_and_keeps_scores(self):
@@ -271,10 +271,10 @@ class ResultsTftSaveTests(TftPostMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         game.refresh_from_db()
         self.assertIsNotNone(game.recorded_at)
-        self.assertContains(response, 'id="cw-result-game-%d"' % game.pk)
-        self.assertContains(response, 'id="cw-result-game-%d"' % self._game(draw, 2).pk)
+        self.assertContains(response, f'id="cw-result-game-{game.pk}"')
+        self.assertContains(response, f'id="cw-result-game-{self._game(draw, 2).pk}"')
         self.assertNotContains(
-            response, 'id="cw-result-game-%d"' % self._game(draw, 1, lobby=2).pk
+            response, f'id="cw-result-game-{self._game(draw, 1, lobby=2).pk}"'
         )
 
     def test_duplicate_placement_is_an_error_on_the_block(self):
@@ -297,7 +297,7 @@ class ResultsTftSaveTests(TftPostMixin, TestCase):
             seat_ids=",".join(str(seat.pk) for seat in seats[:7]),
         )
         self.assertContains(response, "Players in this lobby changed")
-        self.assertContains(response, 'name="seat_%d"' % seats[7].pk)
+        self.assertContains(response, f'name="seat_{seats[7].pk}"')
         game.refresh_from_db()
         self.assertIsNone(game.recorded_at)
 

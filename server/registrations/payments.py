@@ -8,15 +8,16 @@ from django.utils import timezone
 
 from tournaments.models import TournamentGame
 from tournaments.payment_content import (
-    snapshot_transfer_template,
     render_transfer_content,
+    snapshot_transfer_template,
 )
+
 from .models import PaymentIntent, Registration
 from .reservations import (
     active_registrations,
-    lock_registration,
-    is_expired,
     expire_due_registrations,
+    is_expired,
+    lock_registration,
 )
 
 PAYMENT_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"

@@ -1,6 +1,7 @@
 """TFT stage setup inside the shared competition lock and revision boundary."""
 
 import hashlib
+import itertools
 import json
 import secrets
 from collections.abc import Mapping, Sequence
@@ -13,6 +14,7 @@ from django.utils import timezone
 
 from config.organizers import require_organizer
 from registrations.models import Registration
+
 from .command_support import (
     _check_revision,
     _lock_competition,
@@ -101,7 +103,7 @@ def _validate_points(points) -> list[int]:
         not isinstance(points, (list, tuple))
         or len(points) != POINTS_LENGTH
         or any(type(p) is not int or p < 0 for p in points)
-        or any(a < b for a, b in zip(points, points[1:]))
+        or any(a < b for a, b in itertools.pairwise(points))
     ):
         raise ValidationError(
             "Points must be eight whole numbers, not negative and not increasing."
@@ -203,25 +205,25 @@ def configure_tft(
             .filter(competition=competition, sequence=stage_sequence)
             .first()
         )
-        values = dict(
-            name=name.strip(),
-            format=Stage.Format.TFT,
-            series_mode=Stage.SeriesMode.FIXED_GAMES,
-            default_series_length=game_count,
-            grand_final_policy="",
-            swiss_round_count=None,
-            swiss_win_target=None,
-            swiss_loss_limit=None,
-            advancement_count=advancement_count,
-            tft_game_count=game_count,
-            tft_reseed_interval=reseed_interval,
-            tft_placement_method=placement_method,
-            tft_points=points,
-            tft_advancement_mode=advancement_mode,
-            tft_tiebreak_preset=tiebreak_preset,
-            tft_carry_points=carry_points,
-            tft_checkmate_threshold=checkmate_threshold,
-        )
+        values = {
+            "name": name.strip(),
+            "format": Stage.Format.TFT,
+            "series_mode": Stage.SeriesMode.FIXED_GAMES,
+            "default_series_length": game_count,
+            "grand_final_policy": "",
+            "swiss_round_count": None,
+            "swiss_win_target": None,
+            "swiss_loss_limit": None,
+            "advancement_count": advancement_count,
+            "tft_game_count": game_count,
+            "tft_reseed_interval": reseed_interval,
+            "tft_placement_method": placement_method,
+            "tft_points": points,
+            "tft_advancement_mode": advancement_mode,
+            "tft_tiebreak_preset": tiebreak_preset,
+            "tft_carry_points": carry_points,
+            "tft_checkmate_threshold": checkmate_threshold,
+        }
         if stage:
             if stage.format != Stage.Format.TFT:
                 stage.group_plans.all().delete()

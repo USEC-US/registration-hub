@@ -199,10 +199,10 @@ class CheckmateConfigTests(TestCase):
     def test_refuses_advancement_reseed_and_bad_threshold(self):
         self._competition(8)
         for overrides in (
-            dict(advancement_mode="OVERALL", advancement_count=4),
-            dict(reseed_interval=2),
-            dict(checkmate_threshold=0),
-            dict(checkmate_threshold=True),
+            {"advancement_mode": "OVERALL", "advancement_count": 4},
+            {"reseed_interval": 2},
+            {"checkmate_threshold": 0},
+            {"checkmate_threshold": True},
         ):
             with self.subTest(overrides), self.assertRaises(ValidationError):
                 self._tft(**{"checkmate_threshold": 20, **overrides})

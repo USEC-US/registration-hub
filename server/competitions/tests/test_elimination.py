@@ -337,12 +337,11 @@ class DoubleEliminationGeneratorTests(SimpleTestCase):
 
     def test_rejects_invalid_fields_and_policies(self):
         for entrant_count in (1, 257):
-            with self.subTest(entrant_count=entrant_count):
-                with self.assertRaises(ValueError):
-                    generate_double_elimination(
-                        entrant_count, grand_final_policy="RESET"
-                    )
+            with (
+                self.subTest(entrant_count=entrant_count),
+                self.assertRaises(ValueError),
+            ):
+                generate_double_elimination(entrant_count, grand_final_policy="RESET")
         for policy in ("", "reset", "UNKNOWN"):
-            with self.subTest(policy=policy):
-                with self.assertRaises(ValueError):
-                    generate_double_elimination(8, grand_final_policy=policy)
+            with self.subTest(policy=policy), self.assertRaises(ValueError):
+                generate_double_elimination(8, grand_final_policy=policy)

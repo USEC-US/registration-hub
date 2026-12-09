@@ -4,8 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from threading import Barrier
 
-from django.core.exceptions import ValidationError
 from django.contrib.admin.models import LogEntry
+from django.core.exceptions import ValidationError
 from django.db import close_old_connections, connection, connections
 from django.test import TransactionTestCase
 from django.utils import timezone
@@ -15,10 +15,10 @@ from registrations.reservations import active_registrations, expire_due_registra
 from registrations.services import (
     RegistrationMemberInput,
     approve_registration,
-    start_review,
-    submit_registration,
-    submit_payment_attempt,
     review_payment_attempt,
+    start_review,
+    submit_payment_attempt,
+    submit_registration,
 )
 from registrations.tests import test_api
 from registrations.tests.images import payment_image
@@ -227,20 +227,23 @@ class ReservationConcurrencyTests(TransactionTestCase):
     def test_payment_commit_failure_removes_file(self):
         from pathlib import Path
         from unittest.mock import patch
+
         from django.conf import settings
         from django.db import OperationalError
 
-        with patch.object(
-            connection, "commit", side_effect=OperationalError("commit failed")
+        with (
+            patch.object(
+                connection, "commit", side_effect=OperationalError("commit failed")
+            ),
+            self.assertRaises(OperationalError),
         ):
-            with self.assertRaises(OperationalError):
-                submit_payment_attempt(
-                    actor=self.owner,
-                    registration_id=self.registration.pk,
-                    amount=self.registration.fee_amount_snapshot,
-                    currency="VND",
-                    proof_file=payment_image(),
-                )
+            submit_payment_attempt(
+                actor=self.owner,
+                registration_id=self.registration.pk,
+                amount=self.registration.fee_amount_snapshot,
+                currency="VND",
+                proof_file=payment_image(),
+            )
         self.assertFalse(self.registration.payment_attempts.exists())
         self.assertFalse(
             [p for p in Path(settings.MEDIA_ROOT).rglob("*") if p.is_file()]

@@ -2,7 +2,6 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
-
 from .payment_content import DEFAULT_TRANSFER_TEMPLATE, validate_transfer_template
 
 

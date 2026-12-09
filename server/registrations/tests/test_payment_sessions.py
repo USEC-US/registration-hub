@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from registrations.models import PaymentAttempt, PaymentSettings, Registration
+
 from . import test_guest_submission
 from .images import payment_image
 
@@ -167,7 +168,7 @@ class PaymentSessionTests(APITestCase):
         self.assertFalse(response.data["expired"])
         self.assertEqual(response.data["payment_state"], "VERIFIED")
         self.assertIsNone(response.data["instructions"]["qr_payload"])
-        registration.fee_amount_snapshot = Decimal("0")
+        registration.fee_amount_snapshot = Decimal(0)
         registration.save()
         response = self.private_session(registration)
         self.assertEqual(response.data["payment_state"], "NOT_REQUIRED")
@@ -214,8 +215,9 @@ class PaymentSessionTests(APITestCase):
 
     def test_private_endpoints_are_throttled_and_cors_allows_header(self):
         from django.conf import settings
-        from registrations.private_views import PrivateRegistrationThrottle
         from django.core.cache import cache
+
+        from registrations.private_views import PrivateRegistrationThrottle
 
         cache.clear()
         self.addCleanup(cache.clear)
@@ -235,6 +237,7 @@ class PaymentSessionTests(APITestCase):
     def test_raw_boolean_and_anonymous_user_cannot_authorize_service_upload(self):
         from django.contrib.auth.models import AnonymousUser
         from django.core.exceptions import PermissionDenied
+
         from registrations.services import submit_payment_attempt
 
         registration = self.create_saved()

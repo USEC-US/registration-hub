@@ -1,9 +1,10 @@
-from competitions.tests import test_competition_lifecycle as lifecycle_fixtures
-from competitions import lifecycle_commands as lifecycle
-from competitions.tests import test_swiss_commands as swiss_fixtures
 from rest_framework.test import APITestCase
-from competitions.tests import test_api as fixtures
+
+from competitions import lifecycle_commands as lifecycle
 from competitions.models import ChangeSet, Competition, CompetitionEntrant, StageDraw
+from competitions.tests import test_api as fixtures
+from competitions.tests import test_competition_lifecycle as lifecycle_fixtures
+from competitions.tests import test_swiss_commands as swiss_fixtures
 
 
 class PublicLifecycleApiTests(APITestCase):
