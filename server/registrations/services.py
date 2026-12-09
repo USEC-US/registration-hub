@@ -16,6 +16,7 @@ from accounts.services.institutions import (
     normalize_institution_label,
     resolve_institution,
 )
+from realtime.announce import announce
 from tournaments.models import TournamentGame
 from config.organizers import require_organizer
 
@@ -345,6 +346,7 @@ def submit_registration(
                 to_status=Registration.Status.SUBMITTED,
                 actor=submitted_by,
             )
+            announce(f"registration:{registration.pk}")
             if credential_hash:
                 # Keep a savepoint around the durable unique constraint. No file has
                 # been persisted yet, and the surrounding transaction owns all rows.
@@ -542,6 +544,7 @@ def _transition_registration(
             actor=actor,
             note=note.strip(),
         )
+        announce(f"registration:{registration.pk}")
         audit = f"Registration {expected_status} -> {to_status}"
         if verified_attempt_id is not None:
             audit += f"; payment attempt #{verified_attempt_id} PENDING -> VERIFIED"
@@ -656,6 +659,7 @@ def submit_payment_attempt(
                 reference=reference.strip(),
             )
             attempt.save()
+            announce(f"registration:{registration.pk}")
         return attempt
     except Exception:
         if attempt is not None and attempt.proof_file and attempt.proof_file._committed:
@@ -702,6 +706,7 @@ def review_payment_attempt(
         payment_attempt.save(
             update_fields=("status", "reviewed_by", "reviewed_at", "review_note")
         )
+        announce(f"registration:{registration.pk}")
         audit = f"Payment attempt PENDING -> {status}"
         if note.strip():
             audit += f"; reason: {note.strip()}"

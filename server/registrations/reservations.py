@@ -5,6 +5,7 @@ from datetime import datetime
 from django.db import transaction
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
+from realtime.announce import announce
 from tournaments.models import TournamentGame
 from .models import PaymentAttempt, Registration, RegistrationStatusEvent
 
@@ -93,5 +94,6 @@ def expire_due_registrations(*, division_id: int | None = None) -> int:
                         to_status=Registration.Status.EXPIRED,
                         note="Payment reservation expired.",
                     )
+                    announce(f"registration:{registration.pk}")
                     count += 1
     return count

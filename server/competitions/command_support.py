@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from realtime.announce import announce
 from tournaments.models import TournamentGame
 from .models import ChangeSet, Competition, Match, Stage
 
@@ -39,6 +40,14 @@ def _check_revision(competition: Competition, expected_revision: int) -> None:
         )
 
 
+def _is_publicly_visible(competition: Competition) -> bool:
+    # Same rule as competitions.views._published_competition_queryset.
+    return (
+        competition.tournament_game.tournament.is_published
+        and competition.stages.filter(published_at__isnull=False).exists()
+    )
+
+
 def _record_change(
     competition: Competition,
     *,
@@ -50,6 +59,10 @@ def _record_change(
 ) -> ChangeSet:
     competition.revision += 1
     competition.save(update_fields=("revision", "updated_at"))
+    if _is_publicly_visible(competition):
+        announce(
+            f"division:{competition.tournament_game_id}", revision=competition.revision
+        )
     return ChangeSet.objects.create(
         competition=competition,
         revision=competition.revision,
