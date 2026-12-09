@@ -525,7 +525,7 @@
 				</h1>
 				<p class="mt-2 text-muted-foreground">{stage.name}</p>
 			</div>
-			<div class="flex items-center gap-3">
+			<div class="flex flex-wrap items-center gap-3">
 				<LiveIndicator {live} /><Badge variant="outline" class="w-fit">
 					{stageStatusLabel(stage.status)}
 				</Badge><Button variant="outline" href={bracketHref}>
