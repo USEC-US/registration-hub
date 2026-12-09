@@ -95,6 +95,12 @@ def seed():
 
     seed_lifecycle_browser_fixtures(organizer=organizer)
     seed_lifecycle_swiss_fixture(organizer=organizer)
+    from e2e.fixtures import seed_realtime_browser_fixtures
+
+    seed_realtime_browser_fixtures(
+        organizer=organizer,
+        player=user_model.objects.get(email="journey-player@example.test"),
+    )
     from registrations.dev_seed import SeedCatalog, _seed_multi_stage, _seed_round_robin
 
     rr_tournament = Tournament.objects.create(
@@ -520,8 +526,8 @@ def main():
     import django
 
     django.setup()
+    import uvicorn
     from django.conf import settings
-    from django.core.management import call_command
     from django.db import connection, connections
 
     # A unique name prevents reuse, flushing, or deletion of a developer's database.
@@ -545,7 +551,12 @@ def main():
             created = True
             fixture_path = seed()
             print(f"Browser fixture database ready: {database_name}", flush=True)
-            call_command("runserver", "127.0.0.1:8015", use_reloader=False)
+            uvicorn.run(
+                "config.asgi:application",
+                host="127.0.0.1",
+                port=8015,
+                log_level="warning",
+            )
         finally:
             if fixture_path is not None:
                 fixture_path.unlink(missing_ok=True)

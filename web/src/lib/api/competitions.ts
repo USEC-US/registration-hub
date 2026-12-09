@@ -4,6 +4,11 @@ import type { PublicCompetition, PublicCompetitionChangesPage } from './types';
 
 type CompetitionRequestOptions = Pick<ApiRequestOptions, 'fetcher'>;
 
+/** The SvelteKit dependency key a bracket page registers, so realtime nudges can invalidate it. */
+export function competitionDependency(gameId: number): `app:${string}` {
+	return `app:competition:${gameId}`;
+}
+
 export class CompetitionRevisionMismatchError extends Error {
 	constructor() {
 		super('Competition changed while the bracket was loading.');

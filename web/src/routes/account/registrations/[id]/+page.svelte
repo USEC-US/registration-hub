@@ -19,6 +19,8 @@
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
 	import { onMount } from 'svelte';
+	import LiveIndicator from '#lib/components/realtime/LiveIndicator.svelte';
+	import { createRefetcher, subscribe } from '#lib/realtime/socket.svelte.ts';
 
 	let accessToken = $state<string | null>(null);
 	let registration = $state<RegistrationRead | null>(null);
@@ -97,6 +99,24 @@
 			({ formErrors } = formErrorsFrom(cause, m.registration_detail_load_failed()));
 		}
 	}
+
+	let live = $state(false);
+	const refetch = createRefetcher(refreshRegistration);
+	onMount(() => {
+		const registrationId = Number(page.params.id);
+		if (!Number.isInteger(registrationId)) return;
+		return subscribe(
+			`registration:${registrationId}`,
+			(event) => {
+				if (event.type === 'status') live = event.live;
+				else refetch();
+			},
+			() => {
+				const token = getAccessToken();
+				return token ? { accessToken: token } : null;
+			}
+		);
+	});
 
 	onMount(async () => {
 		accessToken = getAccessToken();
@@ -218,6 +238,7 @@
 							{m.registration_status_history_heading()}
 						</h2>
 					</Card.Title>
+					<Card.Action><LiveIndicator {live} /></Card.Action>
 				</Card.Header>
 				<Card.Content><StatusTimeline events={registration.status_events} /></Card.Content>
 			</Card.Root>

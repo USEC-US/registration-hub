@@ -1,11 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidate } from '$app/navigation';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { PublicCompetition, PublicCompetitionChangesPage } from '#lib/api/types.ts';
+import { competitionDependency } from '#lib/api/competitions.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { subscribe, type RealtimeEvent } from '#lib/realtime/socket.svelte.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { resolveDisplayTimeZone } from '#lib/time/tournament-time.ts';
 import BracketPage from './tournaments/[slug]/games/[gameId]/bracket/+page.svelte';
 import './layout.css';
+
+vi.mock('$app/navigation', () => ({ invalidate: vi.fn() }));
+// Folding and jitter are covered in socket.test.ts; here every nudge refetches at once.
+vi.mock('#lib/realtime/socket.svelte.ts', () => ({
+	subscribe: vi.fn(() => vi.fn()),
+	createRefetcher: (run: () => Promise<void>) => () => void run()
+}));
 
 const displayTimeZone = resolveDisplayTimeZone('Asia/Ho_Chi_Minh');
 
@@ -1362,5 +1373,82 @@ describe('public TFT stage', () => {
 			.element(page.getByRole('heading', { name: 'Top 2 per lobby advance' }))
 			.toBeVisible();
 		await expect.element(page.getByText('Awaiting qualification resolution')).toBeVisible();
+	});
+});
+
+describe('live bracket updates', () => {
+	let emit: (event: RealtimeEvent) => void;
+	const stop = vi.fn();
+	beforeEach(() => {
+		vi.mocked(invalidate).mockReset().mockResolvedValue(undefined);
+		stop.mockReset();
+		vi.mocked(subscribe)
+			.mockReset()
+			.mockImplementation((_topic, onEvent) => {
+				emit = onEvent;
+				return stop;
+			});
+	});
+
+	it('subscribes to its division and unsubscribes on destroy', async () => {
+		const view = await render(BracketPage, { data: data() } as never);
+		expect(subscribe).toHaveBeenCalledWith('division:9', expect.any(Function));
+		await view.unmount();
+		expect(stop).toHaveBeenCalled();
+	});
+
+	it('keeps one subscription when reloaded data arrives', async () => {
+		const view = await render(BracketPage, { data: data() } as never);
+		await view.rerender({ data: data({ competition_revision: 9 }) } as never);
+		expect(subscribe).toHaveBeenCalledTimes(1);
+		expect(stop).not.toHaveBeenCalled();
+	});
+
+	it('invalidates only for a newer revision', async () => {
+		await render(BracketPage, { data: data() } as never); // revision 8
+		emit({ type: 'changed', topic: 'division:9', revision: 8 });
+		emit({ type: 'changed', topic: 'division:9', revision: 7 });
+		expect(invalidate).not.toHaveBeenCalled();
+		emit({ type: 'changed', topic: 'division:9', revision: 9 });
+		expect(invalidate).toHaveBeenCalledWith(competitionDependency(9));
+	});
+
+	it('invalidates on resync', async () => {
+		await render(BracketPage, { data: data() } as never);
+		emit({ type: 'resync' });
+		expect(invalidate).toHaveBeenCalledWith(competitionDependency(9));
+	});
+
+	it('subscribes while unavailable so the bracket appears once published', async () => {
+		await render(BracketPage, {
+			data: { state: 'unavailable', slug: 'summer', gameId: 9, displayTimeZone }
+		} as never);
+		expect(subscribe).toHaveBeenCalledWith('division:9', expect.any(Function));
+		emit({ type: 'changed', topic: 'division:9', revision: 1 });
+		expect(invalidate).toHaveBeenCalledWith(competitionDependency(9));
+	});
+
+	it('subscribes while a refresh is required', async () => {
+		await render(BracketPage, {
+			data: { state: 'refresh', slug: 'summer', gameId: 9, displayTimeZone }
+		} as never);
+		emit({ type: 'changed', topic: 'division:9' });
+		expect(invalidate).toHaveBeenCalledWith(competitionDependency(9));
+	});
+
+	it('does not subscribe for an id that is not a division', async () => {
+		await render(BracketPage, {
+			data: { state: 'unavailable', slug: 'summer', gameId: NaN, displayTimeZone }
+		} as never);
+		expect(subscribe).not.toHaveBeenCalled();
+	});
+
+	it('shows whether the page is live', async () => {
+		await render(BracketPage, { data: data() } as never);
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.realtime_reconnecting());
+		emit({ type: 'status', live: true });
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.realtime_live());
+		emit({ type: 'status', live: false });
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.realtime_reconnecting());
 	});
 });

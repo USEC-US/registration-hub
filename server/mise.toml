@@ -5,8 +5,8 @@ description = "Install Python dependencies"
 run = "uv sync --all-groups"
 
 [tasks.dev]
-description = "Run the Django development server"
-run = "uv run python manage.py runserver"
+description = "Run the Django development server (ASGI, with WebSockets)"
+run = "uv run uvicorn config.asgi:application --reload --host 127.0.0.1 --port 8000"
 
 [tasks.check]
 description = "Run Django system checks"
