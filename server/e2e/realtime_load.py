@@ -1,6 +1,6 @@
 """Hand-run load check: N sockets on one division, M announcements, latency summary.
 
-    uv run python e2e/realtime_load.py --url ws://127.0.0.1:8000/api/ws/ --division 1
+uv run python e2e/realtime_load.py --url ws://127.0.0.1:8000/api/ws/ --division 1
 """
 
 import argparse
@@ -33,9 +33,13 @@ def commit_announcement(division: int, revision: int) -> float:
     return sent_at
 
 
-async def watch(url: str, division: int, ready: asyncio.Event, arrivals: dict, index: int):
+async def watch(
+    url: str, division: int, ready: asyncio.Event, arrivals: dict, index: int
+):
     async with websockets.connect(url) as socket:
-        await socket.send(json.dumps({"type": "subscribe", "topic": f"division:{division}"}))
+        await socket.send(
+            json.dumps({"type": "subscribe", "topic": f"division:{division}"})
+        )
         async for frame in socket:
             message = json.loads(frame)
             if message["type"] == "subscribed":
@@ -58,7 +62,9 @@ async def main(args):
     base = 1_000_000_000  # revisions no real competition reaches
     sent = {}
     for n in range(args.messages):
-        sent[base + n] = await asyncio.to_thread(commit_announcement, args.division, base + n)
+        sent[base + n] = await asyncio.to_thread(
+            commit_announcement, args.division, base + n
+        )
         await asyncio.sleep(args.interval)
     # Revisions never repeat in real data, so wait for every socket to see every message.
     await asyncio.wait_for(asyncio.gather(*watchers), timeout=10)
