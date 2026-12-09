@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
@@ -12,6 +13,9 @@
 		PublicCompetitionMatchSnapshot,
 		PublicCompetitionRound
 	} from '#lib/api/types.ts';
+	import { competitionDependency } from '#lib/api/competitions.ts';
+	import LiveIndicator from '#lib/components/realtime/LiveIndicator.svelte';
+	import { createRefetcher, subscribe } from '#lib/realtime/socket.svelte.ts';
 	import TftStage from '#lib/components/competitions/TftStage.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -49,6 +53,26 @@
 	let hydrated = $state(false);
 	onMount(() => {
 		hydrated = true;
+	});
+	let live = $state(false);
+	const shownRevision = $derived(
+		data.state === 'ready' ? data.competition.competition_revision : null
+	);
+	const refetch = createRefetcher(() => invalidate(competitionDependency(data.gameId)));
+	// Also subscribed while unavailable or refreshing, so a bracket appears once it is published.
+	$effect(() => {
+		if (!Number.isInteger(data.gameId) || data.gameId < 1) return;
+		live = false;
+		return subscribe(`division:${data.gameId}`, (event) => {
+			if (event.type === 'status') live = event.live;
+			else if (event.type === 'resync') refetch();
+			else if (
+				shownRevision === null ||
+				event.revision === undefined ||
+				event.revision > shownRevision
+			)
+				refetch();
+		});
 	});
 	const doubleSections = ['UPPER', 'LOWER', 'FINALS'] as const;
 
@@ -500,10 +524,9 @@
 				<p class="mt-2 text-muted-foreground">{stage.name}</p>
 			</div>
 			<div class="flex items-center gap-3">
-				<Badge variant="outline" class="w-fit">{stageStatusLabel(stage.status)}</Badge><Button
-					variant="outline"
-					href={bracketHref}
-				>
+				<LiveIndicator {live} /><Badge variant="outline" class="w-fit">
+					{stageStatusLabel(stage.status)}
+				</Badge><Button variant="outline" href={bracketHref}>
 					{m.bracket_refresh()}
 				</Button>
 			</div>

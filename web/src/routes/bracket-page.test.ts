@@ -1,3 +1,4 @@
+import { competitionDependency } from '#lib/api/competitions.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { load } from './tournaments/[slug]/games/[gameId]/bracket/+page';
 
@@ -47,6 +48,19 @@ const snapshot = {
 };
 
 describe('public bracket loader', () => {
+	it('registers a dependency key so realtime nudges can reload the division', async () => {
+		const depends = vi.fn();
+		await load({
+			fetch: vi.fn<typeof fetch>().mockResolvedValue(Response.json({}, { status: 404 })),
+			depends,
+			params: { slug: 'summer', gameId: '9' }
+		} as never);
+		expect(depends).toHaveBeenCalledWith(competitionDependency(9));
+		depends.mockClear();
+		await load({ fetch: vi.fn(), depends, params: { slug: 'summer', gameId: 'nope' } } as never);
+		expect(depends).not.toHaveBeenCalled();
+	});
+
 	it('loads a consistent published bracket with the SvelteKit fetch', async () => {
 		const fetcher = vi
 			.fn<typeof fetch>()
@@ -55,7 +69,7 @@ describe('public bracket loader', () => {
 			);
 
 		await expect(
-			load({ fetch: fetcher, params: { slug: 'summer', gameId: '9' } } as never)
+			load({ fetch: fetcher, depends: vi.fn(), params: { slug: 'summer', gameId: '9' } } as never)
 		).resolves.toEqual({
 			state: 'ready',
 			slug: 'summer',
@@ -75,6 +89,7 @@ describe('public bracket loader', () => {
 
 		const result = await load({
 			fetch: fetcher,
+			depends: vi.fn(),
 			params: { slug: 'summer', gameId: '9' }
 		} as never);
 
@@ -118,7 +133,7 @@ describe('public bracket loader', () => {
 			.mockResolvedValue(Response.json({ detail: 'Not found.' }, { status: 404 }));
 
 		await expect(
-			load({ fetch: fetcher, params: { slug: 'summer', gameId } } as never)
+			load({ fetch: fetcher, depends: vi.fn(), params: { slug: 'summer', gameId } } as never)
 		).resolves.toMatchObject({ state: 'unavailable', slug: 'summer' });
 	});
 
@@ -130,7 +145,7 @@ describe('public bracket loader', () => {
 			);
 
 		await expect(
-			load({ fetch: fetcher, params: { slug: 'other', gameId: '9' } } as never)
+			load({ fetch: fetcher, depends: vi.fn(), params: { slug: 'other', gameId: '9' } } as never)
 		).resolves.toEqual({ state: 'unavailable', slug: 'other', gameId: 9 });
 	});
 
@@ -146,7 +161,7 @@ describe('public bracket loader', () => {
 			);
 
 		await expect(
-			load({ fetch: fetcher, params: { slug: 'summer', gameId: '9' } } as never)
+			load({ fetch: fetcher, depends: vi.fn(), params: { slug: 'summer', gameId: '9' } } as never)
 		).resolves.toEqual({ state: 'refresh', slug: 'summer', gameId: 9 });
 		expect(fetcher).toHaveBeenCalledTimes(4);
 	});
@@ -165,18 +180,21 @@ it('selects a requested published stage and otherwise the latest active stage', 
 		);
 	const selected = await load({
 		fetch: fetcher,
+		depends: vi.fn(),
 		params: { slug: 'summer', gameId: '9' },
 		url: new URL('https://example.test/bracket?stage=11')
 	} as never);
 	expect(selected).toMatchObject({ state: 'ready', selectedStageId: 11 });
 	const latest = await load({
 		fetch: fetcher,
+		depends: vi.fn(),
 		params: { slug: 'summer', gameId: '9' },
 		url: new URL('https://example.test/bracket')
 	} as never);
 	expect(latest).toMatchObject({ state: 'ready', selectedStageId: 22 });
 	const invalid = await load({
 		fetch: fetcher,
+		depends: vi.fn(),
 		params: { slug: 'summer', gameId: '9' },
 		url: new URL('https://example.test/bracket?stage=99')
 	} as never);
@@ -213,6 +231,7 @@ it('retains retired stage navigation and lifecycle history without extra request
 		);
 	const result = await load({
 		fetch: fetcher,
+		depends: vi.fn(),
 		params: { slug: 'summer', gameId: '9' },
 		url: new URL('https://example.test/bracket?stage=22')
 	} as never);

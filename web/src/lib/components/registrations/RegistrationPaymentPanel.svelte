@@ -31,6 +31,8 @@
 	import PaymentProofField from './PaymentProofField.svelte';
 	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
+	import LiveIndicator from '#lib/components/realtime/LiveIndicator.svelte';
+	import { createRefetcher, subscribe } from '#lib/realtime/socket.svelte.ts';
 	import StatusTimeline from './StatusTimeline.svelte';
 	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
 	let {
@@ -125,7 +127,17 @@
 			busy = false;
 		}
 	}
+	let live = $state(false);
+	const refetch = createRefetcher(refresh);
 	onMount(() => {
+		const stopRealtime = subscribe(
+			`registration:${session.registration.id}`,
+			(event) => {
+				if (event.type === 'status') live = event.live;
+				else refetch();
+			},
+			() => authority
+		);
 		const interval = setInterval(updateClock, 1000);
 		const visible = () => {
 			if (document.visibilityState === 'visible') void refresh();
@@ -133,6 +145,7 @@
 		document.addEventListener('visibilitychange', visible);
 		return () => {
 			active = false;
+			stopRealtime();
 			clearInterval(interval);
 			document.removeEventListener('visibilitychange', visible);
 		};
@@ -521,6 +534,7 @@
 	<Card.Root class="rounded-xl py-6" aria-labelledby="payment-status-heading">
 		<Card.Header>
 			<Card.Title><h2 id="payment-status-heading">{m.status_timeline_label()}</h2></Card.Title>
+			<Card.Action><LiveIndicator {live} /></Card.Action>
 		</Card.Header>
 		<Card.Content><StatusTimeline events={session.registration.status_events} /></Card.Content>
 	</Card.Root>

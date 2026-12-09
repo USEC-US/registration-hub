@@ -178,6 +178,20 @@ describe('subscribe', () => {
 		expect(FakeSocket.instances).toHaveLength(count + 2);
 	});
 
+	it('survives a socket that cannot be constructed', () => {
+		vi.stubGlobal(
+			'WebSocket',
+			class {
+				constructor() {
+					throw new Error('blocked');
+				}
+			}
+		);
+		const { events, onEvent } = collect();
+		expect(() => sub('division:1', onEvent)).not.toThrow();
+		expect(events).toEqual([{ type: 'status', live: false }]);
+	});
+
 	it('unsubscribes a topic and closes the socket after the last one', () => {
 		const stopA = subscribe('division:1', () => {});
 		const stopB = subscribe('division:2', () => {});

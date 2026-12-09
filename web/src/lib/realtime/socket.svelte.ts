@@ -80,21 +80,32 @@ function handleMessage(data: unknown) {
 	}
 }
 
+function connectionLost() {
+	for (const subscription of subscriptions) subscription.awaitingReply = false;
+	emit(subscriptions, { type: 'status', live: false });
+	if (subscriptions.size === 0) return;
+	const delay = Math.min(MIN_BACKOFF_MS * 2 ** failures, MAX_BACKOFF_MS);
+	failures += 1;
+	reconnectTimer = setTimeout(connect, delay);
+}
+
 function connect() {
 	reconnectTimer = undefined;
-	const current = new WebSocket(realtimeUrl(getDefaultApiBaseUrl()));
+	let current: WebSocket;
+	try {
+		current = new WebSocket(realtimeUrl(getDefaultApiBaseUrl()));
+	} catch {
+		// A bad URL or a blocked socket must never break the page; keep retrying quietly.
+		connectionLost();
+		return;
+	}
 	socket = current;
 	current.onopen = () => subscriptions.forEach(sendSubscribe);
 	current.onmessage = (event) => handleMessage(event.data);
 	current.onclose = () => {
 		if (socket !== current) return;
 		socket = null;
-		for (const subscription of subscriptions) subscription.awaitingReply = false;
-		emit(subscriptions, { type: 'status', live: false });
-		if (subscriptions.size === 0) return;
-		const delay = Math.min(MIN_BACKOFF_MS * 2 ** failures, MAX_BACKOFF_MS);
-		failures += 1;
-		reconnectTimer = setTimeout(connect, delay);
+		connectionLost();
 	};
 }
 

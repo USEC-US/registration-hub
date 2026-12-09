@@ -13,6 +13,8 @@ import {
 import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '#lib/api/types.ts';
 import { clearSession, getAccessToken } from '#lib/auth/session.ts';
 import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { subscribe, type RealtimeEvent } from '#lib/realtime/socket.svelte.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import RegistrationsPage from './account/registrations/+page.svelte';
 import RegistrationDetailPage from './account/registrations/[id]/+page.svelte';
@@ -46,6 +48,11 @@ vi.mock('#lib/api/registrations.ts', () => ({
 	listRegistrations: vi.fn(),
 	submitPaymentAttempt: vi.fn(),
 	submitRegistration: vi.fn()
+}));
+// Folding and jitter are covered in socket.test.ts; here every nudge refetches at once.
+vi.mock('#lib/realtime/socket.svelte.ts', () => ({
+	subscribe: vi.fn(() => vi.fn()),
+	createRefetcher: (run: () => Promise<void>) => () => void run()
 }));
 vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
@@ -230,5 +237,53 @@ describe('account registration pages', () => {
 		expect(replaceInternalLocation).toHaveBeenCalledWith(
 			'/en/auth/sign-in?redirect=%2Faccount%2Fregistrations%2F33'
 		);
+	});
+});
+
+describe('live account registration page', () => {
+	let emit: (event: RealtimeEvent) => void;
+	const stop = vi.fn();
+	beforeEach(() => {
+		mockPage.url = new URL('https://usec.test/account/registrations/33');
+		stop.mockReset();
+		vi.mocked(subscribe)
+			.mockReset()
+			.mockImplementation((_topic, onEvent) => {
+				emit = onEvent;
+				return stop;
+			});
+	});
+
+	it('subscribes with the current access token, or with nothing once it is gone', async () => {
+		const view = await render(RegistrationDetailPage);
+		expect(subscribe).toHaveBeenCalledWith(
+			'registration:33',
+			expect.any(Function),
+			expect.any(Function)
+		);
+		const getAuthority = vi.mocked(subscribe).mock.calls[0][2]!;
+		expect(getAuthority()).toEqual({ accessToken });
+		vi.mocked(getAccessToken).mockReturnValue(null);
+		expect(getAuthority()).toBeNull();
+		await view.unmount();
+		expect(stop).toHaveBeenCalled();
+	});
+
+	it.each([{ type: 'changed', topic: 'registration:33' }, { type: 'resync' }] as const)(
+		'refetches the registration on $type',
+		async (event) => {
+			await render(RegistrationDetailPage);
+			await vi.waitFor(() => expect(getRegistration).toHaveBeenCalledTimes(1));
+			emit(event);
+			await vi.waitFor(() => expect(getRegistration).toHaveBeenCalledTimes(2));
+		}
+	);
+
+	it('shows whether the page is live', async () => {
+		await render(RegistrationDetailPage);
+		await expect.element(page.getByText('teammate')).toBeInTheDocument();
+		await expect.element(page.getByText(m.realtime_reconnecting())).toBeVisible();
+		emit({ type: 'status', live: true });
+		await expect.element(page.getByText(m.realtime_live(), { exact: true })).toBeVisible();
 	});
 });

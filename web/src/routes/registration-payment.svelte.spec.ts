@@ -15,6 +15,8 @@ import {
 import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '#lib/api/types.ts';
 import { clearSession, getAccessToken } from '#lib/auth/session.ts';
 import { replaceInternalLocation } from '#lib/auth/navigation.ts';
+import * as m from '#lib/paraglide/messages.js';
+import { subscribe, type RealtimeEvent } from '#lib/realtime/socket.svelte.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
 import { registrationRoutePage as mockPage } from '#lib/test/registration-route-state.svelte.ts';
@@ -52,6 +54,11 @@ vi.mock('#lib/api/registrations.ts', () => ({
 	resumeRegistration: vi.fn(),
 	getPaymentSession: vi.fn(),
 	uploadPaymentProof: vi.fn()
+}));
+// Folding and jitter are covered in socket.test.ts; here every nudge refetches at once.
+vi.mock('#lib/realtime/socket.svelte.ts', () => ({
+	subscribe: vi.fn(() => vi.fn()),
+	createRefetcher: (run: () => Promise<void>) => () => void run()
 }));
 vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
@@ -601,4 +608,55 @@ it('removes an already displayed private session when navigating to a registrati
 	await expect.element(page.getByText(/No saved access is available/)).toBeVisible();
 	await expect.element(page.getByText('001234', { exact: true })).not.toBeInTheDocument();
 	expect(getPaymentSession).toHaveBeenCalledOnce();
+});
+
+describe('live payment panel', () => {
+	let emit: (event: RealtimeEvent) => void;
+	const stop = vi.fn();
+	const authority = { credential: 'ab'.repeat(32) };
+	beforeEach(() => {
+		stop.mockReset();
+		vi.mocked(getPaymentSession).mockReset().mockResolvedValue(privateSession);
+		vi.mocked(subscribe)
+			.mockReset()
+			.mockImplementation((_topic, onEvent) => {
+				emit = onEvent;
+				return stop;
+			});
+	});
+
+	it('subscribes to its registration with its own authority and unsubscribes on destroy', async () => {
+		const view = await render(PaymentPanel, {
+			session: privateSession,
+			authority,
+			onupdated: vi.fn()
+		});
+		expect(subscribe).toHaveBeenCalledWith(
+			`registration:${registration.id}`,
+			expect.any(Function),
+			expect.any(Function)
+		);
+		const getAuthority = vi.mocked(subscribe).mock.calls[0][2]!;
+		expect(getAuthority()).toEqual(authority);
+		await view.unmount();
+		expect(stop).toHaveBeenCalled();
+	});
+
+	it.each([
+		{ type: 'changed', topic: `registration:${registration.id}` },
+		{ type: 'resync' }
+	] as const)('refreshes on $type', async (event) => {
+		await render(PaymentPanel, { session: privateSession, authority, onupdated: vi.fn() });
+		emit(event);
+		await vi.waitFor(() =>
+			expect(getPaymentSession).toHaveBeenCalledWith(registration.id, authority)
+		);
+	});
+
+	it('shows whether the page is live', async () => {
+		await render(PaymentPanel, { session: privateSession, authority, onupdated: vi.fn() });
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.realtime_reconnecting());
+		emit({ type: 'status', live: true });
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.realtime_live());
+	});
 });

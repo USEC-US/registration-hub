@@ -1,11 +1,17 @@
 import { ApiRequestError } from '#lib/api/client.ts';
-import { CompetitionRevisionMismatchError, getCompetitionSnapshot } from '#lib/api/competitions.ts';
+import {
+	competitionDependency,
+	CompetitionRevisionMismatchError,
+	getCompetitionSnapshot
+} from '#lib/api/competitions.ts';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ fetch, params, url }) => {
+export const load: PageLoad = async ({ fetch, params, url, depends }) => {
 	const gameId = Number(params.gameId);
 	const unavailable = { state: 'unavailable' as const, slug: params.slug, gameId };
 	if (!Number.isInteger(gameId)) return unavailable;
+
+	depends(competitionDependency(gameId));
 
 	try {
 		const snapshot = await getCompetitionSnapshot(gameId, { fetcher: fetch });
