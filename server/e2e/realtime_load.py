@@ -15,14 +15,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
-import django  # noqa: E402
-import websockets  # noqa: E402
+import django
+import websockets
 
 django.setup()
 
-from django.db import connection, transaction  # noqa: E402
+from django.db import connection, transaction
 
-from realtime.announce import announce  # noqa: E402
+from realtime.announce import announce
 
 
 def commit_announcement(division: int, revision: int) -> float:
