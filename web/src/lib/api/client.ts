@@ -48,7 +48,7 @@ async function renewAccessToken(baseUrl: string, fetcher: typeof fetch): Promise
 	return pending;
 }
 
-function getDefaultApiBaseUrl(): string {
+export function getDefaultApiBaseUrl(): string {
 	if (PUBLIC_API_BASE_URL) {
 		try {
 			const configuredUrl = new URL(PUBLIC_API_BASE_URL);

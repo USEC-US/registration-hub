@@ -502,5 +502,7 @@
 	"bracket_tft_total": "Total",
 	"bracket_tft_checked": "Checked",
 	"bracket_tft_checkmate_win": "Checkmate · game {game}",
-	"bracket_tft_checkmate_rule": "Checkmate: a player with at least {threshold} points is checked and wins by finishing 1st in a later game. If nobody does within {games} games, points decide."
+	"bracket_tft_checkmate_rule": "Checkmate: a player with at least {threshold} points is checked and wins by finishing 1st in a later game. If nobody does within {games} games, points decide.",
+	"realtime_live": "Live",
+	"realtime_reconnecting": "Reconnecting…"
 }
