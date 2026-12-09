@@ -219,8 +219,7 @@ Full Beta exit-gate blocker.
 
 ## 6. Realtime competition experience
 
-- [ ] Add Django Channels and ASGI routing.
-- [ ] Add Redis-backed channel layers for multi-process operation.
+- [ ] Django Channels WebSockets at `/api/ws/`, with a Postgres LISTEN/NOTIFY bridge; no Redis ([design](superpowers/specs/2026-12-04-realtime-live-updates-design.md)).
 - [ ] Broadcast published bracket, score, result, and advancement changes.
 - [ ] Keep organizer mutations in authenticated HTTP/admin commands; public sockets should be read-only.
 - [ ] Make clients reload an authoritative snapshot after reconnecting or missing events.
@@ -238,7 +237,7 @@ Full Beta exit-gate blocker.
 - [ ] Validate file types, upload limits, rate limits, and error handling.
 - [ ] Review JWT/session security before exposing the beta to real people.
 - [ ] Run responsive and accessibility checks on participant and organizer workflows.
-- [ ] Prepare a staging-like environment with PostgreSQL, Redis, media storage, logs, and backups.
+- [ ] Prepare a staging-like environment with PostgreSQL, media storage, logs, and backups.
 - [ ] Give club members and managers an end-to-end testing checklist.
 - [ ] Record feedback and classify blockers separately from later improvements.
 

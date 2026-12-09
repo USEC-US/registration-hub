@@ -521,7 +521,7 @@ def main():
 
     django.setup()
     from django.conf import settings
-    from django.core.management import call_command
+    import uvicorn
     from django.db import connection, connections
 
     # A unique name prevents reuse, flushing, or deletion of a developer's database.
@@ -545,7 +545,12 @@ def main():
             created = True
             fixture_path = seed()
             print(f"Browser fixture database ready: {database_name}", flush=True)
-            call_command("runserver", "127.0.0.1:8015", use_reloader=False)
+            uvicorn.run(
+                "config.asgi:application",
+                host="127.0.0.1",
+                port=8015,
+                log_level="warning",
+            )
         finally:
             if fixture_path is not None:
                 fixture_path.unlink(missing_ok=True)
