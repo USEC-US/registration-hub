@@ -1397,6 +1397,13 @@ describe('live bracket updates', () => {
 		expect(stop).toHaveBeenCalled();
 	});
 
+	it('keeps one subscription when reloaded data arrives', async () => {
+		const view = await render(BracketPage, { data: data() } as never);
+		await view.rerender({ data: data({ competition_revision: 9 }) } as never);
+		expect(subscribe).toHaveBeenCalledTimes(1);
+		expect(stop).not.toHaveBeenCalled();
+	});
+
 	it('invalidates only for a newer revision', async () => {
 		await render(BracketPage, { data: data() } as never); // revision 8
 		emit({ type: 'changed', topic: 'division:9', revision: 8 });

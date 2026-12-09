@@ -58,12 +58,14 @@
 	const shownRevision = $derived(
 		data.state === 'ready' ? data.competition.competition_revision : null
 	);
-	const refetch = createRefetcher(() => invalidate(competitionDependency(data.gameId)));
+	// A primitive, so a reload (a new `data` object) does not re-run the subscribe effect.
+	const gameId = $derived(data.gameId);
+	const refetch = createRefetcher(() => invalidate(competitionDependency(gameId)));
 	// Also subscribed while unavailable or refreshing, so a bracket appears once it is published.
 	$effect(() => {
-		if (!Number.isInteger(data.gameId) || data.gameId < 1) return;
+		if (!Number.isInteger(gameId) || gameId < 1) return;
 		live = false;
-		return subscribe(`division:${data.gameId}`, (event) => {
+		return subscribe(`division:${gameId}`, (event) => {
 			if (event.type === 'status') live = event.live;
 			else if (event.type === 'resync') refetch();
 			else if (

@@ -13,6 +13,26 @@ const password = 'Journey-test-password-2026';
 const guestCredential = 'ab'.repeat(32);
 const live = (page: Page) => page.locator('[data-slot="badge"][role="status"]');
 
+/** Once live, an idle page must neither reconnect nor keep refetching. */
+function watchTraffic(page: Page, apiPath: string) {
+	const traffic = { sockets: 0, requests: 0 };
+	// Vite's dev server keeps its own HMR socket open, so count only ours.
+	page.on('websocket', (socket) => {
+		if (socket.url().includes('/api/ws/')) traffic.sockets++;
+	});
+	page.on('request', (request) => {
+		if (request.url().includes(apiPath)) traffic.requests++;
+	});
+	return async () => {
+		await expect(live(page)).toHaveText('Live');
+		await page.waitForTimeout(2_500); // the connect-time resync refetch, with its jitter
+		const settled = { ...traffic };
+		await page.waitForTimeout(4_000);
+		expect(traffic).toEqual(settled);
+		expect(traffic.sockets).toBe(1);
+	};
+}
+
 async function divisionId(request: APIRequestContext, gameSlug: string) {
 	const response = await request.get(`${api}/api/tournaments/realtime-journey-test/`);
 	expect(response.ok()).toBeTruthy();
@@ -87,20 +107,20 @@ test('two bracket tabs update after an admin result', async ({ browser, context,
 	const id = await divisionId(request, 'realtime-live-bracket');
 	const bracketPath = `/en/tournaments/realtime-journey-test/games/${id}/bracket`;
 	const tabs = [await context.newPage(), await context.newPage()];
+	const settle = tabs.map((tab) => watchTraffic(tab, '/competition/'));
 	for (const tab of tabs) {
 		await tab.goto(bracketPath);
 		await expect(tab.getByText('Live Player 1', { exact: true }).first()).toBeVisible();
 		await expect(live(tab)).toHaveText('Live');
 		await expect(tab.getByText(/has ended/)).toHaveCount(0);
 	}
+	await Promise.all(settle.map((done) => done()));
 
 	const staffContext = await browser.newContext();
 	try {
 		const staff = await organizerPage(staffContext);
 		await staff.goto(`${api}/admin/competitions/competition/`);
-		await staff
-			.getByRole('link', { name: 'Realtime Journey Test · live-bracket' })
-			.click();
+		await staff.getByRole('link', { name: 'Realtime Journey Test · live-bracket' }).click();
 		await staff
 			.getByRole('article', { name: 'Live Player 1 vs Live Player 2' })
 			.getByRole('link', { name: /Enter result/ })
@@ -135,8 +155,9 @@ test('submitter sees approval live', async ({ browser, context }) => {
 	test.setTimeout(120_000);
 	const id = await submitterRegistrationId(browser);
 	const page = await context.newPage();
+	const settle = watchTraffic(page, '/api/registrations/');
 	await signIn(page, 'journey-player@example.test', `/en/account/registrations/${id}`);
-	await expect(live(page)).toHaveText('Live');
+	await settle();
 	const timeline = page.getByRole('list', { name: 'Registration status timeline' });
 	await expect(timeline).not.toContainText('Approved');
 
@@ -170,8 +191,9 @@ test('guest sees approval live', async ({ browser, context, request }) => {
 			registrationId
 		}
 	);
+	const settle = watchTraffic(page, '/api/registrations/');
 	await page.goto(`/en/registrations/${registrationId}/payment`);
-	await expect(live(page)).toHaveText('Live');
+	await settle();
 	const timeline = page.getByRole('list', { name: 'Registration status timeline' });
 	await expect(timeline).not.toContainText('Approved');
 
