@@ -64,6 +64,8 @@ INSTALLED_APPS = [
     "tournaments",
     "registrations",
     "competitions",
+    "channels",
+    "realtime",
     # Allow the local SvelteKit dev server to call the Django API during development.
     "corsheaders",
     "unfold.contrib.filters",  # optional, if special filters are needed
@@ -170,6 +172,16 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
+
+ASGI_APPLICATION = "config.asgi.application"
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
+        # Raised from 24 h so tabs left open for days keep their groups.
+        "CONFIG": {"group_expiry": 604800},
+    }
+}
 
 DATABASES = {
     "default": {
