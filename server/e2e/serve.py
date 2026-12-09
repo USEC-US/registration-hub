@@ -526,8 +526,8 @@ def main():
     import django
 
     django.setup()
-    from django.conf import settings
     import uvicorn
+    from django.conf import settings
     from django.db import connection, connections
 
     # A unique name prevents reuse, flushing, or deletion of a developer's database.

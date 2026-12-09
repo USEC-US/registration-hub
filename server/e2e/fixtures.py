@@ -166,7 +166,9 @@ def seed_realtime_browser_fixtures(*, organizer, player):
     """A published one-match bracket plus two registrations waiting for review."""
     import hashlib
     from datetime import timedelta
+
     from django.utils import timezone
+
     from competitions.commands import (
         configure_elimination,
         create_competition,
