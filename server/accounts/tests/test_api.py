@@ -324,3 +324,131 @@ class AccountApiTests(APITestCase):
         self.assertIsNone(response.data["institution"])
         user.refresh_from_db()
         self.assertIsNone(user.institution_id)
+
+    @override_settings(DEBUG=False, TURNSTILE_SECRET_KEY="secret")
+    def test_register_checks_turnstile_before_duplicate_email_validation(self):
+        create_account(
+            email="player@example.com",
+            password="strong-password-123",
+        )
+        response = self.client.post(
+            "/api/auth/register/",
+            self.registration_payload(email="player@example.com"),
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("turnstile_token", response.data)
+        self.assertNotIn("email", response.data)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+
+    @ignore_warnings(category=InsecureKeyLengthWarning)
+    def test_auth_and_profile_responses_set_private_no_store_and_rotate_and_logout(
+        self,
+    ):
+        user = create_account(
+            email="player@example.com",
+            password="strong-password-123",
+        )
+        token_resp = self.client.post(
+            "/api/auth/token/",
+            {"email": "player@example.com", "password": "strong-password-123"},
+            format="json",
+        )
+        self.assertEqual(token_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(token_resp["Cache-Control"], "private, no-store")
+
+        me_resp = self.client.get(
+            "/api/account/me/",
+            HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}",
+        )
+        self.assertEqual(me_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_resp["Cache-Control"], "private, no-store")
+
+        # Refresh rotates and blacklists the previous refresh token.
+        refresh_resp = self.client.post(
+            "/api/auth/token/refresh/",
+            {"refresh": token_resp.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refresh_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(refresh_resp["Cache-Control"], "private, no-store")
+        self.assertIn("refresh", refresh_resp.data)
+        self.assertNotEqual(refresh_resp.data["refresh"], token_resp.data["refresh"])
+
+        reused_resp = self.client.post(
+            "/api/auth/token/refresh/",
+            {"refresh": token_resp.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(reused_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Logout blacklists the active refresh token.
+        logout_resp = self.client.post(
+            "/api/auth/logout/",
+            {"refresh": refresh_resp.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(logout_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(logout_resp["Cache-Control"], "private, no-store")
+
+        after_logout = self.client.post(
+            "/api/auth/token/refresh/",
+            {"refresh": refresh_resp.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(after_logout.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Password change revokes existing access tokens (CHECK_REVOKE_TOKEN).
+        user.set_password("another-strong-password-456")
+        user.save()
+        after_pw = self.client.get(
+            "/api/account/me/",
+            HTTP_AUTHORIZATION=f"Bearer {refresh_resp.data['access']}",
+        )
+        self.assertEqual(after_pw.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_register_and_profile_cannot_escalate_staff_or_superuser(self):
+        reg = self.client.post(
+            "/api/auth/register/",
+            self.registration_payload(is_staff=True, is_superuser=True),
+            format="json",
+        )
+        self.assertEqual(reg.status_code, status.HTTP_201_CREATED)
+        user = get_user_model().objects.get(email="player@example.com")
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+
+        self.client.force_authenticate(user=user)
+        patch_resp = self.client.patch(
+            "/api/account/me/",
+            {"first_name": "Updated", "is_staff": True, "is_superuser": True},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+
+    @ignore_warnings(category=InsecureKeyLengthWarning)
+    def test_auth_token_throttle_cannot_be_bypassed_with_spoofed_xff(self):
+        from accounts.views import AuthTokenThrottle
+
+        create_account(
+            email="player@example.com",
+            password="strong-password-123",
+        )
+        with patch.object(AuthTokenThrottle, "rate", "1/minute"):
+            first = self.client.post(
+                "/api/auth/token/",
+                {"email": "player@example.com", "password": "strong-password-123"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.1",
+            )
+            second = self.client.post(
+                "/api/auth/token/",
+                {"email": "player@example.com", "password": "strong-password-123"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.2",
+            )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
