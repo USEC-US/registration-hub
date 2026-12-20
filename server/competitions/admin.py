@@ -1510,6 +1510,8 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                         actor=request.user,
                         token=token,
                         internal_reason=form.cleaned_data["internal_reason"],
+                        expected_game_id=game.pk,
+                        expected_competition_id=competition.pk,
                     )
                 except ValidationError as error:
                     form.add_error(None, error)
@@ -1517,9 +1519,12 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                     self.message_user(request, "Correction applied.", messages.SUCCESS)
                     return HttpResponseRedirect(back)
             try:
-                impact = review_tft_correction(actor=request.user, token=token)[
-                    "impact"
-                ]
+                impact = review_tft_correction(
+                    actor=request.user,
+                    token=token,
+                    expected_game_id=game.pk,
+                    expected_competition_id=competition.pk,
+                )["impact"]
             except ValidationError as error:
                 form.add_error(None, error)
             else:
@@ -1659,18 +1664,21 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
 
     def draw_tie_preview_view(self, request, draw_id):
+        require_organizer(request.user, "competitions.change_competition")
         draw = get_object_or_404(
             StageDraw.objects.select_related("stage__competition"), pk=draw_id
         )
         return self._tie_preview_view(request, draw)
 
     def draw_tie_confirm_view(self, request, draw_id):
+        require_organizer(request.user, "competitions.change_competition")
         draw = get_object_or_404(
             StageDraw.objects.select_related("stage__competition"), pk=draw_id
         )
         return self._tie_confirm_view(request, draw)
 
     def entrant_transition_view(self, request, competition_id, entrant_id):
+        require_organizer(request.user, "competitions.change_competition")
         competition = get_object_or_404(Competition, pk=competition_id)
         entrant = get_object_or_404(competition.entrants, pk=entrant_id)
         return self._lifecycle_view(
@@ -1678,6 +1686,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
 
     def competition_end_view(self, request, competition_id, stage_id):
+        require_organizer(request.user, "competitions.change_competition")
         competition = get_object_or_404(Competition, pk=competition_id)
         stage = get_object_or_404(competition.stages, pk=stage_id)
         return self._lifecycle_view(
@@ -1685,6 +1694,8 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
 
     def competition_reopen_view(self, request, competition_id):
+        require_organizer(request.user, "competitions.change_competition")
+        require_organizer(request.user, "competitions.change_match")
         competition = get_object_or_404(Competition, pk=competition_id)
         return self._lifecycle_view(request, competition, "competition_reopen")
 
@@ -2034,6 +2045,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
         )
 
     def group_tie_confirm_view(self, request, group_id):
+        require_organizer(request.user, "competitions.change_competition")
         group = get_object_or_404(
             StageGroup.objects.select_related("draw__stage__competition"), pk=group_id
         )
@@ -2904,6 +2916,7 @@ class MatchAdmin(ReadOnlyCompetitionAdmin):
                         actor=request.user,
                         token=request.POST["token"],
                         internal_reason=reason_form.cleaned_data["internal_reason"],
+                        expected_match_id=match.pk,
                     )
                 except (PermissionDenied, ValidationError) as error:
                     reason_form.add_error(None, error)
@@ -2914,7 +2927,9 @@ class MatchAdmin(ReadOnlyCompetitionAdmin):
                     )
             try:
                 impact = review_correction_preview(
-                    actor=request.user, token=request.POST["token"]
+                    actor=request.user,
+                    token=request.POST["token"],
+                    expected_match_id=match.pk,
                 )
             except (PermissionDenied, ValidationError) as error:
                 reason_form.add_error(None, error)

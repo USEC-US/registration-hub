@@ -1132,9 +1132,20 @@ def preview_tft_correction(
     }
 
 
-def review_tft_correction(*, actor, token: str) -> dict:
+def review_tft_correction(
+    *,
+    actor,
+    token: str,
+    expected_game_id: int | None = None,
+    expected_competition_id: int | None = None,
+) -> dict:
     require_organizer(actor, "competitions.change_competition")
     submitted = _load_tft_correction_token(token)
+    if (expected_game_id is not None and submitted["game_id"] != expected_game_id) or (
+        expected_competition_id is not None
+        and submitted["competition_id"] != expected_competition_id
+    ):
+        raise ValidationError("This correction preview belongs to a different game.")
     game = _correction_game(submitted["game_id"])
     competition = game.lobby.rotation.draw.stage.competition
     _check_revision(competition, submitted["revision"])
@@ -1142,11 +1153,23 @@ def review_tft_correction(*, actor, token: str) -> dict:
     return {"token": token, "impact": current["impact"]}
 
 
-def apply_tft_correction(*, actor, token: str, internal_reason: str) -> LobbyGame:
+def apply_tft_correction(
+    *,
+    actor,
+    token: str,
+    internal_reason: str,
+    expected_game_id: int | None = None,
+    expected_competition_id: int | None = None,
+) -> LobbyGame:
     require_organizer(actor, "competitions.change_competition")
     if not isinstance(internal_reason, str) or not internal_reason.strip():
         raise ValidationError("An internal correction reason is required.")
     submitted = _load_tft_correction_token(token)
+    if (expected_game_id is not None and submitted["game_id"] != expected_game_id) or (
+        expected_competition_id is not None
+        and submitted["competition_id"] != expected_competition_id
+    ):
+        raise ValidationError("This correction preview belongs to a different game.")
     from .commands import _update_stage_completion
     from .handoff_commands import apply_handoff_impact, public_handoff_impact
 

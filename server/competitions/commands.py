@@ -1386,10 +1386,14 @@ def _submitted_winner_position(match: Match, submitted: dict) -> int | None:
     )
 
 
-def review_correction_preview(*, actor, token: str) -> dict:
+def review_correction_preview(
+    *, actor, token: str, expected_match_id: int | None = None
+) -> dict:
     require_organizer(actor, "competitions.change_match")
     require_organizer(actor, "competitions.change_competition")
     submitted = _load_correction_token(token)
+    if expected_match_id is not None and submitted["match_id"] != expected_match_id:
+        raise ValidationError("This correction preview belongs to a different match.")
     match = Match.objects.select_related(
         "round__draw__stage__competition", "winner__entrant"
     ).get(pk=submitted["match_id"])
@@ -1408,12 +1412,20 @@ def review_correction_preview(*, actor, token: str) -> dict:
     return _correction_preview_response(match, current, winner, affected, token=token)
 
 
-def apply_correction(*, actor, token: str, internal_reason: str) -> Match:
+def apply_correction(
+    *,
+    actor,
+    token: str,
+    internal_reason: str,
+    expected_match_id: int | None = None,
+) -> Match:
     require_organizer(actor, "competitions.change_match")
     require_organizer(actor, "competitions.change_competition")
     if not internal_reason.strip():
         raise ValidationError("An internal correction reason is required.")
     submitted = _load_correction_token(token)
+    if expected_match_id is not None and submitted["match_id"] != expected_match_id:
+        raise ValidationError("This correction preview belongs to a different match.")
     with transaction.atomic():
         competition, match = _lock_match(submitted["match_id"])
         _check_revision(competition, submitted["revision"])
