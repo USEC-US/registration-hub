@@ -97,3 +97,64 @@ class EnvHelperTests(SimpleTestCase):
                 os.environ["CORS_ORIGINS"] = previous_cors_origins
 
             importlib.reload(settings_module)
+
+    def test_production_cors_does_not_include_localhost_defaults(self):
+        import config.settings as settings_module
+
+        keys = (
+            "DEBUG",
+            "SECRET_KEY",
+            "CORS_ALLOWED_ORIGINS",
+            "CORS_ORIGINS",
+            "CSRF_ALLOWED_ORIGINS",
+        )
+        previous = {key: os.environ.get(key) for key in keys}
+        os.environ["DEBUG"] = "False"
+        os.environ["SECRET_KEY"] = "test-prod-secret-key-for-settings-check-only"
+        os.environ["CORS_ALLOWED_ORIGINS"] = "https://staging.giaidau.hcmusec.com"
+        os.environ.pop("CORS_ORIGINS", None)
+        os.environ.pop("CSRF_ALLOWED_ORIGINS", None)
+        try:
+            with patch("dotenv.load_dotenv"):
+                settings_module = importlib.reload(settings_module)
+            self.assertEqual(
+                settings_module.CORS_ALLOWED_ORIGINS,
+                ["https://staging.giaidau.hcmusec.com"],
+            )
+            self.assertEqual(
+                settings_module.CSRF_TRUSTED_ORIGINS,
+                ["https://staging.giaidau.hcmusec.com"],
+            )
+            self.assertNotIn(
+                "http://localhost:5173", settings_module.CORS_ALLOWED_ORIGINS
+            )
+            self.assertNotIn(
+                "http://127.0.0.1:5173", settings_module.CORS_ALLOWED_ORIGINS
+            )
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+            importlib.reload(settings_module)
+
+    @override_settings(
+        DEBUG=False,
+        TURNSTILE_SECRET_KEY="secret",
+        TURNSTILE_ALLOWED_HOSTNAMES=["staging.giaidau.hcmusec.com"],
+    )
+    def test_turnstile_validates_hostname_outside_debug(self):
+        from config.turnstile import verify_turnstile_token
+
+        with patch("config.turnstile.urllib.request.urlopen") as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = (
+                b'{"success": true, "action": "sign-in", "hostname": "evil.example"}'
+            )
+            rejected = verify_turnstile_token("tok", expected_action="sign-in")
+            self.assertFalse(rejected.success)
+            self.assertEqual(rejected.error_codes, ("hostname-mismatch",))
+
+            urlopen.return_value.__enter__.return_value.read.return_value = b'{"success": true, "action": "sign-in", "hostname": "staging.giaidau.hcmusec.com"}'
+            accepted = verify_turnstile_token("tok", expected_action="sign-in")
+            self.assertTrue(accepted.success)

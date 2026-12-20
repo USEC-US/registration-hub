@@ -82,6 +82,17 @@ def verify_turnstile_token(
             error_codes=("action-mismatch",),
         )
 
+    allowed_hostnames = getattr(settings, "TURNSTILE_ALLOWED_HOSTNAMES", ())
+    if (
+        not settings.DEBUG
+        and allowed_hostnames
+        and data.get("hostname") not in allowed_hostnames
+    ):
+        return TurnstileVerificationResult(
+            success=False,
+            error_codes=("hostname-mismatch",),
+        )
+
     return TurnstileVerificationResult(success=True)
 
 

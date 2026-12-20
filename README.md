@@ -131,7 +131,7 @@ The staging stack is a demo: its data is fake and is wiped and reseeded every Su
 To reset on demand:
 
 ```sh
-docker compose exec api registration-hub manage reset_staging
+docker compose exec reset registration-hub manage reset_staging
 ```
 
 The command only runs when `STAGING_RESET_ENABLED=true`, which only `compose.staging.yaml` sets.

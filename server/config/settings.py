@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from corsheaders.defaults import default_headers
@@ -37,6 +38,7 @@ TURNSTILE_SITEVERIFY_URL = os.getenv(
     "TURNSTILE_SITEVERIFY_URL",
     "https://challenges.cloudflare.com/turnstile/v0/siteverify",
 )
+TURNSTILE_ALLOWED_HOSTNAMES = env_list("TURNSTILE_ALLOWED_HOSTNAMES", default=())
 
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
@@ -56,9 +58,9 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Django REST Framework and related packages
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "django_filters",
-    "guardian",
     "config.apps.ConfigConfig",
     "accounts",
     "tournaments",
@@ -71,18 +73,9 @@ INSTALLED_APPS = [
     "unfold.contrib.filters",  # optional, if special filters are needed
     "unfold.contrib.forms",  # optional, if special form elements are needed
     "unfold.contrib.inlines",  # optional, if special inlines are needed
-    "unfold.contrib.import_export",  # optional, if django-import-export package is used
-    "unfold.contrib.guardian",  # optional, if django-guardian package is used
-    "unfold.contrib.simple_history",  # optional, if django-simple-history package is used
-    "unfold.contrib.location_field",  # optional, if django-location-field package is used
-    "unfold.contrib.constance",  # optional, if django-constance package is used
-    "unfold.contrib.hijack",  # optional, if django-hijack package is used
 ]
 
-AUTHENTICATION_BACKENDS = (
-    "django.contrib.auth.backends.ModelBackend",
-    "guardian.backends.ObjectPermissionBackend",
-)
+AUTHENTICATION_BACKENDS = ("django.contrib.auth.backends.ModelBackend",)
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -91,13 +84,14 @@ DEFAULT_FRONTEND_ORIGINS = [
     "http://127.0.0.1:5173",
 ]
 
+_default_cors_origins = DEFAULT_FRONTEND_ORIGINS if DEBUG else ()
 CORS_ALLOWED_ORIGINS = list(
     dict.fromkeys(
         [
-            *DEFAULT_FRONTEND_ORIGINS,
+            *_default_cors_origins,
             *env_list(
                 "CORS_ALLOWED_ORIGINS",
-                default=env_list("CORS_ORIGINS", default=DEFAULT_FRONTEND_ORIGINS),
+                default=env_list("CORS_ORIGINS", default=_default_cors_origins),
             ),
         ]
     )
@@ -141,6 +135,18 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
+    # Default 0 so DRF trusts Uvicorn's --proxy-headers validated REMOTE_ADDR
+    # instead of raw spoofable X-Forwarded-For values.
+    "NUM_PROXIES": int(os.getenv("DRF_NUM_PROXIES", "0")),
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -235,6 +241,10 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
+
+# Bound request/upload memory above the 10 MiB payment-proof limit to allow multipart framing.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 
 UNFOLD = {
