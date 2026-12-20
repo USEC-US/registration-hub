@@ -210,3 +210,48 @@ class OrganizerNavigationTests(TestCase):
             Permission.objects.get(codename="view_registration")
         )
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_tournament_admin_form_sanitizes_cover_image_uploads(self):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        from tournaments.admin import TournamentAdminForm
+
+        buf = BytesIO()
+        Image.new("RGB", (32, 32), color=(20, 40, 60)).save(buf, format="PNG")
+        valid_upload = SimpleUploadedFile(
+            "my-cover.png",
+            buf.getvalue() + b"TRAILING-POLYGLOT",
+            content_type="image/png",
+        )
+        form = TournamentAdminForm(
+            data={
+                "name": "Winter",
+                "slug": "winter",
+                "transfer_content_template": self.tournament.transfer_content_template,
+                "transfer_content_limit": self.tournament.transfer_content_limit,
+            },
+            files={"cover_image": valid_upload},
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        cleaned = form.cleaned_data["cover_image"]
+        self.assertNotEqual(cleaned.name, "my-cover.png")
+        self.assertTrue(cleaned.name.endswith(".png"))
+        self.assertNotIn(b"TRAILING-POLYGLOT", cleaned.read())
+
+        svg_upload = SimpleUploadedFile(
+            "bad.svg", b"<svg onload=alert(1)></svg>", content_type="image/svg+xml"
+        )
+        bad_form = TournamentAdminForm(
+            data={
+                "name": "Winter 2",
+                "slug": "winter-2",
+                "transfer_content_template": self.tournament.transfer_content_template,
+                "transfer_content_limit": self.tournament.transfer_content_limit,
+            },
+            files={"cover_image": svg_upload},
+        )
+        self.assertFalse(bad_form.is_valid())
+        self.assertIn("cover_image", bad_form.errors)

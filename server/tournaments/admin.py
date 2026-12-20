@@ -1,5 +1,7 @@
+from django import forms
 from django.contrib import admin
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -7,6 +9,7 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin, StackedInline
 from unfold.contrib.forms.widgets import WysiwygWidget
 
+from config.images import sanitize_image_upload
 from config.organizers import is_organizer_staff
 
 from .models import Game, Tournament, TournamentGame
@@ -63,8 +66,29 @@ class TournamentGameInline(StackedInline):
     )
 
 
+class TournamentAdminForm(forms.ModelForm):
+    class Meta:
+        model = Tournament
+        fields = "__all__"
+
+    def clean_cover_image(self):
+        uploaded = self.cleaned_data.get("cover_image")
+        if isinstance(uploaded, UploadedFile):
+            try:
+                return sanitize_image_upload(
+                    uploaded,
+                    field_name="cover_image",
+                    required=False,
+                )
+            except ValidationError as error:
+                messages = error.message_dict.get("cover_image", error.messages)
+                raise ValidationError(messages) from error
+        return uploaded
+
+
 @admin.register(Tournament)
 class TournamentAdmin(OrganizerStaffAdmin):
+    form = TournamentAdminForm
     inlines = [TournamentGameInline]
     list_display = (
         "name",

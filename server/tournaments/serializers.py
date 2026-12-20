@@ -11,6 +11,42 @@ from .models import Tournament, TournamentGame
 
 _AVAILABILITY_TIME_CONTEXT_KEY = "public_tournament_availability_time"
 
+_DESCRIPTION_ALLOWED_TAGS = {
+    "a",
+    "b",
+    "blockquote",
+    "br",
+    "code",
+    "em",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "i",
+    "li",
+    "ol",
+    "p",
+    "pre",
+    "s",
+    "strong",
+    "table",
+    "tbody",
+    "td",
+    "th",
+    "thead",
+    "tr",
+    "u",
+    "ul",
+}
+_DESCRIPTION_ALLOWED_ATTRIBUTES = {
+    "a": {"href", "title"},
+    "td": {"colspan", "rowspan"},
+    "th": {"colspan", "rowspan"},
+}
+
 
 class PublicTournamentGameSerializer(serializers.ModelSerializer):
     game_name = serializers.CharField(source="game.name", read_only=True)
@@ -112,7 +148,11 @@ class PublicTournamentSerializer(serializers.ModelSerializer):
 
     def get_description(self, obj: Tournament) -> str:
         # Organizer-authored HTML is rendered with {@html} on public pages.
-        return nh3.clean(obj.description)
+        return nh3.clean(
+            obj.description,
+            tags=_DESCRIPTION_ALLOWED_TAGS,
+            attributes=_DESCRIPTION_ALLOWED_ATTRIBUTES,
+        )
 
     def get_cover_image(self, obj: Tournament) -> str | None:
         if not obj.cover_image:

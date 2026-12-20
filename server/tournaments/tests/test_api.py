@@ -111,6 +111,7 @@ class PublicTournamentApiTests(APITestCase):
                 self.assertIn("<strong>now</strong>", description)
                 self.assertIn('href="https://example.com/rules"', description)
                 self.assertNotIn("<script", description)
+                self.assertNotIn("<img", description)
                 self.assertNotIn("alert", description)
                 self.assertNotIn("onerror", description)
                 self.assertNotIn("javascript:", description)

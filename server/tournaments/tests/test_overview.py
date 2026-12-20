@@ -156,7 +156,7 @@ class DivisionOverviewTests(TestCase):
         # "12/10/2026" reads as 12 October to day-first readers; name the month.
         division = self.division(opens_in_days=5)
         division.registration_opens_at = timezone.make_aware(
-            timezone.datetime(2026, 12, 10, 12, 0)
+            timezone.datetime(timezone.now().year + 1, 12, 10, 12, 0)
         )
         division.registration_closes_at = division.registration_opens_at + timedelta(
             days=1
