@@ -163,7 +163,7 @@ class RegistrationSubmissionSerializer(StrictFieldsSerializer):
     )
 
     tournament_game = serializers.PrimaryKeyRelatedField(
-        queryset=TournamentGame.objects.all()
+        queryset=TournamentGame.objects.filter(tournament__is_published=True)
     )
     team_name = serializers.CharField(max_length=100, allow_blank=True)
     team_tag = serializers.CharField(
@@ -200,7 +200,7 @@ class PaymentAttemptReceiptSerializer(serializers.ModelSerializer):
 
 class PaymentReferenceRequestSerializer(StrictFieldsSerializer):
     tournament_game = serializers.PrimaryKeyRelatedField(
-        queryset=TournamentGame.objects.all()
+        queryset=TournamentGame.objects.filter(tournament__is_published=True)
     )
     token = serializers.UUIDField(required=False, allow_null=True)
 
@@ -256,6 +256,6 @@ class RegistrationPaymentSessionSerializer(serializers.Serializer):
     can_upload_proof = serializers.BooleanField()
     can_retry_registration = serializers.BooleanField()
     replacement_note = serializers.CharField()
-    saved_submission = serializers.DictField()
+    saved_submission = serializers.DictField(allow_null=True)
     institution_labels = serializers.DictField(child=serializers.CharField())
     instructions = PrivatePaymentInstructionsSerializer(allow_null=True)

@@ -236,20 +236,32 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
     search_fields = (
         "team_name",
         "team_tag",
-        "payment_intent__reference",
-        "payment_intent__transfer_content",
         "submitted_by__email",
         "manager_name_snapshot",
         "contact_phone_snapshot",
         "contact_facebook_snapshot",
         "contact_email_snapshot",
         "contact_discord_snapshot",
-        "members__gamer_tag_snapshot",
-        "members__first_name_snapshot",
-        "members__last_name_snapshot",
-        "members__student_id_snapshot",
-        "members__school_snapshot",
     )
+
+    def get_search_fields(self, request):
+        fields = list(self.search_fields)
+        if request.user.has_perm("registrations.view_paymentintent"):
+            fields.extend(
+                ("payment_intent__reference", "payment_intent__transfer_content")
+            )
+        if request.user.has_perm("registrations.view_registrationmember"):
+            fields.extend(
+                (
+                    "members__gamer_tag_snapshot",
+                    "members__first_name_snapshot",
+                    "members__last_name_snapshot",
+                    "members__student_id_snapshot",
+                    "members__school_snapshot",
+                )
+            )
+        return tuple(fields)
+
     list_display_links = ("team_name",)
     list_after_template = "admin/registrations/registration/row_links.html"
     list_select_related = ("tournament_game",)
@@ -634,16 +646,29 @@ class RejectionReasonForm(forms.Form):
 class PaymentAttemptAdmin(GuardedReadOnlyAdmin):
     list_display = ("id", "registration", "amount", "currency", "status", "created_at")
     list_filter = ("status", "currency", "registration__tournament_game__tournament")
-    search_fields = (
-        "registration__team_name",
-        "registration__team_tag",
-        "registration__payment_intent__reference",
-        "registration__payment_intent__transfer_content",
-        "registration__submitted_by__email",
-        "registration__manager_name_snapshot",
-        "registration__contact_phone_snapshot",
-        "reference",
-    )
+    search_fields = ("reference",)
+
+    def get_search_fields(self, request):
+        fields = list(self.search_fields)
+        if request.user.has_perm("registrations.view_registration"):
+            fields.extend(
+                (
+                    "registration__team_name",
+                    "registration__team_tag",
+                    "registration__submitted_by__email",
+                    "registration__manager_name_snapshot",
+                    "registration__contact_phone_snapshot",
+                )
+            )
+        if request.user.has_perm("registrations.view_paymentintent"):
+            fields.extend(
+                (
+                    "registration__payment_intent__reference",
+                    "registration__payment_intent__transfer_content",
+                )
+            )
+        return tuple(fields)
+
     list_select_related = ("registration",)
     actions = ()
 

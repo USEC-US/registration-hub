@@ -24,46 +24,52 @@ def build_payment_session(registration: Registration) -> dict:
         .order_by("-reviewed_at", "-pk")
         .first()
     )
-    saved = {
-        field: getattr(registration, field)
-        for field in (
-            "team_name",
-            "team_tag",
-            "submitter_role",
-            "manager_name_snapshot",
-            "contact_facebook_snapshot",
-            "contact_phone_snapshot",
-            "contact_email_snapshot",
-            "contact_discord_snapshot",
-        )
-    }
-    saved["tournament_game"] = registration.tournament_game_id
-    saved["members"] = []
+    can_retry = expired or registration.status in (
+        Registration.Status.EXPIRED,
+        Registration.Status.REJECTED,
+    )
+    saved = None
     labels = {}
-    for member in registration.members.order_by("display_order"):
-        item = {
-            field: getattr(member, field)
+    if can_retry:
+        saved = {
+            field: getattr(registration, field)
             for field in (
-                "gamer_tag_snapshot",
-                "first_name_snapshot",
-                "last_name_snapshot",
-                "student_id_snapshot",
-                "is_captain",
-                "roster_role",
-                "display_order",
+                "team_name",
+                "team_tag",
+                "submitter_role",
+                "manager_name_snapshot",
+                "contact_facebook_snapshot",
+                "contact_phone_snapshot",
+                "contact_email_snapshot",
+                "contact_discord_snapshot",
             )
         }
-        item["date_of_birth_snapshot"] = (
-            member.date_of_birth_snapshot.isoformat()
-            if member.date_of_birth_snapshot
-            else None
-        )
-        if member.institution_id:
-            item["institution_id"] = member.institution_id
-        else:
-            item["institution_label"] = member.school_snapshot
-        labels[str(member.display_order)] = member.school_snapshot
-        saved["members"].append(item)
+        saved["tournament_game"] = registration.tournament_game_id
+        saved["members"] = []
+        for member in registration.members.order_by("display_order"):
+            item = {
+                field: getattr(member, field)
+                for field in (
+                    "gamer_tag_snapshot",
+                    "first_name_snapshot",
+                    "last_name_snapshot",
+                    "student_id_snapshot",
+                    "is_captain",
+                    "roster_role",
+                    "display_order",
+                )
+            }
+            item["date_of_birth_snapshot"] = (
+                member.date_of_birth_snapshot.isoformat()
+                if member.date_of_birth_snapshot
+                else None
+            )
+            if member.institution_id:
+                item["institution_id"] = member.institution_id
+            else:
+                item["institution_label"] = member.school_snapshot
+            labels[str(member.display_order)] = member.school_snapshot
+            saved["members"].append(item)
     instructions = None
     try:
         intent = registration.payment_intent

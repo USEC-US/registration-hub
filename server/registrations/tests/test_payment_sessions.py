@@ -52,14 +52,10 @@ class PaymentSessionTests(APITestCase):
         registration = self.create_saved()
         response = self.private_session(registration)
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(
-            response.data["saved_submission"]["members"][0]["first_name_snapshot"],
-            "Player",
-        )
-        self.assertEqual(response.data["institution_labels"], {"1": "New school"})
+        self.assertIsNone(response.data["saved_submission"])
+        self.assertEqual(response.data["institution_labels"], {})
         self.assertNotIn("first_name_snapshot", str(response.data["registration"]))
         self.assertNotIn("contact_phone_snapshot", response.data["registration"])
-        self.assertNotIn("payment_intent_token", response.data["saved_submission"])
         instructions = response.data["instructions"]
         self.assertTrue(instructions["qr_payload"])
         self.assertTrue(
@@ -73,6 +69,24 @@ class PaymentSessionTests(APITestCase):
             self.private_session(registration).data["instructions"], original
         )
 
+        # Saved submission PII is only returned when retry is applicable (expired/rejected).
+        registration.payment_due_at = timezone.now() - timedelta(seconds=1)
+        registration.save(update_fields=("payment_due_at",))
+        expired_response = self.private_session(registration)
+        self.assertEqual(expired_response.status_code, 200, expired_response.data)
+        self.assertEqual(
+            expired_response.data["saved_submission"]["members"][0][
+                "first_name_snapshot"
+            ],
+            "Player",
+        )
+        self.assertEqual(
+            expired_response.data["institution_labels"], {"1": "New school"}
+        )
+        self.assertNotIn(
+            "payment_intent_token", expired_response.data["saved_submission"]
+        )
+
     def test_known_guest_id_without_credential_is_not_authority(self):
         registration = self.create_saved()
         for headers in (
@@ -81,7 +95,7 @@ class PaymentSessionTests(APITestCase):
             {"HTTP_X_REGISTRATION_ACCESS": "USEC123"},
         ):
             response = self.session(registration, **headers)
-            self.assertIn(response.status_code, (400, 404))
+            self.assertEqual(response.status_code, 404)
             self.assertEqual(response["Cache-Control"], "private, no-store")
         response = self.session(
             self.registration, HTTP_X_REGISTRATION_ACCESS=self.secret
@@ -257,3 +271,73 @@ class PaymentSessionTests(APITestCase):
         response = self.client.get("/media/payment-proofs/unknown.png")
         self.assertIn(response.status_code, (401, 403))
         self.assertIn("no-store", response.get("Cache-Control", ""))
+
+    def test_inactive_owner_blocks_saved_credential_resume_and_session(self):
+        self.client.force_authenticate(user=self.owner)
+        created = self.client.post(
+            "/api/registrations/submit/",
+            self.payload(),
+            format="json",
+            HTTP_X_REGISTRATION_ACCESS=self.secret,
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        reg = Registration.objects.get(pk=created.data["id"])
+        self.client.force_authenticate(user=None)
+
+        self.owner.is_active = False
+        self.owner.save(update_fields=("is_active",))
+
+        self.assertEqual(self.private_session(reg).status_code, 404)
+        resume = self.client.post(
+            "/api/registrations/resume/",
+            {},
+            format="json",
+            HTTP_X_REGISTRATION_ACCESS=self.secret,
+        )
+        self.assertEqual(resume.status_code, 404)
+
+    def test_spoofed_xff_does_not_bypass_private_throttle(self):
+        from unittest.mock import patch
+
+        from django.core.cache import cache
+
+        from registrations.private_views import PrivateRegistrationThrottle
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with patch.object(PrivateRegistrationThrottle, "rate", "1/hour"):
+            first = self.client.post(
+                "/api/registrations/resume/",
+                {},
+                HTTP_X_REGISTRATION_ACCESS=self.secret,
+                HTTP_X_FORWARDED_FOR="198.51.100.1",
+            )
+            second = self.client.post(
+                "/api/registrations/resume/",
+                {},
+                HTTP_X_REGISTRATION_ACCESS=self.secret,
+                HTTP_X_FORWARDED_FOR="198.51.100.2",
+            )
+        self.assertEqual(first.status_code, 404)
+        self.assertEqual(second.status_code, 429)
+
+    def test_payment_proof_download_sets_sandbox_csp(self):
+        self.client.force_authenticate(user=self.owner)
+        created = self.client.post(
+            "/api/registrations/submit/",
+            self.payload(),
+            format="json",
+        )
+        reg = Registration.objects.get(pk=created.data["id"])
+        upload = self.client.post(
+            f"/api/registrations/{reg.pk}/payment-proof/",
+            {"proof_file": payment_image()},
+            format="multipart",
+        )
+        self.assertEqual(upload.status_code, 200, upload.data)
+        attempt = reg.payment_attempts.get()
+        download = self.client.get(attempt.proof_file.url)
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(
+            download["Content-Security-Policy"], "default-src 'none'; sandbox"
+        )
