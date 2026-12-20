@@ -21,7 +21,6 @@ case "${1:-web}" in
         : "${PORT:=8000}"
         : "${FORWARDED_ALLOW_IPS:=127.0.0.1}"
         : "${UVICORN_WS_MAX_SIZE:=4096}"
-        : "${UVICORN_LIMIT_CONCURRENCY:=200}"
 
         echo "Running migrations..."
         /app/server/.venv/bin/python manage.py migrate --noinput
@@ -34,7 +33,6 @@ case "${1:-web}" in
             --proxy-headers \
             --forwarded-allow-ips "${FORWARDED_ALLOW_IPS}" \
             --ws-max-size "${UVICORN_WS_MAX_SIZE}" \
-            --limit-concurrency "${UVICORN_LIMIT_CONCURRENCY}" \
             "$@"
         ;;
 

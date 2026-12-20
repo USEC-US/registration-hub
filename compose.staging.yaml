@@ -47,6 +47,7 @@ services:
       CORS_ALLOWED_ORIGINS: https://staging.giaidau.hcmusec.com
       CSRF_ALLOWED_ORIGINS: https://staging.giaidau.hcmusec.com
       REDIRECT_ROOT: https://staging.giaidau.hcmusec.com
+      TURNSTILE_ALLOWED_HOSTNAMES: staging.giaidau.hcmusec.com
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16,127.0.0.1}
 
       DB_NAME: registration
