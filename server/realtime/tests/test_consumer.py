@@ -288,7 +288,7 @@ def test_repeated_private_denials_close_4429(world):
     run(body)
 
 
-def test_expired_jwt_stops_receiving_private_changes(world):
+def test_expired_jwt_notifies_client_and_stops_private_changes(world):
     async def body():
         topic = f"registration:{world['registration'].pk}"
         token = await database_sync_to_async(
@@ -300,6 +300,15 @@ def test_expired_jwt_stops_receiving_private_changes(world):
             "type"
         ] == "subscribed"
         await asyncio.sleep(1.2)
+        await get_channel_layer().group_send(
+            group_name(topic),
+            {"type": "realtime.changed", "topic": topic},
+        )
+        while (msg := await communicator.receive_json_from(timeout=2))[
+            "type"
+        ] == "resync":
+            pass
+        assert msg == {"type": "expired", "topic": topic}
         await get_channel_layer().group_send(
             group_name(topic),
             {"type": "realtime.changed", "topic": topic},

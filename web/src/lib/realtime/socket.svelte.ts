@@ -1,4 +1,4 @@
-import { getDefaultApiBaseUrl } from '#lib/api/client.ts';
+import { getDefaultApiBaseUrl, renewSessionAccessToken } from '#lib/api/client.ts';
 import type { RegistrationAccessOptions } from '#lib/api/registrations.ts';
 
 export type RealtimeAuth = RegistrationAccessOptions;
@@ -49,6 +49,23 @@ function sendSubscribe(subscription: Subscription) {
 	);
 }
 
+function handleExpired(matching: Subscription[]) {
+	emit(matching, { type: 'status', live: false });
+	for (const subscription of matching) {
+		if (!subscription.auth) continue;
+		const previous = subscription.auth();
+		if (!previous?.accessToken) continue;
+		void renewSessionAccessToken({ staleAccessToken: previous.accessToken })
+			.then((fresh) => {
+				if (!fresh || !subscriptions.has(subscription)) return;
+				if (socket?.readyState === WebSocket.OPEN) sendSubscribe(subscription);
+			})
+			.catch(() => {
+				// Leave live=false when refresh fails; page HTTP refetch handles sign-in redirect.
+			});
+	}
+}
+
 function handleMessage(data: unknown) {
 	let message: unknown;
 	try {
@@ -67,6 +84,8 @@ function handleMessage(data: unknown) {
 			topic,
 			...(typeof revision === 'number' && { revision })
 		});
+	} else if (type === 'expired' && typeof topic === 'string') {
+		handleExpired(matching);
 	} else if (type === 'subscribed' || type === 'denied') {
 		const waiting = matching.filter((subscription) => subscription.awaitingReply);
 		for (const subscription of waiting) subscription.awaitingReply = false;

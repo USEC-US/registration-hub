@@ -106,6 +106,7 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
         expires_at = self.topic_expiries.get(topic)
         if expires_at is not None and time.time() >= expires_at:
             await self._unsubscribe(topic)
+            await self.send_json({"type": "expired", "topic": topic})
             return
         message = {"type": "changed", "topic": topic}
         if "revision" in event:

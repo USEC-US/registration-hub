@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRefetcher, realtimeUrl, subscribe, type RealtimeEvent } from './socket.svelte.ts';
 
-vi.mock('#lib/api/client.ts', () => ({ getDefaultApiBaseUrl: () => 'http://api.test/api' }));
+const { renewSessionAccessToken } = vi.hoisted(() => ({
+	renewSessionAccessToken: vi.fn()
+}));
+vi.mock('#lib/api/client.ts', () => ({
+	getDefaultApiBaseUrl: () => 'http://api.test/api',
+	renewSessionAccessToken
+}));
 
 class FakeSocket {
 	static instances: FakeSocket[] = [];
@@ -50,6 +56,7 @@ const sub = (...args: Parameters<typeof subscribe>) => {
 beforeEach(() => {
 	vi.useFakeTimers();
 	FakeSocket.instances = [];
+	renewSessionAccessToken.mockReset();
 	vi.stubGlobal('WebSocket', FakeSocket);
 });
 afterEach(() => {
@@ -106,6 +113,34 @@ describe('subscribe', () => {
 		last().open();
 		last().receive({ type: 'subscribed', topic: 'division:1' });
 		expect(events).toEqual([{ type: 'status', live: true }, { type: 'resync' }]);
+	});
+
+	it('renews the token and resubscribes when a signed-in topic expires', async () => {
+		let token = 'expired-token';
+		renewSessionAccessToken.mockImplementation(async () => {
+			token = 'fresh-token';
+			return token;
+		});
+		const { events, onEvent } = collect();
+		sub('registration:5', onEvent, () => ({ accessToken: token }));
+		last().open();
+		last().receive({ type: 'subscribed', topic: 'registration:5' });
+
+		last().receive({ type: 'expired', topic: 'registration:5' });
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(renewSessionAccessToken).toHaveBeenCalledWith({ staleAccessToken: 'expired-token' });
+		expect(last().sent.at(-1)).toEqual({
+			type: 'subscribe',
+			topic: 'registration:5',
+			access_token: 'fresh-token'
+		});
+		last().receive({ type: 'subscribed', topic: 'registration:5' });
+		expect(events.slice(-3)).toEqual([
+			{ type: 'status', live: false },
+			{ type: 'status', live: true },
+			{ type: 'resync' }
+		]);
 	});
 
 	it('routes changed by topic and resync to everyone', () => {
