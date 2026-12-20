@@ -6,7 +6,12 @@ import {
 	clearSession,
 	isSessionAccessToken
 } from '#lib/auth/session.ts';
-import { getCurrentUser, refreshAccessToken, signIn as requestSignIn } from '#lib/api/auth.ts';
+import {
+	getCurrentUser,
+	refreshAccessToken,
+	signIn as requestSignIn,
+	signOut as requestSignOut
+} from '#lib/api/auth.ts';
 import { browser } from '$app/env';
 import { localizeInternalHref } from '#lib/navigation.ts';
 import { resolve } from '$app/paths';
@@ -101,10 +106,15 @@ export class AuthState {
 	}
 
 	signOut(): void {
+		if (!browser) return;
+		const refreshToken = getRefreshToken();
 		this.invalidateAuthWork();
 		clearSession();
 		this.currentUser = null;
 		this.status = 'signed-out';
+		if (refreshToken) {
+			void requestSignOut(refreshToken).catch(() => {});
+		}
 	}
 
 	signOutAndRedirect(targetHref: string = resolve(localizeInternalHref('/'))): void {
@@ -129,15 +139,15 @@ export class AuthState {
 		});
 		if (!tokens || !this.isActiveTokenOperation(generation)) return null;
 
-		const { access } = tokens;
-		saveSession({ access, refresh: refreshToken });
+		const { access, refresh } = tokens;
+		saveSession({ access, refresh: refresh ?? refreshToken });
 		this.advanceSessionGeneration();
 		await this.initialize();
 		return this.isActiveTokenOperation(generation) ? access : null;
 	}
 
 	updateCurrentUser(snapshot: AuthSessionSnapshot, user: CurrentUser): boolean {
-		if (!this.isSessionSnapshotCurrent(snapshot)) return false;
+		if (!browser || !this.isSessionSnapshotCurrent(snapshot)) return false;
 
 		this.currentUser = user;
 		this.status = 'signed-in';

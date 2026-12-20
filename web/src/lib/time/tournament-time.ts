@@ -34,7 +34,9 @@ export function detectDisplayTimeZone(): DisplayTimeZone {
 
 export function createDisplayTimeZoneCookie(displayTimeZone: string): string {
 	const value = encodeURIComponent(resolveDisplayTimeZone(displayTimeZone));
-	return `${DISPLAY_TIME_ZONE_COOKIE}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
+	const secure =
+		typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
+	return `${DISPLAY_TIME_ZONE_COOKIE}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 }
 
 function toZonedDateTime(utc: string, displayTimeZone: string): Temporal.ZonedDateTime {

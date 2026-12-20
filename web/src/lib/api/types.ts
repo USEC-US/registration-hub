@@ -502,7 +502,7 @@ export interface RegistrationPaymentSession {
 	can_upload_proof: boolean;
 	can_retry_registration: boolean;
 	replacement_note: string;
-	saved_submission: RegistrationSubmissionPayload;
+	saved_submission: RegistrationSubmissionPayload | null;
 	institution_labels: Record<string, string>;
 	instructions: RegistrationPaymentInstructions | null;
 }

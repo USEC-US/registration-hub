@@ -5,7 +5,31 @@ const ACCESS_TOKEN_KEY = 'usec.accessToken';
 const REFRESH_TOKEN_KEY = 'usec.refreshToken';
 const SESSION_ID_KEY = 'usec.sessionId';
 const ROTATION_KEY = 'usec.tokenRotation';
+const MAX_ROTATION_HISTORY = 4;
+const CLEAR_ON_LOGOUT_LOCAL_PREFIXES = [
+	'usec-registration-access:v1:',
+	'usec-registration-draft:v1:'
+];
+const CLEAR_ON_LOGOUT_SESSION_PREFIXES = ['usec-payment-intent:'];
 let revision = 0;
+
+function removeStoragePrefixes(storage: Storage | undefined, prefixes: readonly string[]): void {
+	if (!storage || typeof storage.length !== 'number' || typeof storage.key !== 'function') return;
+	try {
+		const keysToRemove: string[] = [];
+		for (let index = 0; index < storage.length; index += 1) {
+			const key = storage.key(index);
+			if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
+				keysToRemove.push(key);
+			}
+		}
+		for (const key of keysToRemove) {
+			storage.removeItem(key);
+		}
+	} catch {
+		// Ignore unavailable browser storage during cleanup.
+	}
+}
 
 export function getSessionRevision(): string {
 	return `${revision}:${browser ? (localStorage.getItem(SESSION_ID_KEY) ?? '') : ''}`;
@@ -42,10 +66,11 @@ export function rotateSession(
 	const previous = getAccessToken();
 	const history = new Set(previousTokens(previous));
 	if (previous) history.add(previous);
-	// Persist rotation history so mounted forms in other tabs recognize their old token.
+	const boundedHistory = [...history].slice(-MAX_ROTATION_HISTORY);
+	// Persist bounded rotation history so mounted forms in other tabs recognize their old token.
 	localStorage.setItem(
 		ROTATION_KEY,
-		JSON.stringify({ access: tokens.access, previous: [...history] })
+		JSON.stringify({ access: tokens.access, previous: boundedHistory })
 	);
 	localStorage.setItem(ACCESS_TOKEN_KEY, tokens.access);
 	localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh);
@@ -78,4 +103,8 @@ export function clearSession(): void {
 	localStorage.removeItem(ROTATION_KEY);
 	localStorage.removeItem(ACCESS_TOKEN_KEY);
 	localStorage.removeItem(REFRESH_TOKEN_KEY);
+	removeStoragePrefixes(localStorage, CLEAR_ON_LOGOUT_LOCAL_PREFIXES);
+	if (typeof sessionStorage !== 'undefined') {
+		removeStoragePrefixes(sessionStorage, CLEAR_ON_LOGOUT_SESSION_PREFIXES);
+	}
 }

@@ -218,6 +218,7 @@
 			errors = [m.payment_retry_existing()];
 			return;
 		}
+		if (!session.saved_submission) return;
 		const fields = structuredClone($state.snapshot(session.saved_submission));
 		try {
 			fields.members = await Promise.all(

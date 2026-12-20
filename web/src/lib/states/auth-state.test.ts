@@ -10,6 +10,7 @@ const dependencies = vi.hoisted(() => ({
 	refreshToken: null as string | null,
 	getCurrentUser: vi.fn(),
 	requestSignIn: vi.fn(),
+	requestSignOut: vi.fn(),
 	refreshAccessToken: vi.fn(),
 	saveSession: vi.fn(),
 	clearSession: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('$app/env', () => ({ browser: true }));
 vi.mock('#lib/api/auth.ts', () => ({
 	getCurrentUser: dependencies.getCurrentUser,
 	signIn: dependencies.requestSignIn,
+	signOut: dependencies.requestSignOut,
 	refreshAccessToken: dependencies.refreshAccessToken
 }));
 vi.mock('#lib/auth/session.ts', () => ({
@@ -86,6 +88,7 @@ beforeEach(() => {
 	dependencies.refreshToken = null;
 	dependencies.getCurrentUser.mockReset();
 	dependencies.requestSignIn.mockReset();
+	dependencies.requestSignOut.mockReset().mockResolvedValue(undefined);
 	dependencies.refreshAccessToken.mockReset();
 	dependencies.saveSession.mockClear();
 	dependencies.clearSession.mockClear();
@@ -381,6 +384,24 @@ describe('AuthState', () => {
 		});
 	});
 
+	it('persists a rotated refresh token when the server returns one', async () => {
+		dependencies.accessToken = 'expired-access-token';
+		dependencies.refreshToken = 'refresh-token';
+		dependencies.refreshAccessToken.mockResolvedValue({
+			access: 'fresh-access-token',
+			refresh: 'rotated-refresh-token'
+		});
+		dependencies.getCurrentUser.mockResolvedValue(currentUser);
+		const authState = new AuthState();
+
+		await expect(authState.refreshSession()).resolves.toBe('fresh-access-token');
+
+		expect(dependencies.saveSession).toHaveBeenCalledWith({
+			access: 'fresh-access-token',
+			refresh: 'rotated-refresh-token'
+		});
+	});
+
 	it('hydrates the refreshed session when refresh replaces an in-flight initialization', async () => {
 		dependencies.accessToken = 'expired-access-token';
 		dependencies.refreshToken = 'refresh-token';
@@ -532,14 +553,16 @@ describe('AuthState', () => {
 		expect(authState.status).toBe('signed-in');
 	});
 
-	it('clears storage and user state when signing out', () => {
+	it('clears storage, revokes the refresh token, and resets user state when signing out', () => {
 		dependencies.accessToken = 'access-token';
+		dependencies.refreshToken = 'refresh-token';
 		const authState = new AuthState();
 		const snapshot = authState.requireSessionSnapshot();
 		authState.updateCurrentUser(snapshot!, currentUser);
 
 		authState.signOut();
 
+		expect(dependencies.requestSignOut).toHaveBeenCalledWith('refresh-token');
 		expect(dependencies.clearSession).toHaveBeenCalledOnce();
 		expect(authState.status).toBe('signed-out');
 		expect(authState.currentUser).toBeNull();
