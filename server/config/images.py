@@ -40,24 +40,28 @@ def sanitize_image_upload(
             upload.seek(0)
             with Image.open(upload) as image:
                 image_format = image.format
-                if image_format not in ALLOWED_IMAGE_FORMATS:
+                is_mpo = image_format == "MPO"
+                if image_format not in ALLOWED_IMAGE_FORMATS and not is_mpo:
                     raise ValueError("Unsupported image format")
-                if image.width * image.height > max_pixels or getattr(
-                    image, "is_animated", False
+                if image.width * image.height > max_pixels or (
+                    not is_mpo and getattr(image, "is_animated", False)
                 ):
                     raise ValueError("Image is too large or animated")
                 image.verify()
+            output_format = "JPEG" if is_mpo else image_format
             upload.seek(0)
             with Image.open(upload) as image:
+                if is_mpo:
+                    image.seek(0)
                 image.load()
                 # Copy pixels into a new image so EXIF and other metadata cannot survive.
                 pixels = ImageOps.exif_transpose(image).convert(
-                    "RGBA" if image_format != "JPEG" else "RGB"
+                    "RGBA" if output_format != "JPEG" else "RGB"
                 )
                 clean = Image.new(pixels.mode, pixels.size)
                 clean.paste(pixels)
                 output = BytesIO()
-                clean.save(output, format=image_format)
+                clean.save(output, format=output_format)
     except (
         OSError,
         ValueError,
@@ -87,5 +91,5 @@ def sanitize_image_upload(
             }
         )
     return ContentFile(
-        output.getvalue(), name=f"{uuid4().hex}.{ALLOWED_IMAGE_FORMATS[image_format]}"
+        output.getvalue(), name=f"{uuid4().hex}.{ALLOWED_IMAGE_FORMATS[output_format]}"
     )

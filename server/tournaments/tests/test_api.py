@@ -91,10 +91,10 @@ class PublicTournamentApiTests(APITestCase):
 
     def test_description_html_is_sanitized_but_keeps_formatting(self):
         self.published.description = (
-            '<p>Join <strong>now</strong><script>alert("x")</script>'
-            '<img src="x" onerror="alert(1)">'
+            '<div>Join <strong>now</strong><script>alert("x")</script></div>'
+            '<div>Line two <del>old fee</del><img src="x" onerror="alert(1)">'
             '<a href="javascript:alert(1)">bad</a> '
-            '<a href="https://example.com/rules">rules</a></p>'
+            '<a href="https://example.com/rules">rules</a></div>'
         )
         self.published.save(update_fields=("description",))
 
@@ -108,6 +108,8 @@ class PublicTournamentApiTests(APITestCase):
                 )
                 description = data["description"]
 
+                self.assertIn("<div>", description)
+                self.assertIn("<del>old fee</del>", description)
                 self.assertIn("<strong>now</strong>", description)
                 self.assertIn('href="https://example.com/rules"', description)
                 self.assertNotIn("<script", description)

@@ -86,11 +86,26 @@ class PaymentProofView(PrivateResponseMixin, APIView):
         return response
 
 
-class RegistrationSubmitThrottle(SimpleRateThrottle):
-    scope = "registration-submit"
+class UserRegistrationSubmitThrottle(SimpleRateThrottle):
+    scope = "registration-submit-user"
     rate = "30/hour"
 
     def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": f"user:{request.user.pk}",
+        }
+
+
+class GuestRegistrationSubmitThrottle(SimpleRateThrottle):
+    scope = "registration-submit-guest"
+    rate = "120/hour"
+
+    def get_cache_key(self, request, view):
+        if request.user and request.user.is_authenticated:
+            return None
         return self.cache_format % {
             "scope": self.scope,
             "ident": self.get_ident(request),
@@ -138,7 +153,10 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
         methods=["post"],
         url_path="submit",
         permission_classes=[AllowAny],
-        throttle_classes=[RegistrationSubmitThrottle],
+        throttle_classes=[
+            UserRegistrationSubmitThrottle,
+            GuestRegistrationSubmitThrottle,
+        ],
     )
     def submit(self, request):
         payload = request.data

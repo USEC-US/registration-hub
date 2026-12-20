@@ -341,3 +341,47 @@ class PaymentSessionTests(APITestCase):
         self.assertEqual(
             download["Content-Security-Policy"], "default-src 'none'; sandbox"
         )
+
+    def test_signed_in_submit_throttles_per_user_not_shared_ip(self):
+        from unittest.mock import patch
+
+        from accounts.tests.factories import create_account
+        from registrations.views import UserRegistrationSubmitThrottle
+
+        other_user = create_account(
+            email="other-campus@example.com", password="strong-password-123"
+        )
+        with patch.object(UserRegistrationSubmitThrottle, "rate", "1/hour"):
+            self.client.force_authenticate(user=self.owner)
+            first = self.client.post(
+                "/api/registrations/submit/", self.payload(), format="json"
+            )
+            second = self.client.post(
+                "/api/registrations/submit/",
+                self.payload(),
+                format="json",
+            )
+            self.client.force_authenticate(user=other_user)
+            other = self.client.post(
+                "/api/registrations/submit/",
+                {
+                    **self.payload(),
+                    "members": [
+                        {
+                            "first_name_snapshot": "Other",
+                            "last_name_snapshot": "Player",
+                            "date_of_birth_snapshot": "2005-02-02",
+                            "student_id_snapshot": "SV999",
+                            "gamer_tag_snapshot": "other-player",
+                            "institution_label": "Campus School",
+                            "is_captain": True,
+                            "roster_role": "main",
+                            "display_order": 1,
+                        }
+                    ],
+                },
+                format="json",
+            )
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(other.status_code, 201, other.data)

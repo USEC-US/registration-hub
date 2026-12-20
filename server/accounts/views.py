@@ -37,12 +37,12 @@ class InstitutionSearchThrottle(_ScopedIpThrottle):
 
 class AccountRegistrationThrottle(_ScopedIpThrottle):
     scope = "account-register"
-    rate = "20/hour"
+    rate = "120/hour"
 
 
 class AuthTokenThrottle(_ScopedIpThrottle):
     scope = "auth-token"
-    rate = "30/minute"
+    rate = "120/minute"
 
 
 class AuthRefreshThrottle(_ScopedIpThrottle):
