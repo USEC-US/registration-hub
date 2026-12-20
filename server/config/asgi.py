@@ -17,8 +17,12 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django_asgi_application = get_asgi_application()
 
 # Imported after Django is set up, because the consumer touches models.
+from realtime.origin import OriginValidatorMiddleware
 from realtime.routing import websocket_urlpatterns
 
 application = ProtocolTypeRouter(
-    {"http": django_asgi_application, "websocket": URLRouter(websocket_urlpatterns)}
+    {
+        "http": django_asgi_application,
+        "websocket": OriginValidatorMiddleware(URLRouter(websocket_urlpatterns)),
+    }
 )

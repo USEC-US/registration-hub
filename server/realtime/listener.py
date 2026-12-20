@@ -53,6 +53,7 @@ async def _listen_once() -> None:
         host=settings["HOST"],
         port=settings["PORT"],
         autocommit=True,
+        **(settings.get("OPTIONS") or {}),
     ) as connection:
         await connection.execute("LISTEN realtime")
         # Anything announced while disconnected was lost, so every socket refetches.
@@ -68,7 +69,9 @@ async def _listen_once() -> None:
                     "Ignoring malformed realtime payload: %r", notify.payload
                 )
                 continue
-            await layer.group_send(
-                group_name(topic), {"type": "realtime.changed", **payload}
-            )
+            event: dict[str, object] = {"type": "realtime.changed", "topic": topic}
+            revision = payload.get("revision")
+            if isinstance(revision, int) and not isinstance(revision, bool):
+                event["revision"] = revision
+            await layer.group_send(group_name(topic), event)
     raise ConnectionError("LISTEN connection closed")
