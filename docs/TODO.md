@@ -232,10 +232,10 @@ Full Beta exit-gate blocker.
 - [x] Add true full-stack registration browser tests against Django, not only mocked API routes; see [existing journey coverage](testing/registration-journey.md). Single/double-elimination and realtime journeys are also covered (`web/e2e/django/realtime.spec.ts`).
 - [ ] Complete realistic captain/manager/solo/payment fixture coverage. Single- and
   double-elimination fixtures are delivered; see the [seed guide](testing/competition-double-elimination.md).
-- [ ] Test all participant and organizer permissions.
-- [ ] Audit contact information and payment-file privacy.
-- [ ] Validate file types, upload limits, rate limits, and error handling.
-- [ ] Review JWT/session security before exposing the beta to real people.
+- [x] Test all participant and organizer permissions.
+- [x] Audit contact information and payment-file privacy.
+- [x] Validate file types, upload limits, rate limits, and error handling.
+- [x] Review JWT/session security before exposing the beta to real people.
 - [ ] Run responsive and accessibility checks on participant and organizer workflows.
 - [ ] Prepare a staging-like environment with PostgreSQL, media storage, logs, and backups.
 - [ ] Give club members and managers an end-to-end testing checklist.
