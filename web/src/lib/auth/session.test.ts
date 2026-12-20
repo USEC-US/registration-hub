@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	clearRegistrationBrowserData,
 	clearSession,
 	getAccessToken,
 	getRefreshToken,
@@ -35,13 +36,11 @@ describe('session storage', () => {
 		vi.stubGlobal('sessionStorage', makeStorage(sessionStore));
 	});
 
-	it('saves and clears jwt tokens along with saved registration and draft keys', () => {
+	it('clearSession clears jwt tokens without wiping guest registration data', () => {
 		saveSession({ access: 'access-token', refresh: 'refresh-token' });
 		store.set(`usec-registration-access:v1:${'a'.repeat(64)}`, '{"version":1}');
 		store.set('usec-registration-draft:v1:10', '{"version":1}');
-		store.set('unrelated-key', 'keep');
 		sessionStore.set('usec-payment-intent:10', 'intent-token');
-		sessionStore.set('other-session', 'keep');
 
 		expect(getAccessToken()).toBe('access-token');
 		expect(getRefreshToken()).toBe('refresh-token');
@@ -50,6 +49,20 @@ describe('session storage', () => {
 
 		expect(getAccessToken()).toBeNull();
 		expect(getRefreshToken()).toBeNull();
+		expect(store.has(`usec-registration-access:v1:${'a'.repeat(64)}`)).toBe(true);
+		expect(store.has('usec-registration-draft:v1:10')).toBe(true);
+		expect(sessionStore.has('usec-payment-intent:10')).toBe(true);
+	});
+
+	it('clearRegistrationBrowserData purges saved registration access, drafts, and payment intents', () => {
+		store.set(`usec-registration-access:v1:${'a'.repeat(64)}`, '{"version":1}');
+		store.set('usec-registration-draft:v1:10', '{"version":1}');
+		store.set('unrelated-key', 'keep');
+		sessionStore.set('usec-payment-intent:10', 'intent-token');
+		sessionStore.set('other-session', 'keep');
+
+		clearRegistrationBrowserData();
+
 		expect(store.has(`usec-registration-access:v1:${'a'.repeat(64)}`)).toBe(false);
 		expect(store.has('usec-registration-draft:v1:10')).toBe(false);
 		expect(store.get('unrelated-key')).toBe('keep');

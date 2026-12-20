@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { getAccessToken } from '#lib/auth/session.ts';
 	import {
 		getPaymentSession,
 		uploadPaymentProof,
@@ -113,11 +114,17 @@
 			.filter(Boolean)
 			.join(' ');
 	}
+	function currentAuthority(): RegistrationAccessOptions {
+		if (authority.credential) return authority;
+		const currentToken = getAccessToken();
+		return currentToken ? { accessToken: currentToken } : authority;
+	}
+
 	async function refresh() {
 		if (!active || busy) return;
 		busy = true;
 		try {
-			const next = await getPaymentSession(session.registration.id, authority);
+			const next = await getPaymentSession(session.registration.id, currentAuthority());
 			if (!active) return;
 			onupdated(next);
 			errors = [];
@@ -136,7 +143,7 @@
 				if (event.type === 'status') live = event.live;
 				else refetch();
 			},
-			() => authority
+			() => currentAuthority()
 		);
 		const interval = setInterval(updateClock, 1000);
 		const visible = () => {
@@ -193,7 +200,7 @@
 			const form = new FormData();
 			form.append('proof_file', file);
 			form.append('turnstile_token', token);
-			const request = uploadPaymentProof(session.registration.id, form, authority);
+			const request = uploadPaymentProof(session.registration.id, form, currentAuthority());
 			widget?.reset();
 			const next = await request;
 			if (!active) return;

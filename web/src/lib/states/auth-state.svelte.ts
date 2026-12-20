@@ -4,6 +4,7 @@ import {
 	getRefreshToken,
 	saveSession,
 	clearSession,
+	clearRegistrationBrowserData,
 	isSessionAccessToken
 } from '#lib/auth/session.ts';
 import {
@@ -68,9 +69,19 @@ export class AuthState {
 			})
 			.catch((error: unknown) => {
 				if (this.isActiveInitialization(accessToken, generation, operationGeneration)) {
-					this.currentUser = null;
-					if (this.isAuthenticationError(error)) this.signOut();
-					else this.status = 'unavailable';
+					if (this.isAuthenticationError(error)) {
+						const latestToken = getAccessToken();
+						if (latestToken && latestToken !== accessToken) {
+							this.#initialization = null;
+							void this.initialize();
+							return null;
+						}
+						this.currentUser = null;
+						this.signOut();
+					} else {
+						this.currentUser = null;
+						this.status = 'unavailable';
+					}
 				}
 				return null;
 			})
@@ -119,6 +130,7 @@ export class AuthState {
 
 	signOutAndRedirect(targetHref: string = resolve(localizeInternalHref('/'))): void {
 		this.signOut();
+		clearRegistrationBrowserData();
 		replaceInternalLocation(targetHref);
 	}
 

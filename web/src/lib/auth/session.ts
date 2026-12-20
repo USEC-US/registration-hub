@@ -103,6 +103,10 @@ export function clearSession(): void {
 	localStorage.removeItem(ROTATION_KEY);
 	localStorage.removeItem(ACCESS_TOKEN_KEY);
 	localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+export function clearRegistrationBrowserData(): void {
+	if (!browser) return;
 	removeStoragePrefixes(localStorage, CLEAR_ON_LOGOUT_LOCAL_PREFIXES);
 	if (typeof sessionStorage !== 'undefined') {
 		removeStoragePrefixes(sessionStorage, CLEAR_ON_LOGOUT_SESSION_PREFIXES);
