@@ -4,7 +4,8 @@ import { createRefetcher, realtimeUrl, subscribe, type RealtimeEvent } from './s
 const { renewSessionAccessToken } = vi.hoisted(() => ({
 	renewSessionAccessToken: vi.fn()
 }));
-vi.mock('#lib/api/client.ts', () => ({
+vi.mock('#lib/api/client.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/api/client.ts')>()),
 	getDefaultApiBaseUrl: () => 'http://api.test/api',
 	renewSessionAccessToken
 }));
@@ -141,6 +142,32 @@ describe('subscribe', () => {
 			{ type: 'status', live: true },
 			{ type: 'resync' }
 		]);
+	});
+
+	it('emits resync and retries renewal after a transient failure on topic expiry', async () => {
+		let token = 'expired-token';
+		renewSessionAccessToken
+			.mockRejectedValueOnce(new TypeError('Offline'))
+			.mockImplementationOnce(async () => {
+				token = 'fresh-token';
+				return token;
+			});
+		const { events, onEvent } = collect();
+		sub('registration:5', onEvent, () => ({ accessToken: token }));
+		last().open();
+		last().receive({ type: 'subscribed', topic: 'registration:5' });
+
+		last().receive({ type: 'expired', topic: 'registration:5' });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(events.slice(-2)).toEqual([{ type: 'status', live: false }, { type: 'resync' }]);
+
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(renewSessionAccessToken).toHaveBeenCalledTimes(2);
+		expect(last().sent.at(-1)).toEqual({
+			type: 'subscribe',
+			topic: 'registration:5',
+			access_token: 'fresh-token'
+		});
 	});
 
 	it('routes changed by topic and resync to everyone', () => {

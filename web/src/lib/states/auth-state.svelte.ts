@@ -69,19 +69,9 @@ export class AuthState {
 			})
 			.catch((error: unknown) => {
 				if (this.isActiveInitialization(accessToken, generation, operationGeneration)) {
-					if (this.isAuthenticationError(error)) {
-						const latestToken = getAccessToken();
-						if (latestToken && latestToken !== accessToken) {
-							this.#initialization = null;
-							void this.initialize();
-							return null;
-						}
-						this.currentUser = null;
-						this.signOut();
-					} else {
-						this.currentUser = null;
-						this.status = 'unavailable';
-					}
+					this.currentUser = null;
+					if (this.isAuthenticationError(error)) this.signOut();
+					else this.status = 'unavailable';
 				}
 				return null;
 			})

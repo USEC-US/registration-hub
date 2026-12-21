@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ApiRequestError } from '#lib/api/client.ts';
 	import { submitPaymentAttempt } from '#lib/api/registrations.ts';
+	import { getAccessToken } from '#lib/auth/session.ts';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
 	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
 	import PaymentProofField from './PaymentProofField.svelte';
@@ -73,7 +74,12 @@
 		formErrors = [];
 
 		try {
-			const request = submitPaymentAttempt(accessToken, registrationId, formData, turnstileToken);
+			const request = submitPaymentAttempt(
+				getAccessToken() ?? accessToken,
+				registrationId,
+				formData,
+				turnstileToken
+			);
 			turnstileWidget?.reset();
 			await request;
 			await onSuccess();
