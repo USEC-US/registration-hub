@@ -9,22 +9,60 @@ import {
 } from '#lib/auth/session.ts';
 
 const refreshes = new Map<string, Promise<string | null>>();
+const REFRESH_LOCK_NAME = 'usec.auth.refresh';
 
-async function renewAccessToken(baseUrl: string, fetcher: typeof fetch): Promise<string | null> {
-	const refresh = getRefreshToken();
-	if (!refresh) return null;
-	const revision = getSessionRevision();
-	const key = JSON.stringify([baseUrl, revision, refresh]);
+async function withRefreshLock<T>(run: () => Promise<T>): Promise<T> {
+	if (typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function') {
+		return navigator.locks.request(REFRESH_LOCK_NAME, run);
+	}
+	return run();
+}
+
+export async function renewSessionAccessToken(
+	options: {
+		baseUrl?: string;
+		fetcher?: typeof fetch;
+		staleAccessToken?: string | null;
+	} = {}
+): Promise<string | null> {
+	const { baseUrl = getDefaultApiBaseUrl(), fetcher = fetch, staleAccessToken = null } = options;
+	const initialRefresh = getRefreshToken();
+	if (!initialRefresh) return null;
+	const initialRevision = getSessionRevision();
+	const key = JSON.stringify([baseUrl, initialRevision, initialRefresh]);
 	let pending = refreshes.get(key);
 	if (!pending) {
-		pending = (async () => {
+		pending = withRefreshLock(async () => {
+			const currentRevision = getSessionRevision();
+			const currentRefresh = getRefreshToken();
+			const currentAccess = getAccessToken();
+			if (!currentRefresh || currentRevision !== initialRevision) return null;
+			if (
+				currentRefresh !== initialRefresh ||
+				(staleAccessToken && currentAccess && currentAccess !== staleAccessToken)
+			) {
+				return currentAccess;
+			}
 			const response = await fetcher(`${baseUrl}/auth/token/refresh/`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ refresh })
+				body: JSON.stringify({ refresh: currentRefresh })
 			});
 			const payload = await response.json().catch(() => null);
-			if (!response.ok) throw normalizeErrors(response.status, payload);
+			if (!response.ok) {
+				if (response.status === 401) {
+					const latestRevision = getSessionRevision();
+					const latestRefresh = getRefreshToken();
+					if (
+						latestRevision === currentRevision &&
+						latestRefresh &&
+						latestRefresh !== currentRefresh
+					) {
+						return getAccessToken();
+					}
+				}
+				throw normalizeErrors(response.status, payload);
+			}
 			if (
 				!payload ||
 				typeof payload.access !== 'string' ||
@@ -34,13 +72,13 @@ async function renewAccessToken(baseUrl: string, fetcher: typeof fetch): Promise
 				throw new ApiRequestError(502, 'Invalid token refresh response.');
 			}
 			return rotateSession(
-				{ access: payload.access, refresh: payload.refresh ?? refresh },
-				revision,
-				refresh
+				{ access: payload.access, refresh: payload.refresh ?? currentRefresh },
+				currentRevision,
+				currentRefresh
 			)
 				? payload.access
 				: null;
-		})().finally(() => {
+		}).finally(() => {
 			refreshes.delete(key);
 		});
 		refreshes.set(key, pending);
@@ -199,7 +237,11 @@ export async function requestJson<T>(path: string, options: ApiRequestOptions = 
 		const refreshed =
 			current !== requestToken
 				? current
-				: await renewAccessToken(baseUrl, fetcher).catch((error) => {
+				: await renewSessionAccessToken({
+						baseUrl,
+						fetcher,
+						staleAccessToken: requestToken
+					}).catch((error) => {
 						assertSameSession();
 						throw error;
 					});

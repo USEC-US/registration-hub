@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { refreshAccessToken, registerAccount, signIn } from './auth';
+import { refreshAccessToken, registerAccount, signIn, signOut } from './auth';
 import { requestJson } from './client';
 
 vi.mock('./client', () => ({ requestJson: vi.fn() }));
@@ -59,6 +59,17 @@ describe('auth api', () => {
 				password: 'strong-password',
 				turnstile_token: 'turnstile-token'
 			}
+		});
+	});
+
+	it('posts the refresh token to the logout endpoint', async () => {
+		vi.mocked(requestJson).mockResolvedValue(undefined);
+
+		await signOut('refresh-token');
+
+		expect(requestJson).toHaveBeenCalledWith('/auth/logout/', {
+			method: 'POST',
+			body: { refresh: 'refresh-token' }
 		});
 	});
 

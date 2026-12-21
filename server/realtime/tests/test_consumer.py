@@ -68,8 +68,10 @@ def run(coro_fn):
     async_to_sync(wrapper)()
 
 
-async def connect():
-    communicator = WebsocketCommunicator(application, "/api/ws/")
+async def connect(*, headers=None):
+    if headers is None:
+        headers = [(b"origin", b"http://localhost")]
+    communicator = WebsocketCommunicator(application, "/api/ws/", headers=headers)
     connected, _ = await communicator.connect()
     assert connected
     return communicator
@@ -239,3 +241,86 @@ def test_unsubscribe_stops_delivery():
         await communicator.disconnect()
 
     run(body)
+
+
+def test_rejects_missing_or_untrusted_origin():
+    async def body():
+        for headers in ([], [(b"origin", b"https://evil.example")]):
+            communicator = WebsocketCommunicator(
+                application, "/api/ws/", headers=headers
+            )
+            connected, code = await communicator.connect()
+            assert not connected
+            assert code == 4403
+
+    run(body)
+
+
+def test_oversized_frame_closes_4400():
+    async def body():
+        communicator = await connect()
+        await communicator.send_to(
+            text_data='{"type":"subscribe","pad":"' + "a" * 5000 + '"}'
+        )
+        while True:
+            output = await communicator.receive_output(timeout=3)
+            if output["type"] == "websocket.close":
+                assert output["code"] == 4400
+                return
+
+    run(body)
+
+
+def test_repeated_private_denials_close_4429(world):
+    async def body():
+        topic = f"registration:{world['registration'].pk}"
+        communicator = await connect()
+        for _ in range(5):
+            assert await subscribe(
+                communicator, topic, registration_access="cd" * 32
+            ) == {"type": "denied", "topic": topic}
+        while True:
+            output = await communicator.receive_output(timeout=3)
+            if output["type"] == "websocket.close":
+                assert output["code"] == 4429
+                return
+
+    run(body)
+
+
+def test_expired_jwt_notifies_client_and_stops_private_changes(world):
+    async def body():
+        topic = f"registration:{world['registration'].pk}"
+        token = await database_sync_to_async(
+            lambda: AccessToken.for_user(world["owner"])
+        )()
+        token.set_exp(lifetime=timedelta(seconds=1))
+        communicator = await connect()
+        assert (await subscribe(communicator, topic, access_token=str(token)))[
+            "type"
+        ] == "subscribed"
+        await asyncio.sleep(1.2)
+        await get_channel_layer().group_send(
+            group_name(topic),
+            {"type": "realtime.changed", "topic": topic},
+        )
+        while (msg := await communicator.receive_json_from(timeout=2))[
+            "type"
+        ] == "resync":
+            pass
+        assert msg == {"type": "expired", "topic": topic}
+        await get_channel_layer().group_send(
+            group_name(topic),
+            {"type": "realtime.changed", "topic": topic},
+        )
+        await assert_no_change(communicator)
+        await communicator.disconnect()
+
+    run(body)
+
+
+def test_announce_rejects_reserved_payload_keys():
+    from realtime.announce import announce
+
+    with pytest.raises(ValueError, match="Reserved realtime payload field"):
+        announce("division:1", type=1)

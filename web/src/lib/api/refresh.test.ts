@@ -201,4 +201,71 @@ describe('automatic token refresh', () => {
 		).rejects.toMatchObject({ status: 409 });
 		expect(getAccessToken()).toBeNull();
 	});
+
+	it('serializes single-use refresh rotation across tabs with navigator.locks', async () => {
+		let queue = Promise.resolve();
+		vi.stubGlobal('navigator', {
+			locks: {
+				request: <T>(_name: string, callback: () => Promise<T>): Promise<T> => {
+					const run = queue.then(callback, callback);
+					queue = run.then(
+						() => undefined,
+						() => undefined
+					);
+					return run;
+				}
+			}
+		});
+		let activeRefresh = 'refresh';
+		let refreshCalls = 0;
+		const makeFetcher = (): typeof fetch => async (url, init) => {
+			if (String(url).endsWith('/auth/token/refresh/')) {
+				refreshCalls += 1;
+				const body = JSON.parse(String(init?.body ?? '{}'));
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				if (body.refresh !== activeRefresh) return json({ detail: 'Blacklisted' }, 401);
+				activeRefresh = 'refresh-2';
+				return json({ access: 'fresh-2', refresh: 'refresh-2' });
+			}
+			const auth = new Headers(init?.headers).get('authorization');
+			return auth === 'Bearer fresh-2' ? json({ ok: true }) : json({}, 401);
+		};
+
+		vi.resetModules();
+		const tabB = await import('./client');
+		const [resA, resB] = await Promise.all([
+			requestJson('/private/', { baseUrl, fetcher: makeFetcher(), accessToken: 'expired' }),
+			tabB.requestJson('/private/', { baseUrl, fetcher: makeFetcher(), accessToken: 'expired' })
+		]);
+
+		expect(resA).toEqual({ ok: true });
+		expect(resB).toEqual({ ok: true });
+		expect(refreshCalls).toBe(1);
+		expect(getAccessToken()).toBe('fresh-2');
+		vi.unstubAllGlobals();
+	});
+
+	it('recovers when another tab rotates the single-use refresh token without navigator.locks', async () => {
+		vi.stubGlobal('navigator', {});
+		const otherSession = await import('#lib/auth/session.ts');
+		const fetcher: typeof fetch = async (url, init) => {
+			if (String(url).endsWith('/auth/token/refresh/')) {
+				// Simulate Tab A completing rotation before Tab B's blacklisted 401 returns.
+				otherSession.rotateSession(
+					{ access: 'fresh-from-tab-a', refresh: 'refresh-from-tab-a' },
+					otherSession.getSessionRevision(),
+					'refresh'
+				);
+				return json({ detail: 'Token is blacklisted' }, 401);
+			}
+			const auth = new Headers(init?.headers).get('authorization');
+			return auth === 'Bearer fresh-from-tab-a' ? json({ ok: true }) : json({}, 401);
+		};
+
+		await expect(
+			requestJson('/private/', { baseUrl, fetcher, accessToken: 'expired' })
+		).resolves.toEqual({ ok: true });
+		expect(getAccessToken()).toBe('fresh-from-tab-a');
+		vi.unstubAllGlobals();
+	});
 });

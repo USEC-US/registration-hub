@@ -87,6 +87,8 @@
 	}
 
 	async function refreshRegistration(): Promise<void> {
+		const currentToken = getAccessToken();
+		if (currentToken) accessToken = currentToken;
 		if (!accessToken) return;
 		try {
 			registration = await getRegistration(accessToken, Number(page.params.id));

@@ -61,7 +61,7 @@ def _record_change(
 ) -> ChangeSet:
     competition.revision += 1
     competition.save(update_fields=("revision", "updated_at"))
-    if _is_publicly_visible(competition):
+    if _is_publicly_visible(competition) and public_data:
         announce(
             f"division:{competition.tournament_game_id}", revision=competition.revision
         )

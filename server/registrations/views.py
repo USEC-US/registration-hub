@@ -82,7 +82,34 @@ class PaymentProofView(PrivateResponseMixin, APIView):
         )
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "default-src 'none'; sandbox"
         return response
+
+
+class UserRegistrationSubmitThrottle(SimpleRateThrottle):
+    scope = "registration-submit-user"
+    rate = "30/hour"
+
+    def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": f"user:{request.user.pk}",
+        }
+
+
+class GuestRegistrationSubmitThrottle(SimpleRateThrottle):
+    scope = "registration-submit-guest"
+    rate = "120/hour"
+
+    def get_cache_key(self, request, view):
+        if request.user and request.user.is_authenticated:
+            return None
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
 
 
 def _as_drf_validation_error(error: DjangoValidationError) -> DRFValidationError:
@@ -122,7 +149,14 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
         ],
     )
     @action(
-        detail=False, methods=["post"], url_path="submit", permission_classes=[AllowAny]
+        detail=False,
+        methods=["post"],
+        url_path="submit",
+        permission_classes=[AllowAny],
+        throttle_classes=[
+            UserRegistrationSubmitThrottle,
+            GuestRegistrationSubmitThrottle,
+        ],
     )
     def submit(self, request):
         payload = request.data
@@ -142,10 +176,16 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
                 ) from error
             proof_file = request.FILES.get("proof_file")
             reference = request.data.get("reference", "")
-            if len(reference) > 128:
+            if not isinstance(reference, str) or len(reference) > 128:
                 raise DRFValidationError(
                     {"reference": "Maximum length is 128 characters."}
                 )
+        token = payload.get("turnstile_token", "") if hasattr(payload, "get") else ""
+        require_turnstile(
+            request,
+            token=token if isinstance(token, str) else "",
+            expected_action="registration-submit",
+        )
         actor = request.user if request.user.is_authenticated else None
         credential = request.headers.get("X-Registration-Access")
         digest = None
@@ -170,11 +210,6 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
                 raise DRFValidationError(
                     {"payload": "Provide valid registration data."}
                 ) from error
-            require_turnstile(
-                request,
-                token=payload.get("turnstile_token", ""),
-                expected_action="registration-submit",
-            )
             replay = replay_registration(
                 credential_hash=credential_hash,
                 request_digest=digest,
@@ -189,12 +224,6 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
                 )
         serializer = RegistrationSubmissionSerializer(data=payload)
         serializer.is_valid(raise_exception=True)
-        if credential is None:
-            require_turnstile(
-                request,
-                token=serializer.validated_data.get("turnstile_token", ""),
-                expected_action="registration-submit",
-            )
         try:
             registration = submit_registration(
                 submitted_by=actor,
@@ -292,13 +321,19 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
     )
     def payment_attempts(self, request, pk=None):
         registration = self.get_object()
-        serializer = PaymentAttemptSubmissionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        token = (
+            request.data.get("turnstile_token", "")
+            if hasattr(request.data, "get")
+            else ""
+        )
         require_turnstile(
             request,
-            token=serializer.validated_data.pop("turnstile_token", ""),
+            token=token if isinstance(token, str) else "",
             expected_action="payment-proof-submit",
         )
+        serializer = PaymentAttemptSubmissionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.validated_data.pop("turnstile_token", None)
         try:
             payment_attempt = submit_payment_attempt(
                 actor=request.user,

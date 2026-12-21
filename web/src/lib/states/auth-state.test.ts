@@ -10,9 +10,11 @@ const dependencies = vi.hoisted(() => ({
 	refreshToken: null as string | null,
 	getCurrentUser: vi.fn(),
 	requestSignIn: vi.fn(),
+	requestSignOut: vi.fn(),
 	refreshAccessToken: vi.fn(),
 	saveSession: vi.fn(),
 	clearSession: vi.fn(),
+	clearRegistrationBrowserData: vi.fn(),
 	replaceInternalLocation: vi.fn()
 }));
 
@@ -20,6 +22,7 @@ vi.mock('$app/env', () => ({ browser: true }));
 vi.mock('#lib/api/auth.ts', () => ({
 	getCurrentUser: dependencies.getCurrentUser,
 	signIn: dependencies.requestSignIn,
+	signOut: dependencies.requestSignOut,
 	refreshAccessToken: dependencies.refreshAccessToken
 }));
 vi.mock('#lib/auth/session.ts', () => ({
@@ -35,6 +38,9 @@ vi.mock('#lib/auth/session.ts', () => ({
 		dependencies.clearSession();
 		dependencies.accessToken = null;
 		dependencies.refreshToken = null;
+	},
+	clearRegistrationBrowserData: () => {
+		dependencies.clearRegistrationBrowserData();
 	}
 }));
 vi.mock('#lib/auth/navigation.ts', () => ({
@@ -86,9 +92,11 @@ beforeEach(() => {
 	dependencies.refreshToken = null;
 	dependencies.getCurrentUser.mockReset();
 	dependencies.requestSignIn.mockReset();
+	dependencies.requestSignOut.mockReset().mockResolvedValue(undefined);
 	dependencies.refreshAccessToken.mockReset();
 	dependencies.saveSession.mockClear();
 	dependencies.clearSession.mockClear();
+	dependencies.clearRegistrationBrowserData.mockClear();
 	dependencies.replaceInternalLocation.mockClear();
 	vi.stubGlobal('window', {
 		location: {
@@ -108,6 +116,7 @@ describe('AuthState', () => {
 		expect(authState.status).toBe('signed-out');
 		expect(authState.currentUser).toBeNull();
 		expect(dependencies.getCurrentUser).not.toHaveBeenCalled();
+		expect(dependencies.clearRegistrationBrowserData).not.toHaveBeenCalled();
 	});
 
 	it('hydrates the current user from the persisted access token', async () => {
@@ -381,6 +390,24 @@ describe('AuthState', () => {
 		});
 	});
 
+	it('persists a rotated refresh token when the server returns one', async () => {
+		dependencies.accessToken = 'expired-access-token';
+		dependencies.refreshToken = 'refresh-token';
+		dependencies.refreshAccessToken.mockResolvedValue({
+			access: 'fresh-access-token',
+			refresh: 'rotated-refresh-token'
+		});
+		dependencies.getCurrentUser.mockResolvedValue(currentUser);
+		const authState = new AuthState();
+
+		await expect(authState.refreshSession()).resolves.toBe('fresh-access-token');
+
+		expect(dependencies.saveSession).toHaveBeenCalledWith({
+			access: 'fresh-access-token',
+			refresh: 'rotated-refresh-token'
+		});
+	});
+
 	it('hydrates the refreshed session when refresh replaces an in-flight initialization', async () => {
 		dependencies.accessToken = 'expired-access-token';
 		dependencies.refreshToken = 'refresh-token';
@@ -532,20 +559,23 @@ describe('AuthState', () => {
 		expect(authState.status).toBe('signed-in');
 	});
 
-	it('clears storage and user state when signing out', () => {
+	it('clears storage, revokes the refresh token, and resets user state when signing out', () => {
 		dependencies.accessToken = 'access-token';
+		dependencies.refreshToken = 'refresh-token';
 		const authState = new AuthState();
 		const snapshot = authState.requireSessionSnapshot();
 		authState.updateCurrentUser(snapshot!, currentUser);
 
 		authState.signOut();
 
+		expect(dependencies.requestSignOut).toHaveBeenCalledWith('refresh-token');
 		expect(dependencies.clearSession).toHaveBeenCalledOnce();
+		expect(dependencies.clearRegistrationBrowserData).not.toHaveBeenCalled();
 		expect(authState.status).toBe('signed-out');
 		expect(authState.currentUser).toBeNull();
 	});
 
-	it('clears the session and redirects on explicit sign-out', () => {
+	it('clears the session, purges registration data, and redirects on explicit sign-out', () => {
 		const state = new AuthState();
 		saveSession(tokens);
 
@@ -553,6 +583,7 @@ describe('AuthState', () => {
 
 		expect(getAccessToken()).toBeNull();
 		expect(getRefreshToken()).toBeNull();
+		expect(dependencies.clearRegistrationBrowserData).toHaveBeenCalledOnce();
 		expect(replaceInternalLocation).toHaveBeenCalledWith('/signed-out');
 		expect(state.status).toBe('signed-out');
 		expect(state.currentUser).toBeNull();

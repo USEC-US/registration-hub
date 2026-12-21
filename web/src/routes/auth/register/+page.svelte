@@ -7,6 +7,7 @@
 	import { registerAccount, signIn } from '#lib/api/auth.ts';
 	import type { InstitutionChoice } from '#lib/api/types.ts';
 	import { saveSession } from '#lib/auth/session.ts';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
 	import Field from '#lib/components/forms/Field.svelte';
 	import InstitutionCombobox from '#lib/components/forms/InstitutionCombobox.svelte';
@@ -56,6 +57,7 @@
 			signInTurnstileWidget?.reset();
 			const tokens = await request;
 			saveSession(tokens);
+			void authState.initialize();
 			const destination = resolve(returnTo);
 			// `goto` rejects for paths outside the app's routes; load those as full pages.
 			if (await match(destination)) await goto(destination);

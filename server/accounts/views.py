@@ -1,9 +1,17 @@
+from django.contrib.auth import get_user_model
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework.throttling import SimpleRateThrottle
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.views import (
+    TokenBlacklistView,
+    TokenObtainPairView,
+    TokenRefreshView,
+)
 
+from config.http import PrivateResponseMixin
 from config.turnstile import require_turnstile
 
 from .models import Institution
@@ -14,9 +22,50 @@ from .serializers import (
 )
 
 
+class _ScopedIpThrottle(SimpleRateThrottle):
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
+
+
+class InstitutionSearchThrottle(_ScopedIpThrottle):
+    scope = "institution-search"
+    rate = "120/minute"
+
+
+class AccountRegistrationThrottle(_ScopedIpThrottle):
+    scope = "account-register"
+    rate = "120/hour"
+
+
+class AuthTokenThrottle(_ScopedIpThrottle):
+    scope = "auth-token"
+    rate = "120/minute"
+
+
+class AuthRefreshThrottle(_ScopedIpThrottle):
+    scope = "auth-refresh"
+    rate = "60/minute"
+
+
+class AuthLogoutThrottle(_ScopedIpThrottle):
+    scope = "auth-logout"
+    rate = "60/minute"
+
+
+def _extract_turnstile_token(data) -> str:
+    if not hasattr(data, "get"):
+        return ""
+    token = data.get("turnstile_token", "")
+    return token if isinstance(token, str) else ""
+
+
 class InstitutionSearchView(generics.ListAPIView):
     serializer_class = InstitutionSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [InstitutionSearchThrottle]
 
     def get_queryset(self):
         query = self.request.query_params.get("q", "").strip()
@@ -39,30 +88,49 @@ class InstitutionSearchView(generics.ListAPIView):
         )
 
 
-class AccountRegistrationView(generics.CreateAPIView):
+class AccountRegistrationView(PrivateResponseMixin, generics.CreateAPIView):
     serializer_class = AccountRegistrationSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [AccountRegistrationThrottle]
 
-    def perform_create(self, serializer):
+    def create(self, request, *args, **kwargs):
+        # Verify Turnstile before serializer validation so uniqueness checks cannot
+        # be used for zero-CAPTCHA email enumeration.
         require_turnstile(
-            self.request,
-            token=serializer.validated_data.get("turnstile_token", ""),
+            request,
+            token=_extract_turnstile_token(request.data),
             expected_action="account-register",
         )
-        serializer.save()
+        return super().create(request, *args, **kwargs)
 
 
-class TurnstileProtectedTokenObtainPairView(TokenObtainPairView):
+class TurnstileProtectedTokenObtainPairView(PrivateResponseMixin, TokenObtainPairView):
+    throttle_classes = [AuthTokenThrottle]
+
     def post(self, request, *args, **kwargs):
         require_turnstile(
             request,
-            token=request.data.get("turnstile_token", ""),
+            token=_extract_turnstile_token(request.data),
             expected_action="sign-in",
         )
         return super().post(request, *args, **kwargs)
 
 
-class CurrentUserView(generics.RetrieveUpdateAPIView):
+class PrivateTokenRefreshView(PrivateResponseMixin, TokenRefreshView):
+    throttle_classes = [AuthRefreshThrottle]
+
+    def post(self, request, *args, **kwargs):
+        try:
+            return super().post(request, *args, **kwargs)
+        except get_user_model().DoesNotExist as error:
+            raise InvalidToken("Token user no longer exists.") from error
+
+
+class AccountLogoutView(PrivateResponseMixin, TokenBlacklistView):
+    throttle_classes = [AuthLogoutThrottle]
+
+
+class CurrentUserView(PrivateResponseMixin, generics.RetrieveUpdateAPIView):
     serializer_class = CurrentUserSerializer
     permission_classes = [IsAuthenticated]
 

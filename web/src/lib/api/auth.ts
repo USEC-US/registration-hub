@@ -21,7 +21,17 @@ export function signIn(email: string, password: string, turnstileToken: string) 
 }
 
 export function refreshAccessToken(refresh: string) {
-	return requestJson<Pick<TokenPair, 'access'>>('/auth/token/refresh/', {
+	return requestJson<Pick<TokenPair, 'access'> & Partial<Pick<TokenPair, 'refresh'>>>(
+		'/auth/token/refresh/',
+		{
+			method: 'POST',
+			body: { refresh }
+		}
+	);
+}
+
+export function signOut(refresh: string) {
+	return requestJson<void>('/auth/logout/', {
 		method: 'POST',
 		body: { refresh }
 	});

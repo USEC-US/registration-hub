@@ -14,6 +14,7 @@ class IsRegistrationSubmitter(BasePermission):
 
 def _authorize_registration(registration_id, *, credential, user):
     """A supplied credential must succeed; it never falls through to JWT authority."""
+    from django.core.exceptions import ValidationError as DjangoValidationError
     from django.http import Http404
     from rest_framework.exceptions import ValidationError
 
@@ -25,9 +26,15 @@ def _authorize_registration(registration_id, *, credential, user):
             access = resolve_registration_access(
                 credential, registration_id=registration_id
             )
-        except ValidationError as error:  # malformed credential
+        except (DjangoValidationError, ValidationError) as error:
             raise Http404("Saved registration not found.") from error
-        return access.registration, access
+        registration = access.registration
+        if (
+            registration.submitted_by_id is not None
+            and not registration.submitted_by.is_active
+        ):
+            raise Http404("Saved registration not found.")
+        return registration, access
     if user is not None and user.is_authenticated and user.pk is not None:
         try:
             return Registration.objects.get(

@@ -1,4 +1,4 @@
-import { getDefaultApiBaseUrl } from '#lib/api/client.ts';
+import { ApiRequestError, getDefaultApiBaseUrl, renewSessionAccessToken } from '#lib/api/client.ts';
 import type { RegistrationAccessOptions } from '#lib/api/registrations.ts';
 
 export type RealtimeAuth = RegistrationAccessOptions;
@@ -12,6 +12,7 @@ type Subscription = {
 	onEvent: (event: RealtimeEvent) => void;
 	auth?: () => RealtimeAuth | null;
 	awaitingReply: boolean;
+	renewTimer?: ReturnType<typeof setTimeout>;
 };
 
 const MIN_BACKOFF_MS = 1000;
@@ -49,6 +50,42 @@ function sendSubscribe(subscription: Subscription) {
 	);
 }
 
+function clearRenewTimer(subscription: Subscription) {
+	if (subscription.renewTimer !== undefined) {
+		clearTimeout(subscription.renewTimer);
+		subscription.renewTimer = undefined;
+	}
+}
+
+function renewAndResubscribe(subscription: Subscription, attempt = 0) {
+	clearRenewTimer(subscription);
+	if (!subscription.auth || !subscriptions.has(subscription)) return;
+	const previous = subscription.auth();
+	if (!previous?.accessToken) return;
+	void renewSessionAccessToken({ staleAccessToken: previous.accessToken })
+		.then((fresh) => {
+			if (!fresh || !subscriptions.has(subscription)) return;
+			if (socket?.readyState === WebSocket.OPEN) sendSubscribe(subscription);
+		})
+		.catch((error: unknown) => {
+			if (!subscriptions.has(subscription)) return;
+			emit([subscription], { type: 'resync' });
+			if (error instanceof ApiRequestError && error.status === 401) return;
+			const delay = Math.min(MIN_BACKOFF_MS * 2 ** attempt, MAX_BACKOFF_MS);
+			subscription.renewTimer = setTimeout(() => {
+				subscription.renewTimer = undefined;
+				if (socket?.readyState === WebSocket.OPEN) renewAndResubscribe(subscription, attempt + 1);
+			}, delay);
+		});
+}
+
+function handleExpired(matching: Subscription[]) {
+	emit(matching, { type: 'status', live: false });
+	for (const subscription of matching) {
+		renewAndResubscribe(subscription);
+	}
+}
+
 function handleMessage(data: unknown) {
 	let message: unknown;
 	try {
@@ -67,6 +104,8 @@ function handleMessage(data: unknown) {
 			topic,
 			...(typeof revision === 'number' && { revision })
 		});
+	} else if (type === 'expired' && typeof topic === 'string') {
+		handleExpired(matching);
 	} else if (type === 'subscribed' || type === 'denied') {
 		const waiting = matching.filter((subscription) => subscription.awaitingReply);
 		for (const subscription of waiting) subscription.awaitingReply = false;
@@ -81,7 +120,10 @@ function handleMessage(data: unknown) {
 }
 
 function connectionLost() {
-	for (const subscription of subscriptions) subscription.awaitingReply = false;
+	for (const subscription of subscriptions) {
+		subscription.awaitingReply = false;
+		clearRenewTimer(subscription);
+	}
 	emit(subscriptions, { type: 'status', live: false });
 	if (subscriptions.size === 0) return;
 	const delay = Math.min(MIN_BACKOFF_MS * 2 ** failures, MAX_BACKOFF_MS);
@@ -120,6 +162,7 @@ export function subscribe(
 	else if (socket?.readyState === WebSocket.OPEN) sendSubscribe(subscription);
 
 	return () => {
+		clearRenewTimer(subscription);
 		if (!subscriptions.delete(subscription)) return;
 		const topicStillWatched = [...subscriptions].some((other) => other.topic === topic);
 		if (subscriptions.size === 0) {

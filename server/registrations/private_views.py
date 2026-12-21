@@ -1,6 +1,7 @@
 """Saved guest access and owner JWT routes. Credentials never authorize listing."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import Http404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
@@ -8,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from config.http import PrivateResponseMixin
 from config.turnstile import require_turnstile
 
 from .access import resolve_registration_access
@@ -18,13 +20,6 @@ from .serializers import (
     RegistrationPaymentSessionSerializer,
 )
 from .services import submit_payment_attempt
-
-
-class PrivateResponseMixin:
-    def finalize_response(self, request, response, *args, **kwargs):
-        response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
-        return response
 
 
 class PrivateRegistrationThrottle(SimpleRateThrottle):
@@ -68,10 +63,19 @@ class PrivateRegistrationView(PrivateResponseMixin, APIView):
 class RegistrationResumeView(PrivateRegistrationView):
     @extend_schema(request=None, responses=RegistrationPaymentSessionSerializer)
     def post(self, request):
-        access = resolve_registration_access(
-            request.headers.get("X-Registration-Access")
-        )
-        return Response(build_payment_session(access.registration))
+        try:
+            access = resolve_registration_access(
+                request.headers.get("X-Registration-Access")
+            )
+        except DjangoValidationError as error:
+            raise Http404("Saved registration not found.") from error
+        registration = access.registration
+        if (
+            registration.submitted_by_id is not None
+            and not registration.submitted_by.is_active
+        ):
+            raise Http404("Saved registration not found.")
+        return Response(build_payment_session(registration))
 
 
 class RegistrationPaymentSessionView(PrivateRegistrationView):
@@ -90,13 +94,19 @@ class RegistrationPaymentProofView(PrivateRegistrationView):
     )
     def post(self, request, pk):
         registration, access = resolve_private_registration(request, pk)
-        serializer = PrivatePaymentProofSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        token = (
+            request.data.get("turnstile_token", "")
+            if hasattr(request.data, "get")
+            else ""
+        )
         require_turnstile(
             request,
-            token=serializer.validated_data.pop("turnstile_token", ""),
+            token=token if isinstance(token, str) else "",
             expected_action="payment-proof-submit",
         )
+        serializer = PrivatePaymentProofSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.validated_data.pop("turnstile_token", None)
         submit_payment_attempt(
             actor=request.user,
             registration_id=registration.pk,

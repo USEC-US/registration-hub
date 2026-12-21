@@ -76,3 +76,25 @@ it('preserves credentials when the refresh service is unavailable', async () => 
 	expect(auth.status).toBe('unavailable');
 	expect(getAccessToken()).toBe('expired');
 });
+
+it('signs out after one refresh instead of looping when /account/me/ keeps returning 401', async () => {
+	let refreshes = 0;
+	let profileCalls = 0;
+	vi.stubGlobal('fetch', async (url: string) => {
+		if (url.endsWith('/auth/token/refresh/')) {
+			refreshes += 1;
+			return json({ access: `fresh-${refreshes}`, refresh: `refresh-${refreshes}` });
+		}
+		if (url.endsWith('/account/me/')) {
+			profileCalls += 1;
+			return json({ detail: "The user's password has been changed." }, 401);
+		}
+		return json({}, 200);
+	});
+	const auth = new AuthState();
+	await expect(auth.initialize()).resolves.toBeNull();
+	expect(refreshes).toBe(1);
+	expect(profileCalls).toBe(2);
+	expect(auth.status).toBe('signed-out');
+	expect(getAccessToken()).toBeNull();
+});

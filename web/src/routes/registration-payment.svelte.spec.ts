@@ -490,7 +490,7 @@ it('expired payment has no actionable QR and copies still-valid schools into a f
 		can_retry_registration: true,
 		instructions: null,
 		institution_labels: { '1': 'Current school' },
-		saved_submission: { ...privateSession.saved_submission, members: [member] }
+		saved_submission: { ...privateSession.saved_submission!, members: [member] }
 	};
 	await render(PaymentPanel, {
 		session: expired,
@@ -507,7 +507,7 @@ it('expired payment has no actionable QR and copies still-valid schools into a f
 	const draft = JSON.parse(localStorage.getItem('usec-registration-draft:v1:10')!);
 	expect(draft.fields.members[0].institution_id).toBe(12);
 	expect(draft.institutionLabels['1']).toBe('Current school');
-	expect(expired.saved_submission.members[0].institution_id).toBe(12);
+	expect(expired.saved_submission!.members[0].institution_id).toBe(12);
 });
 
 function savedPayment(id: number, key: string) {
