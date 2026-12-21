@@ -20,8 +20,6 @@ _DESCRIPTION_ALLOWED_TAGS = {
     "del",
     "div",
     "em",
-    "figcaption",
-    "figure",
     "h1",
     "h2",
     "h3",
