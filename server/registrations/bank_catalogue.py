@@ -82,8 +82,10 @@ def parse_bank_catalogue(payload):
             bank.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as error:
             raise BankCatalogueError(f"Bank row {index} is invalid: {error}") from error
+        # A provider's products can share a BIN (BaoKim and its ViCasso wallet).
+        # Transfers route by BIN, so the first row stands for all of them.
         if bank.bin in seen:
-            raise BankCatalogueError(f"Duplicate bank BIN: {bank.bin}.")
+            continue
         seen.add(bank.bin)
         banks.append(bank)
     return banks

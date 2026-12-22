@@ -75,7 +75,6 @@ class BankCatalogueTests(TestCase):
             "not json",
             json.dumps({"code": "99", "data": [bank_row()]}),
             json.dumps({"code": "00", "data": []}),
-            payload(bank_row(), bank_row()),
             payload(bank_row(bin="097041"), bank_row(bin="invalid")),
             payload(bank_row(bin=970415)),
             payload(bank_row(shortName="")),
@@ -91,6 +90,14 @@ class BankCatalogueTests(TestCase):
         sync_bank_catalogue(payload(bank_row(lookupSupported=None)))
 
         self.assertFalse(Bank.objects.get().lookup_supported)
+
+    def test_products_sharing_a_bin_keep_the_first_row(self):
+        result = sync_bank_catalogue(
+            payload(bank_row(), bank_row(shortName="Wallet", code="WALLET"))
+        )
+
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(Bank.objects.get().short_name, "VietinBank")
 
     def test_dry_run_does_not_write(self):
         self.assertEqual(sync_bank_catalogue(payload(), dry_run=True)["created"], 1)

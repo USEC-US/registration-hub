@@ -49,7 +49,8 @@ uv run python manage.py sync_banks --file /path/to/banks.json
 ```
 
 The complete response is validated before an atomic update keyed by BIN. Empty,
-malformed, duplicate-BIN, and failed responses leave the last saved list intact.
+malformed, and failed responses leave the last saved list intact. When several rows
+share a BIN, the first is kept, because transfers route by BIN.
 Network requests have a 15-second timeout and a 1 MiB response limit. BINs are
 stored as text. Banks absent from a successful response become inactive and can
 be reactivated by a later refresh; they are never deleted.
