@@ -1,6 +1,25 @@
 #!/bin/sh
 set -eu
 
+# Periodic jobs for the api container. A failed job is logged and retried at its
+# next turn. On TERM the running job finishes first, then the loop exits.
+run_scheduler() {
+    trap 'exit 0' TERM
+    next_bank_sync=0
+    while true; do
+        /app/server/.venv/bin/python manage.py expire_unpaid_registrations \
+            || echo "Scheduler: expire_unpaid_registrations failed." >&2
+        if [ "$(date +%s)" -ge "${next_bank_sync}" ]; then
+            next_bank_sync=$(($(date +%s) + 86400))
+            /app/server/.venv/bin/python manage.py sync_banks \
+                || echo "Scheduler: sync_banks failed; retrying in 24h." >&2
+        fi
+        # Backgrounded because a trap only interrupts `wait`, not a foreground sleep.
+        sleep 60 &
+        wait "$!"
+    done
+}
+
 case "${1:-web}" in
     web)
         shift || true
@@ -21,12 +40,12 @@ case "${1:-web}" in
         : "${PORT:=8000}"
         : "${FORWARDED_ALLOW_IPS:=127.0.0.1}"
         : "${UVICORN_WS_MAX_SIZE:=4096}"
+        : "${ENABLE_SCHEDULER:=true}"
 
         echo "Running migrations..."
         /app/server/.venv/bin/python manage.py migrate --noinput
 
-        echo "Starting API server..."
-        exec /app/server/.venv/bin/uvicorn \
+        set -- /app/server/.venv/bin/uvicorn \
             config.asgi:application \
             --host "${HOST}" \
             --port "${PORT}" \
@@ -34,6 +53,34 @@ case "${1:-web}" in
             --forwarded-allow-ips "${FORWARDED_ALLOW_IPS}" \
             --ws-max-size "${UVICORN_WS_MAX_SIZE}" \
             "$@"
+
+        case "${ENABLE_SCHEDULER}" in
+            true | True | 1) ;;
+            *)
+                echo "Starting API server (scheduler disabled)..."
+                exec "$@"
+                ;;
+        esac
+
+        echo "Starting API server and scheduler..."
+        "$@" &
+        server=$!
+        run_scheduler &
+        scheduler=$!
+        trap 'kill -TERM "${server}" "${scheduler}" 2>/dev/null || true' TERM INT
+
+        # The container lives and dies with Uvicorn. A trapped signal interrupts
+        # `wait`, so wait again until Uvicorn has really shut down.
+        status=0
+        wait "${server}" || status=$?
+        while kill -0 "${server}" 2>/dev/null; do
+            status=0
+            wait "${server}" || status=$?
+        done
+
+        kill -TERM "${scheduler}" 2>/dev/null || true
+        wait "${scheduler}" || true
+        exit "${status}"
         ;;
 
     manage)
