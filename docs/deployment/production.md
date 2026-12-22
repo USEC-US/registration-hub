@@ -61,7 +61,8 @@ The `api` container runs these itself:
 | `expire_unpaid_registrations` | every 60 seconds |
 | `sync_banks` | at start, then every 24 hours |
 
-A failed job is logged as `Scheduler: ... failed` and runs again at its next turn.
+A failed job is logged as `Scheduler: ... failed`. Expiry runs again a minute later,
+bank sync an hour later. Expiry logs nothing when no registration was due.
 Set `ENABLE_SCHEDULER=false` to turn both off. If Uvicorn dies, the container exits
 and Docker restarts it.
 

@@ -1,22 +1,30 @@
 #!/bin/sh
 set -eu
 
-# Periodic jobs for the api container. A failed job is logged and retried at its
-# next turn. On TERM the running job finishes first, then the loop exits.
+# Periodic jobs for the api container. A failed job is logged and retried: expiry at
+# its next turn, bank sync after an hour. On TERM the running job finishes first,
+# then the loop exits.
 run_scheduler() {
     trap 'exit 0' TERM
     next_bank_sync=0
     while true; do
-        /app/server/.venv/bin/python manage.py expire_unpaid_registrations \
-            || echo "Scheduler: expire_unpaid_registrations failed." >&2
+        if expired=$(/app/server/.venv/bin/python manage.py expire_unpaid_registrations); then
+            # Runs every minute, so stay quiet when there was nothing to do.
+            [ "${expired}" = "Expired 0 registration(s)." ] || echo "${expired}"
+        else
+            echo "Scheduler: expire_unpaid_registrations failed." >&2
+        fi
         if [ "$(date +%s)" -ge "${next_bank_sync}" ]; then
-            next_bank_sync=$(($(date +%s) + 86400))
-            /app/server/.venv/bin/python manage.py sync_banks \
-                || echo "Scheduler: sync_banks failed; retrying in 24h." >&2
+            if /app/server/.venv/bin/python manage.py sync_banks; then
+                next_bank_sync=$(($(date +%s) + 86400))
+            else
+                echo "Scheduler: sync_banks failed; retrying in 1h." >&2
+                next_bank_sync=$(($(date +%s) + 3600))
+            fi
         fi
         # Backgrounded because a trap only interrupts `wait`, not a foreground sleep.
         sleep 60 &
-        wait "$!"
+        wait "$!" || true
     done
 }
 
