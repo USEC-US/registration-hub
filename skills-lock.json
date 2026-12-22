@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "sepay": {
+      "commit": "08ad04c6482b876e67dca83799c5baad96b5d100",
+      "computedHash": "0df775a2a73b15f275a58d08c7f8eafdadd34ea11a9f0ac92c2818434cdac9c2",
+      "skillPath": "skills/sepay/SKILL.md",
+      "source": "sepayvn/sepay-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
