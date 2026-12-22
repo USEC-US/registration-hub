@@ -180,10 +180,10 @@ test('guest manager registers main players and a substitute representative', asy
 	await organizerLogin(page);
 	await page.goto(`${api}/admin/registrations/registration/${receipt.id}/change/`);
 	await expect(adminField(page, 'Manager name snapshot')).toHaveText('Journey Manager');
-	await expect(page.locator('td.field-first_name_snapshot').first()).toHaveText('Player 3');
-	await expect(page.locator('td.field-last_name_snapshot').first()).toHaveText('Example');
-	await expect(page.locator('td.field-student_id_snapshot').first()).toHaveText('0003');
-	await expect(page.locator('td.field-date_of_birth_snapshot').first()).toContainText('2005');
+	const captain = page.getByRole('listitem').filter({ hasText: 'Managed#THREE' });
+	await expect(captain).toContainText('Example Player 3');
+	await expect(captain).toContainText('01/01/2005');
+	await expect(captain).toContainText('ID 0003');
 	await expect(adminField(page, 'Contact phone snapshot')).toHaveText('+84901234567');
 });
 
