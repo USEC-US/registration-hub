@@ -46,6 +46,7 @@
 		onupdated: (session: RegistrationPaymentSession) => void;
 	} = $props();
 	let busy = $state(false),
+		uploading = $state(false),
 		errors = $state<string[]>([]),
 		copyStatus = $state(''),
 		file = $state<File | undefined>(),
@@ -195,7 +196,7 @@
 			errors = [m.turnstile_required()];
 			return;
 		}
-		busy = true;
+		busy = uploading = true;
 		try {
 			const form = new FormData();
 			form.append('proof_file', file);
@@ -211,7 +212,7 @@
 			const result = formErrorsFrom(cause, m.registration_submit_failed());
 			errors = [...result.formErrors, ...Object.values(result.fieldErrors).flat()];
 		} finally {
-			busy = false;
+			busy = uploading = false;
 		}
 	}
 	async function retry() {
@@ -514,10 +515,11 @@
 						<p class="text-sm text-muted-foreground">{m.payment_attempt_intro()}</p>
 					</div>
 					<form onsubmit={upload} class="flex flex-col gap-4">
-						<PaymentProofField required disabled={busy} bind:file bind:selectionError />
+						<!-- Not `busy`: a disabled field silently drops a file picked during a refresh. -->
+						<PaymentProofField required disabled={uploading} bind:file bind:selectionError />
 						<TurnstileWidget action="payment-proof-submit" bind:this={widget} bind:token />
 						<Button type="submit" disabled={busy || Boolean(selectionError)}>
-							{busy ? m.payment_uploading() : m.action_upload_payment_proof()}
+							{uploading ? m.payment_uploading() : m.action_upload_payment_proof()}
 						</Button>
 					</form>
 				</section>

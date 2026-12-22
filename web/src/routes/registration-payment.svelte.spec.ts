@@ -399,6 +399,27 @@ it('uploads validated proof with a fresh challenge and displays the returned pro
 	expect(form.get('proof_file')).toBeInstanceOf(File);
 	expect(turnstileDependencies.reset).toHaveBeenCalled();
 });
+it('keeps a proof picked while a background refresh is running', async () => {
+	let finishRefresh!: (session: RegistrationPaymentSession) => void;
+	vi.mocked(getPaymentSession).mockReturnValueOnce(
+		new Promise((resolve) => (finishRefresh = resolve))
+	);
+	await render(PaymentPanel, {
+		session: privateSession,
+		authority: { credential: 'ab'.repeat(32) },
+		onupdated: vi.fn()
+	});
+	// Returning from a phone's file picker makes the page visible again, which refreshes.
+	document.dispatchEvent(new Event('visibilitychange'));
+	await expect.element(page.getByRole('button', { name: 'Refresh status' })).toBeDisabled();
+	const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+	const transfer = new DataTransfer();
+	transfer.items.add(new File(['proof'], 'proof.png', { type: 'image/png' }));
+	input.files = transfer.files;
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	finishRefresh(privateSession);
+	await expect.element(page.getByText('proof.png', { exact: true })).toBeVisible();
+});
 it('shows copy failure without losing the full saved transfer content', async () => {
 	const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
 	await render(PaymentPanel, {
