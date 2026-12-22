@@ -91,21 +91,32 @@ docker compose logs --since 48h backup
 
 ## Restore
 
-This replaces the current database. Back up first if anything in it matters. Run
-these in order, from the stack directory:
+This replaces the current database and all uploaded files. Back up first if anything
+in them matters. From the stack directory, choose the backup and check that both of
+its files are readable:
 
 ```sh
 STAMP=registration-20261222-030000   # the backup to restore
 BACKUP_DIR=/srv/registration-backups # same value as in .env
 
-docker compose stop web api
+docker compose run --rm --no-deps backup pg_restore --list "/backups/$STAMP.dump" >/dev/null &&
+    sudo tar -tf "$BACKUP_DIR/$STAMP.media.tar" >/dev/null &&
+    echo "Backup OK"
+```
+
+**Continue only if it printed `Backup OK`.** The next steps delete the current data. Run
+them in order. `backup` is stopped too, so it cannot save a half-restored database:
+
+```sh
+docker compose stop web api backup
 docker compose up -d --wait db
 docker compose exec db dropdb -U registration --force registration
 docker compose exec db createdb -U registration registration
 docker compose run --rm backup \
     pg_restore --exit-on-error --single-transaction -d registration "/backups/$STAMP.dump"
 sudo cat "$BACKUP_DIR/$STAMP.media.tar" |
-    docker compose run --rm -T --no-deps --entrypoint tar api -C /app/server/media -xf -
+    docker compose run --rm -T --no-deps --entrypoint sh api -c \
+    'find /app/server/media -mindepth 1 -delete && tar -C /app/server/media -xf -'
 docker compose up -d
 ```
 

@@ -147,6 +147,11 @@ configs:
       #!/bin/sh
       set -eu
       umask 077
+
+      # One run at a time: the daily loop and an on-demand run share the partial files.
+      exec 9</backups
+      flock 9
+      trap 'rm -f /backups/partial.dump /backups/partial.tar' EXIT
       name=$$(date +%Y%m%d-%H%M%S)
 
       # Database first: a proof uploaded meanwhile is then an extra file, not a missing one.
