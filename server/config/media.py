@@ -1,12 +1,9 @@
-import posixpath
+from pathlib import Path
 
-from django.http import Http404
+from django.conf import settings
 from django.views.static import serve
 
 
-def serve_public_media(request, path, **kwargs):
-    # Match Django's path normalization before excluding private proof files.
-    normalized = posixpath.normpath(path).lstrip("/")
-    if normalized == "payment-proofs" or normalized.startswith("payment-proofs/"):
-        raise Http404
-    return serve(request, normalized, **kwargs)
+def serve_tournament_media(request, path):
+    # The only public uploads. Rooted here so payment proofs stay out of reach.
+    return serve(request, path, document_root=Path(settings.MEDIA_ROOT, "tournaments"))

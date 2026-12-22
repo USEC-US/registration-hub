@@ -15,12 +15,10 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from config.media import serve_public_media
+from config.media import serve_tournament_media
 from registrations.views import PaymentProofView
 
 urlpatterns = [
@@ -29,11 +27,7 @@ urlpatterns = [
         PaymentProofView.as_view(),
         name="payment-proof",
     ),
+    path("media/tournaments/<path:path>", serve_tournament_media),
     path("admin/", admin.site.urls),
     path("api/", include("config.api_urls")),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(
-        settings.MEDIA_URL, view=serve_public_media, document_root=settings.MEDIA_ROOT
-    )
