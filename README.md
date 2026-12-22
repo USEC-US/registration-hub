@@ -95,10 +95,11 @@ mise run test
 
 ## Running with Docker Compose
 
-The repository currently contains two Compose configurations:
+The repository currently contains three Compose configurations:
 
 - `compose.yaml` — local PostgreSQL for development.
 - `compose.staging.yaml` — the HCMUSEC public staging deployment.
+- `compose.production.yaml` — the production deployment. See [Production deployment](./docs/deployment/production.md).
 
 The staging configuration uses the published container image:
 
