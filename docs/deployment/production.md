@@ -1,7 +1,8 @@
 # Production deployment
 
 Production runs [`compose.production.yaml`](../../compose.production.yaml) behind
-the SWAG reverse proxy. It matches staging, minus the weekly demo reset.
+the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
+`backup` service.
 
 ## First deployment
 
@@ -64,9 +65,68 @@ A failed job is logged as `Scheduler: ... failed` and runs again at its next tur
 Set `ENABLE_SCHEDULER=false` to turn both off. If Uvicorn dies, the container exits
 and Docker restarts it.
 
+## Backups
+
+The `backup` service writes two files to `BACKUP_DIR` when it starts and every 24
+hours after that:
+
+- `registration-<time>.dump`: the database
+- `registration-<time>.media.tar`: uploaded files
+
+It retries a failed backup after one hour. After each successful backup it deletes
+files older than 14 days. Each media file is a full copy, so allow about 14 times the
+size of the uploads.
+
+The files contain personal data and payment proofs, and are readable by root only.
+`BACKUP_DIR` is on the same server, so **copy it to another machine regularly**;
+otherwise losing the server loses the backups too.
+
+Back up on demand, for example before an upgrade, and check recent runs:
+
+```sh
+docker compose exec backup backup
+docker compose logs --since 48h backup
+```
+
+## Restore
+
+This replaces the current database. Back up first if anything in it matters. Run
+these in order, from the stack directory:
+
+```sh
+STAMP=registration-20261222-030000   # the backup to restore
+BACKUP_DIR=/srv/registration-backups # same value as in .env
+
+docker compose stop web api
+docker compose up -d --wait db
+docker compose exec db dropdb -U registration --force registration
+docker compose exec db createdb -U registration registration
+docker compose run --rm backup \
+    pg_restore --exit-on-error --single-transaction -d registration "/backups/$STAMP.dump"
+sudo cat "$BACKUP_DIR/$STAMP.media.tar" |
+    docker compose run --rm -T --no-deps --entrypoint tar api -C /app/server/media -xf -
+docker compose up -d
+```
+
+Then sign in to the admin, open a registration with a payment proof, and open a
+tournament page with a cover image.
+
+### Restore drill
+
+Do this on the server once before accepting real registrations, and again after
+changing the backup setup. Restore into a separate project so production is not
+touched: put a copy of `compose.yaml` and `.env` in another directory, change its
+`name:` to `registration-hub-drill`, point `BACKUP_DIR` at a copy of the backups, and
+change `registration-hub-production-` in its network aliases to
+`registration-hub-drill-`. Set `ENABLE_SCHEDULER=false`, so the drill does not expire
+registrations. Run the restore steps there, compare the number of registrations with
+production, then remove the drill with `docker compose down -v` **from the drill
+directory**.
+
 ## Upgrade
 
 ```sh
+docker compose exec backup backup
 # set the new REGISTRATION_IMAGE in .env
 docker compose pull
 docker compose up -d

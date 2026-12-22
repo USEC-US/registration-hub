@@ -104,6 +104,64 @@ services:
       - backend
 
 
+  # Backs up at start, then every 24h. Same image as `db`, so pg_dump matches the
+  # server version.
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    init: true
+
+    command:
+      - sh
+      - -c
+      - while true; do if backup; then sleep 86400; else echo "Backup failed; retrying in 1h." >&2; sleep 3600; fi; done
+
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+
+      PGHOST: db
+      PGUSER: registration
+      PGDATABASE: registration
+      PGPASSWORD: ${DB_PASSWORD:?}
+
+    configs:
+      - source: backup
+        target: /usr/local/bin/backup
+        mode: 0555
+
+    volumes:
+      - registration-media:/media:ro
+      - ${BACKUP_DIR:?}:/backups
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - backend
+
+
+configs:
+  backup:
+    content: |
+      #!/bin/sh
+      set -eu
+      umask 077
+      name=$$(date +%Y%m%d-%H%M%S)
+
+      # Database first: a proof uploaded meanwhile is then an extra file, not a missing one.
+      pg_dump --format=custom --file=/backups/partial.dump
+      # Exit status 1 only means a file changed while being read.
+      tar -C /media -cf /backups/partial.tar . || [ "$$?" -eq 1 ]
+
+      mv /backups/partial.dump "/backups/registration-$$name.dump"
+      mv /backups/partial.tar "/backups/registration-$$name.media.tar"
+
+      # Reached only after a good backup, so failures never use up the old ones.
+      find /backups -maxdepth 1 -type f -name 'registration-*' -mtime +14 -delete
+      echo "Backup written: registration-$$name"
+
+
 volumes:
   registration-db:
   registration-media:
