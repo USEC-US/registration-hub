@@ -121,7 +121,7 @@ permission blockers.
 ## Stage 5: External production hardening (1–2 days)
 
 - [ ] **Production domain and secrets:** Configure final domain, HTTPS,
-  `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, and
+  `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_ALLOWED_ORIGINS`, and
   live Cloudflare Turnstile keys with `TURNSTILE_ALLOWED_HOSTNAMES` enforced.
 - [ ] **Edge and origin rate limits:** Apply Cloudflare WAF and NGINX
   `limit_req` rules to sensitive POST endpoints per

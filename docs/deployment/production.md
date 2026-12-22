@@ -16,10 +16,17 @@ the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
      (`:sha-abc1234`). There is no default, so an upgrade is always deliberate.
    - `PUBLIC_HOST` must not contain `staging`. The site shows the demo banner on
      any hostname that does.
-3. Start the stack and load the base data:
+3. Start the stack and follow the `api` log until it shows `Uvicorn running on`, which
+   means migrations are done. Then press Ctrl+C:
 
    ```sh
    docker compose up -d
+   docker compose logs -f api
+   ```
+
+   Load the base data:
+
+   ```sh
    docker compose exec api registration-hub manage import_institutions
    docker compose exec api registration-hub manage bootstrap_organizers
    docker compose exec api registration-hub manage createsuperuser
@@ -35,6 +42,12 @@ the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
    ```
 
 5. In Django Admin, fill in **Payment settings** and check the receiving account.
+6. Back up the finished setup. The automatic backup at first start ran before any of
+   it existed, and the next one is 24 hours away:
+
+   ```sh
+   docker compose exec backup backup
+   ```
 
 Staging and production can share one server and one SWAG network. Each stack has its
 own proxy names (`registration-hub-staging-*`, `registration-hub-production-*`).
