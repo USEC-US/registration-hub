@@ -87,6 +87,11 @@ class BankCatalogueTests(TestCase):
                 sync_bank_catalogue(body)
             self.assertEqual(list(Bank.objects.values()), before)
 
+    def test_null_lookup_support_means_unsupported(self):
+        sync_bank_catalogue(payload(bank_row(lookupSupported=None)))
+
+        self.assertFalse(Bank.objects.get().lookup_supported)
+
     def test_dry_run_does_not_write(self):
         self.assertEqual(sync_bank_catalogue(payload(), dry_run=True)["created"], 1)
         self.assertFalse(Bank.objects.exists())

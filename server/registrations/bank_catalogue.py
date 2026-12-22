@@ -71,6 +71,9 @@ def parse_bank_catalogue(payload):
             ("lookupSupported", "lookup_supported"),
         ):
             value = row.get(source)
+            # The live API sends null for banks whose lookup support is unknown.
+            if source == "lookupSupported" and value is None:
+                value = 0
             if type(value) is not int or value not in (0, 1):
                 raise BankCatalogueError(f"Bank row {index}: {source} must be 0 or 1.")
             values[target] = bool(value)
