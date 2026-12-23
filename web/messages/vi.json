@@ -16,6 +16,7 @@
 	"nav_sign_in": "Đăng nhập",
 	"nav_register": "Đăng ký",
 	"nav_welcome": "Chào mừng, {name}",
+	"nav_account": "Tài khoản",
 	"locale_switcher_label": "Ngôn ngữ",
 	"locale_name_en": "English",
 	"locale_name_vi": "Tiếng Việt",

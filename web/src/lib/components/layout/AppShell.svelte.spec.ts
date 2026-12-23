@@ -162,6 +162,20 @@ describe('AppShell secondary navigation', () => {
 		);
 	});
 
+	it('offers the account links in a menu for phones', async () => {
+		authStateMock.status = 'signed-in';
+		authStateMock.currentUser = user;
+		await renderShell();
+
+		await page.getByRole('button', { name: m.nav_account() }).click();
+		await expect
+			.element(page.getByRole('menuitem', { name: m.nav_profile() }))
+			.toHaveAttribute('href', '/en/account/profile');
+		await expect
+			.element(page.getByRole('menuitem', { name: m.nav_logout() }))
+			.toHaveAttribute('href', '/en/auth/logout');
+	});
+
 	it('uses Vietnamese name order for the signed-in welcome link', async () => {
 		overwriteGetLocale(() => 'vi');
 		authStateMock.status = 'signed-in';
