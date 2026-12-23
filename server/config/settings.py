@@ -112,10 +112,11 @@ CORS_ALLOW_CREDENTIALS = True
 LOGIN_REDIRECT_URL = "/admin/"
 
 MIDDLEWARE = [
+    # First, so the website can also read responses from the middleware below.
+    "corsheaders.middleware.CorsMiddleware",
     "config.http.RejectNulBytesMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "servestatic.middleware.ServeStaticMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
