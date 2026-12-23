@@ -81,7 +81,7 @@ services:
 
 
   db:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
 
     environment:
@@ -104,17 +104,15 @@ services:
       - backend
 
 
-  # Backs up at start, then every 24h. Same image as `db`, so pg_dump matches the
-  # server version.
+  # Backs up at start, then every 24h using the app image (PG19 client baked in).
   backup:
-    image: postgres:18
+    image: *app-image
     restart: unless-stopped
     init: true
+    # Root so bind-mounted BACKUP_DIR works without host chown and stays root-only (umask 077).
+    user: "0:0"
 
-    command:
-      - sh
-      - -c
-      - while true; do if backup; then sleep 86400; else echo "Backup failed; retrying in 1h." >&2; sleep 3600; fi; done
+    command: ["backup-loop"]
 
     environment:
       TZ: Asia/Ho_Chi_Minh
@@ -123,11 +121,6 @@ services:
       PGUSER: registration
       PGDATABASE: registration
       PGPASSWORD: ${DB_PASSWORD:?}
-
-    configs:
-      - source: backup
-        target: /usr/local/bin/backup
-        mode: 0555
 
     volumes:
       - registration-media:/media:ro
@@ -139,32 +132,6 @@ services:
 
     networks:
       - backend
-
-
-configs:
-  backup:
-    content: |
-      #!/bin/sh
-      set -eu
-      umask 077
-
-      # One run at a time: the daily loop and an on-demand run share the partial files.
-      exec 9</backups
-      flock 9
-      trap 'rm -f /backups/partial.dump /backups/partial.tar' EXIT
-      name=$$(date +%Y%m%d-%H%M%S)
-
-      # Database first: a proof uploaded meanwhile is then an extra file, not a missing one.
-      pg_dump --format=custom --file=/backups/partial.dump
-      # Exit status 1 only means a file changed while being read.
-      tar -C /media -cf /backups/partial.tar . || [ "$$?" -eq 1 ]
-
-      mv /backups/partial.dump "/backups/registration-$$name.dump"
-      mv /backups/partial.tar "/backups/registration-$$name.media.tar"
-
-      # Reached only after a good backup, so failures never use up the old ones.
-      find /backups -maxdepth 1 -type f -name 'registration-*' -mtime +14 -delete
-      echo "Backup written: registration-$$name"
 
 
 volumes:

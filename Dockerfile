@@ -139,9 +139,29 @@ COPY server ./
 #   registration-hub web
 #   registration-hub api
 #   registration-hub manage migrate --noinput
+#   registration-hub backup
+#   registration-hub backup-loop
 # -----------------------------------------------------------------------------
 
 FROM toolchain AS runtime
+
+# PostgreSQL client tools for the `backup` service (pg_dump / pg_restore).
+# PGDG repo is required because Debian 13 ships postgresql-client-17 only.
+ARG PG_MAJOR=19
+
+RUN install -d -m 0755 /usr/share/postgresql-common/pgdg \
+    && curl --proto '=https' --proto-redir '=https' \
+        --fail --show-error --silent --location \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+        -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        "postgresql-client-${PG_MAJOR}" \
+    && rm -rf /var/lib/apt/lists/* \
+    && pg_dump --version \
+    && pg_restore --version
 
 ENV NODE_ENV=production \
     PYTHONUNBUFFERED=1 \
@@ -169,10 +189,11 @@ RUN cd /app/server \
 
 
 # -----------------------------------------------------------------------------
-# Runtime dispatcher
+# Runtime dispatcher & backup script
 # -----------------------------------------------------------------------------
 COPY docker-scripts/registration-hub.sh /usr/local/bin/registration-hub
-RUN chmod 0755 /usr/local/bin/registration-hub
+COPY docker-scripts/backup.sh /usr/local/bin/backup
+RUN chmod 0755 /usr/local/bin/registration-hub /usr/local/bin/backup
 # -----------------------------------------------------------------------------
 # Non-root runtime
 # -----------------------------------------------------------------------------

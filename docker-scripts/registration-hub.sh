@@ -97,6 +97,24 @@ case "${1:-web}" in
         exec /app/server/.venv/bin/python manage.py "$@"
         ;;
 
+    backup)
+        shift
+        exec /usr/local/bin/backup "$@"
+        ;;
+
+    backup-loop)
+        trap 'exit 0' TERM INT
+        while true; do
+            if /usr/local/bin/backup; then
+                sleep 86400 &
+            else
+                echo "Backup failed; retrying in 1h." >&2
+                sleep 3600 &
+            fi
+            wait "$!" || true
+        done
+        ;;
+
     staging-reset)
         # Weekly demo reset: Sunday 04:00 in $TZ. Sleeping to the *next* slot
         # (strictly in the future) means a slot can never fire twice.
