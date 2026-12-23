@@ -389,3 +389,8 @@ class PaidDivisionAdminTests(TestCase):
             },
         )
         self.assertContains(response, "can reach 140 characters")
+
+    def test_fractional_fee_is_refused(self):
+        response = self.add_tournament(fee="50000.55")
+        self.assertContains(response, "Enter a whole number, without decimals.")
+        self.assertFalse(Tournament.objects.exists())

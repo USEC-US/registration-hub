@@ -1,8 +1,15 @@
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
 from .payment_content import DEFAULT_TRANSFER_TEMPLATE, validate_transfer_template
+
+
+def validate_whole_amount(value):
+    # Bank transfers are in whole dong; a fraction would block every registration.
+    if value % 1:
+        raise ValidationError("Enter a whole number, without decimals.")
 
 
 class Game(models.Model):
@@ -81,7 +88,9 @@ class TournamentGame(models.Model):
     registration_opens_at = models.DateTimeField()
     registration_closes_at = models.DateTimeField()
     registration_capacity = models.PositiveIntegerField(null=True, blank=True)
-    fee_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    fee_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[validate_whole_amount]
+    )
     fee_currency = models.CharField(max_length=3, default="VND")
 
     class Meta:
