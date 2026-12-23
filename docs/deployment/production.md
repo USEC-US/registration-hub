@@ -46,7 +46,7 @@ the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
    it existed, and the next one is 24 hours away:
 
    ```sh
-   docker compose exec backup backup
+   docker compose exec backup registration-hub backup
    ```
 
 Staging and production can share one server and one SWAG network. Each stack has its
@@ -98,7 +98,7 @@ otherwise losing the server loses the backups too.
 Back up on demand, for example before an upgrade, and check recent runs:
 
 ```sh
-docker compose exec backup backup
+docker compose exec backup registration-hub backup
 docker compose logs --since 48h backup
 ```
 
@@ -151,7 +151,7 @@ directory**.
 ## Upgrade
 
 ```sh
-docker compose exec backup backup
+docker compose exec backup registration-hub backup
 # set the new REGISTRATION_IMAGE in .env
 docker compose pull
 docker compose up -d
