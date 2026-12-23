@@ -143,17 +143,6 @@ h3,
 	font-variant-numeric: tabular-nums;
 }
 
-a {
-	color: inherit;
-	text-decoration-color: var(--line);
-	text-underline-offset: 0.18em;
-}
-
-a:hover {
-	color: var(--accent);
-	text-decoration-color: var(--accent);
-}
-
 ::selection {
 	background: color-mix(in srgb, var(--accent) 18%, white);
 }
@@ -236,5 +225,15 @@ a:hover {
 	}
 	html {
 		@apply font-sans;
+	}
+	a {
+		color: inherit;
+		text-decoration-color: var(--line);
+		text-underline-offset: 0.18em;
+	}
+
+	a:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
 	}
 }

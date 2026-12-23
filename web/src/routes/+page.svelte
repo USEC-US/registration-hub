@@ -29,7 +29,7 @@
 	<meta name="description" content={m.home_welcome_intro()} />
 </svelte:head>
 
-<div class="home-landing">
+<div>
 	<div class="grid items-center gap-10 py-4 sm:py-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:py-12">
 		<header class="min-w-0">
 			<p
@@ -247,10 +247,5 @@
 			color-mix(in srgb, var(--primary) 6%, transparent) 22px,
 			color-mix(in srgb, var(--primary) 6%, transparent) 23px
 		);
-	}
-
-	/* The global anchor rule otherwise overrides filled button foregrounds. */
-	.home-landing :global(a[data-slot='button'][class*='bg-primary']) {
-		color: var(--primary-foreground);
 	}
 </style>
