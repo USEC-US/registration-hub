@@ -29,16 +29,17 @@ editing, or deletion of bank rows.
 
 The source is CASSO's public [VietQR.io bank-list API](https://api.vietqr.io/v2/banks),
 not a direct SBV registry feed. Its [documentation](https://vietqr.io/danh-sach-api/api-danh-sach-ma-ngan-hang/)
-recommends daily cache refreshes. Schedule the following command once per day with
-the deployment's scheduler, using the same environment as Django:
+recommends daily cache refreshes. The `api` container runs the following command at
+start and every 24 hours. Outside that container, schedule it once per day using the
+same environment as Django:
 
 ```sh
 uv run python manage.py sync_banks
 ```
 
-No recurring job is installed automatically. Staff can also refresh on demand
-from the Banks page. That action requires a CSRF-protected POST and organizer
-membership plus both `view_bank` and `change_bank` permissions (or a superuser).
+Staff can also refresh on demand from the Banks page. That action requires a
+CSRF-protected POST and organizer membership plus both `view_bank` and `change_bank`
+permissions (or a superuser).
 
 For a preview or an offline import of a saved API response:
 
@@ -49,7 +50,8 @@ uv run python manage.py sync_banks --file /path/to/banks.json
 ```
 
 The complete response is validated before an atomic update keyed by BIN. Empty,
-malformed, duplicate-BIN, and failed responses leave the last saved list intact.
+malformed, and failed responses leave the last saved list intact. When several rows
+share a BIN, the first is kept, because transfers route by BIN.
 Network requests have a 15-second timeout and a 1 MiB response limit. BINs are
 stored as text. Banks absent from a successful response become inactive and can
 be reactivated by a later refresh; they are never deleted.

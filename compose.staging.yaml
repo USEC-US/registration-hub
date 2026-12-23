@@ -26,7 +26,11 @@ services:
       - "3000"
 
     networks:
-      - swag
+      swag:
+        # Unique on the shared proxy network; plain "web"/"api" would also match
+        # the production stack.
+        aliases:
+          - registration-hub-staging-web
 
 
   api:
@@ -67,8 +71,10 @@ services:
         condition: service_healthy
 
     networks:
-      - backend
-      - swag
+      backend:
+      swag:
+        aliases:
+          - registration-hub-staging-api
 
 
   # Wipes and reseeds the demo data every Sunday 04:00 (Vietnam time).

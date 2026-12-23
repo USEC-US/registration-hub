@@ -71,6 +71,9 @@ def parse_bank_catalogue(payload):
             ("lookupSupported", "lookup_supported"),
         ):
             value = row.get(source)
+            # The live API sends null for banks whose lookup support is unknown.
+            if source == "lookupSupported" and value is None:
+                value = 0
             if type(value) is not int or value not in (0, 1):
                 raise BankCatalogueError(f"Bank row {index}: {source} must be 0 or 1.")
             values[target] = bool(value)
@@ -79,8 +82,10 @@ def parse_bank_catalogue(payload):
             bank.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as error:
             raise BankCatalogueError(f"Bank row {index} is invalid: {error}") from error
+        # A provider's products can share a BIN (BaoKim and its ViCasso wallet).
+        # Transfers route by BIN, so the first row stands for all of them.
         if bank.bin in seen:
-            raise BankCatalogueError(f"Duplicate bank BIN: {bank.bin}.")
+            continue
         seen.add(bank.bin)
         banks.append(bank)
     return banks

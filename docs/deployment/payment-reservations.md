@@ -12,13 +12,13 @@ In Django admin, an authorized operator configures the site-wide **Payment setti
 
 The default hold is 60 minutes, configurable from 15 to 1440 minutes. Each paid submission snapshots its duration, bank destination, amount/currency, transfer content, and deadline. Initial deadlines are capped at division registration close. Refreshing does not extend them. Updating bank settings affects future submissions only; coordinate reconciliation for transfers to historical destinations.
 
-Schedule expiry every minute. For example, a cron entry owned by the application service user may invoke:
+The `api` container runs expiry every minute (see [Production deployment](production.md#scheduled-jobs)). Outside that container, schedule it yourself. For example, a cron entry owned by the application service user may invoke:
 
 ```cron
 * * * * * cd /srv/registration/server && /srv/registration/server/.venv/bin/python manage.py expire_unpaid_registrations >> /var/log/registration-expiry.log 2>&1
 ```
 
-Replace these example paths with the deployed paths and provide the same environment/secret loading as the backend service. Confirm the command succeeds under the scheduler's actual user and environment, and monitor failures. A manual run uses `.venv/bin/python manage.py expire_unpaid_registrations` from that same directory. No scheduler is installed by this repository change.
+Replace these example paths with the deployed paths and provide the same environment/secret loading as the backend service. Confirm the command succeeds under the scheduler's actual user and environment, and monitor failures. A manual run uses `.venv/bin/python manage.py expire_unpaid_registrations` from that same directory.
 
 A missed schedule can delay persisted EXPIRED events. Effective availability and duplicate-player claims still release overdue unpaid entries using backend time; they do not depend on cron. Pending or verified proof protects a reservation. Organizers approve a paid registration and verify its submitted image proof in one transaction; without proof, approval fails. Historical rejected proofs retain their replacement window. Expired records remain visible but cannot accept payment proof; retry creates a separate editable draft when intake is available.
 

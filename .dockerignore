@@ -24,5 +24,6 @@
 **/playwright-report
 
 tempdata
+server/media
 
 docs

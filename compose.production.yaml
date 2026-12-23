@@ -1,0 +1,181 @@
+name: registration-hub-production
+
+x-app-image: &app-image
+  ${REGISTRATION_IMAGE:?pin a released image, e.g. ghcr.io/usec-us/registration-hub:1.0.0}
+
+services:
+  web:
+    image: *app-image
+    restart: unless-stopped
+    init: true
+
+    command: ["web"]
+
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+
+      # Simplest/most deterministic adapter-node setup behind SWAG.
+      ORIGIN: https://${PUBLIC_HOST:?}
+
+      PUBLIC_API_BASE_URL: https://${PUBLIC_HOST:?}/api
+      PUBLIC_TURNSTILE_SITE_KEY: ${PUBLIC_TURNSTILE_SITE_KEY:?}
+
+    expose:
+      - "3000"
+
+    networks:
+      swag:
+        # Unique on the shared proxy network; plain "web"/"api" would also match
+        # the staging stack.
+        aliases:
+          - registration-hub-production-web
+
+
+  api:
+    image: *app-image
+    restart: unless-stopped
+    init: true
+
+    command: ["api"]
+
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY:?}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?}
+
+      DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?}
+      CORS_ALLOWED_ORIGINS: https://${PUBLIC_HOST:?}
+      CSRF_ALLOWED_ORIGINS: https://${PUBLIC_HOST:?}
+      REDIRECT_ROOT: https://${PUBLIC_HOST:?}
+      TURNSTILE_ALLOWED_HOSTNAMES: ${PUBLIC_HOST:?}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16,127.0.0.1}
+
+      # Expires unpaid registrations every minute and refreshes banks daily.
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
+
+      DB_NAME: registration
+      DB_USER: registration
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      DB_HOST: db
+      DB_PORT: 5432
+
+    expose:
+      - "8000"
+
+    volumes:
+      - registration-media:/app/server/media
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      backend:
+      swag:
+        aliases:
+          - registration-hub-production-api
+
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: registration
+      POSTGRES_USER: registration
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U registration -d registration
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    volumes:
+      - registration-db:/var/lib/postgresql
+
+    networks:
+      - backend
+
+
+  # Backs up at start, then every 24h. Same image as `db`, so pg_dump matches the
+  # server version.
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    init: true
+
+    command:
+      - sh
+      - -c
+      - while true; do if backup; then sleep 86400; else echo "Backup failed; retrying in 1h." >&2; sleep 3600; fi; done
+
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+
+      PGHOST: db
+      PGUSER: registration
+      PGDATABASE: registration
+      PGPASSWORD: ${DB_PASSWORD:?}
+
+    configs:
+      - source: backup
+        target: /usr/local/bin/backup
+        mode: 0555
+
+    volumes:
+      - registration-media:/media:ro
+      - ${BACKUP_DIR:?}:/backups
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - backend
+
+
+configs:
+  backup:
+    content: |
+      #!/bin/sh
+      set -eu
+      umask 077
+
+      # One run at a time: the daily loop and an on-demand run share the partial files.
+      exec 9</backups
+      flock 9
+      trap 'rm -f /backups/partial.dump /backups/partial.tar' EXIT
+      name=$$(date +%Y%m%d-%H%M%S)
+
+      # Database first: a proof uploaded meanwhile is then an extra file, not a missing one.
+      pg_dump --format=custom --file=/backups/partial.dump
+      # Exit status 1 only means a file changed while being read.
+      tar -C /media -cf /backups/partial.tar . || [ "$$?" -eq 1 ]
+
+      mv /backups/partial.dump "/backups/registration-$$name.dump"
+      mv /backups/partial.tar "/backups/registration-$$name.media.tar"
+
+      # Reached only after a good backup, so failures never use up the old ones.
+      find /backups -maxdepth 1 -type f -name 'registration-*' -mtime +14 -delete
+      echo "Backup written: registration-$$name"
+
+
+volumes:
+  registration-db:
+  registration-media:
+
+
+networks:
+  backend:
+    internal: true
+
+  swag:
+    external: true
+    name: ${SWAG_NETWORK:-swag}

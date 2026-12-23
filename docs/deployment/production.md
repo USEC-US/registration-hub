@@ -1,0 +1,160 @@
+# Production deployment
+
+Production runs [`compose.production.yaml`](../../compose.production.yaml) behind
+the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
+`backup` service.
+
+## First deployment
+
+1. On the server, create a directory for the stack. Copy `compose.production.yaml`
+   into it as `compose.yaml`.
+2. Copy [`.docker.env.example`](../../.docker.env.example) next to it as `.env` and
+   fill in the shared and production sections. Compose refuses to start while a
+   required value is missing.
+   - Use a new `SECRET_KEY` and `DB_PASSWORD`, never the staging ones.
+   - `REGISTRATION_IMAGE` must be a fixed tag: a release (`:1.2.3`) or a commit
+     (`:sha-abc1234`). There is no default, so an upgrade is always deliberate.
+   - `PUBLIC_HOST` must not contain `staging`. The site shows the demo banner on
+     any hostname that does.
+3. Start the stack and follow the `api` log until it shows `Uvicorn running on`, which
+   means migrations are done. Then press Ctrl+C:
+
+   ```sh
+   docker compose up -d
+   docker compose logs -f api
+   ```
+
+   Load the base data:
+
+   ```sh
+   docker compose exec api registration-hub manage import_institutions
+   docker compose exec api registration-hub manage bootstrap_organizers
+   docker compose exec api registration-hub manage createsuperuser
+   ```
+
+4. Create the proxy config from the staging one, using your own hostname, then
+   reload SWAG:
+
+   ```sh
+   sed -e 's/staging\.giaidau\.hcmusec\.com/YOUR.HOSTNAME/' \
+       -e 's/registration-hub-staging/registration-hub-production/' \
+       swag.subdomain.conf > /path/to/swag/nginx/proxy-confs/YOUR-NAME.subdomain.conf
+   ```
+
+5. In Django Admin, fill in **Payment settings** and check the receiving account.
+6. Back up the finished setup. The automatic backup at first start ran before any of
+   it existed, and the next one is 24 hours away:
+
+   ```sh
+   docker compose exec backup backup
+   ```
+
+Staging and production can share one server and one SWAG network. Each stack has its
+own proxy names (`registration-hub-staging-*`, `registration-hub-production-*`).
+Before starting production next to an existing staging stack, update staging's
+Compose file and proxy config together, because the old `api` and `web` names would
+match both stacks.
+
+## Uploaded files
+
+Django serves both kinds of upload, and the proxy forwards only these two paths:
+
+- `/media/tournaments/` is public (cover images).
+- `/media/payment-proofs/` requires the submitter or an organizer. See
+  [payment images](payment-images.md).
+
+Never point the proxy at the media volume directly.
+
+## Scheduled jobs
+
+The `api` container runs these itself:
+
+| Job | When |
+| --- | --- |
+| `expire_unpaid_registrations` | every 60 seconds |
+| `sync_banks` | at start, then every 24 hours |
+
+A failed job is logged as `Scheduler: ... failed`. Expiry runs again a minute later,
+bank sync an hour later. Expiry logs nothing when no registration was due.
+Set `ENABLE_SCHEDULER=false` to turn both off. If Uvicorn dies, the container exits
+and Docker restarts it.
+
+## Backups
+
+The `backup` service writes two files to `BACKUP_DIR` when it starts and every 24
+hours after that:
+
+- `registration-<time>.dump`: the database
+- `registration-<time>.media.tar`: uploaded files
+
+It retries a failed backup after one hour. After each successful backup it deletes
+files older than 14 days. Each media file is a full copy, so allow about 14 times the
+size of the uploads.
+
+The files contain personal data and payment proofs, and are readable by root only.
+`BACKUP_DIR` is on the same server, so **copy it to another machine regularly**;
+otherwise losing the server loses the backups too.
+
+Back up on demand, for example before an upgrade, and check recent runs:
+
+```sh
+docker compose exec backup backup
+docker compose logs --since 48h backup
+```
+
+## Restore
+
+This replaces the current database and all uploaded files. Back up first if anything
+in them matters. From the stack directory, choose the backup and check that both of
+its files are readable:
+
+```sh
+STAMP=registration-20261222-030000   # the backup to restore
+BACKUP_DIR=/srv/registration-backups # same value as in .env
+
+docker compose run --rm --no-deps backup pg_restore --list "/backups/$STAMP.dump" >/dev/null &&
+    sudo tar -tf "$BACKUP_DIR/$STAMP.media.tar" >/dev/null &&
+    echo "Backup OK"
+```
+
+**Continue only if it printed `Backup OK`.** The next steps delete the current data. Run
+them in order. `backup` is stopped too, so it cannot save a half-restored database:
+
+```sh
+docker compose stop web api backup
+docker compose up -d --wait db
+docker compose exec db dropdb -U registration --force registration
+docker compose exec db createdb -U registration registration
+docker compose run --rm backup \
+    pg_restore --exit-on-error --single-transaction -d registration "/backups/$STAMP.dump"
+sudo cat "$BACKUP_DIR/$STAMP.media.tar" |
+    docker compose run --rm -T --no-deps --entrypoint sh api -c \
+    'find /app/server/media -mindepth 1 -delete && tar -C /app/server/media -xf -'
+docker compose up -d
+```
+
+Then sign in to the admin, open a registration with a payment proof, and open a
+tournament page with a cover image.
+
+### Restore drill
+
+Do this on the server once before accepting real registrations, and again after
+changing the backup setup. Restore into a separate project so production is not
+touched: put a copy of `compose.yaml` and `.env` in another directory, change its
+`name:` to `registration-hub-drill`, point `BACKUP_DIR` at a copy of the backups, and
+change `registration-hub-production-` in its network aliases to
+`registration-hub-drill-`. Set `ENABLE_SCHEDULER=false`, so the drill does not expire
+registrations. Run the restore steps there, compare the number of registrations with
+production, then remove the drill with `docker compose down -v` **from the drill
+directory**.
+
+## Upgrade
+
+```sh
+docker compose exec backup backup
+# set the new REGISTRATION_IMAGE in .env
+docker compose pull
+docker compose up -d
+```
+
+Migrations run when `api` starts.
