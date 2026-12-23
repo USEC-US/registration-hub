@@ -341,6 +341,37 @@ test('organizers publish a double bracket, play a reset, and correct its activat
 	await spectator.close();
 });
 
+test('the results tab keeps Save on screen with long team names', async ({ page }) => {
+	await page.goto('http://127.0.0.1:8015/admin/competitions/competition/');
+	await page.getByLabel('Email', { exact: false }).fill('journey-organizer@example.test');
+	await page.getByLabel('Password', { exact: false }).fill('Journey-test-password-2026');
+	await page.getByRole('button', { name: /Log in/ }).click();
+	await page.getByRole('link', { name: 'Double Elimination Journey Test · double-large' }).click();
+	await page.getByRole('link', { name: 'Results', exact: true }).click();
+	const save = page.locator('.cw-result-row').first().getByRole('button', { name: 'Save' });
+	await expect(save).toBeVisible();
+	// The fixture names are short, so lengthen what the page shows.
+	await page.locator('.cw-result-row').evaluateAll((rows) => {
+		const name = 'Đội tuyển Thể thao Điện tử Trường Đại học Khoa học Tự nhiên';
+		for (const row of rows) {
+			for (const side of row.querySelectorAll('.cw-result-side span')) side.textContent = name;
+			for (const option of row.querySelectorAll('option[value^="FORFEIT"]'))
+				option.textContent = `${name} wins by forfeit`;
+		}
+	});
+	for (const width of [320, 390, 768, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 844 });
+		const box = (await save.boundingBox())!;
+		expect(box.x + box.width, `Save at ${width}px`).toBeLessThanOrEqual(width);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+			),
+			`sideways scroll at ${width}px`
+		).toBe(0);
+	}
+});
+
 test('organizers publish groups, resolve ties and correct results while spectators retain history', async ({
 	page,
 	context
