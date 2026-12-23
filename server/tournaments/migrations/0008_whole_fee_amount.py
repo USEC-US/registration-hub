@@ -1,6 +1,14 @@
 from django.db import migrations, models
+from django.db.models.functions import Ceil
 
 import tournaments.models
+
+
+def round_up_fees(apps, schema_editor):
+    # A fraction cannot be transferred, so these divisions refused every registration.
+    apps.get_model("tournaments", "TournamentGame").objects.update(
+        fee_amount=Ceil("fee_amount")
+    )
 
 
 class Migration(migrations.Migration):
@@ -18,4 +26,5 @@ class Migration(migrations.Migration):
                 validators=[tournaments.models.validate_whole_amount],
             ),
         ),
+        migrations.RunPython(round_up_fees, migrations.RunPython.noop),
     ]

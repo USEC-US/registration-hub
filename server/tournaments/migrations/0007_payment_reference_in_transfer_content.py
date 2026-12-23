@@ -5,11 +5,35 @@ from django.db import migrations, models
 import tournaments.payment_content
 
 
-def shorten_old_default(apps, schema_editor):
-    # Custom templates keep their text; the reference is added when instructions are issued.
-    apps.get_model("tournaments", "Tournament").objects.filter(
-        transfer_content_template="{participant} thanh toan le phi {tournament_name}"
-    ).update(transfer_content_template="{participant}")
+def shorten_templates(apps, schema_editor):
+    """Fall back to the tag alone where the added reference no longer fits.
+
+    Otherwise every registration in that tournament fails until staff save it again.
+    """
+    # Lengths are frozen here because a migration must not follow later model changes.
+    reference = "X" * 14
+    for tournament in apps.get_model("tournaments", "Tournament").objects.all():
+        template = tournament.transfer_content_template
+        if template == "{participant}":
+            continue
+        if template != "{participant} thanh toan le phi {tournament_name}":
+            names = [
+                64 if game.main_roster_size == 1 and not game.substitute_limit else 5
+                for game in tournament.tournament_games.filter(fee_amount__gt=0)
+            ]
+            text = template.format(
+                participant="X" * max(names, default=0), tournament_name=tournament.name
+            )
+            content = tournaments.payment_content.normalize_transfer_content(
+                f"{reference} {text}"
+            )
+            if not names or len(content) <= tournament.transfer_content_limit:
+                continue
+            print(
+                f"\n  {tournament.slug}: transfer text {template!r} is now too long, using the tag only."
+            )
+        tournament.transfer_content_template = "{participant}"
+        tournament.save(update_fields=["transfer_content_template"])
 
 
 class Migration(migrations.Migration):
@@ -28,5 +52,5 @@ class Migration(migrations.Migration):
                 validators=[tournaments.payment_content.validate_transfer_template],
             ),
         ),
-        migrations.RunPython(shorten_old_default, migrations.RunPython.noop),
+        migrations.RunPython(shorten_templates, migrations.RunPython.noop),
     ]
