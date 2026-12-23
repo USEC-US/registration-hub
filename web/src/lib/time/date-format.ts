@@ -53,3 +53,13 @@ export function parseDisplayDate(value: string, locale: string): string | undefi
 		return undefined;
 	}
 }
+
+/** Phone number pads have no slash key, so add the slashes of dd/mm/yyyy and mm/dd/yyyy. */
+export function addDateSlashes(value: string): string {
+	if (!/^[\d/]+$/.test(value)) return value;
+	return value
+		.replace(/\/+$/, '/')
+		.replace(/^(\d{2})(?=\d)/, '$1/')
+		.replace(/^(\d{1,2}\/\d{2})(?=\d)/, '$1/')
+		.replace(/^(\d{2}|\d{1,2}\/\d{2})$/, '$1/');
+}

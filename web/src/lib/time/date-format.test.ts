@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { datePlaceholder, formatDateOnly, parseDisplayDate } from './date-format';
+import { addDateSlashes, datePlaceholder, formatDateOnly, parseDisplayDate } from './date-format';
 
 describe('localized calendar dates', () => {
 	it.each([
@@ -22,4 +22,18 @@ describe('localized calendar dates', () => {
 			expect(parseDisplayDate(value, 'vi')).toBeUndefined();
 		}
 	);
+});
+
+it.each([
+	['01', '01/'],
+	['01/02', '01/02/'],
+	['010', '01/0'],
+	['01022004', '01/02/2004'],
+	['1/2/2004', '1/2/2004'],
+	['01//', '01/'],
+	['01/02/2004', '01/02/2004'],
+	['2004-02-01', '2004-02-01'],
+	['', '']
+])('adds date slashes to %j', (typed, expected) => {
+	expect(addDateSlashes(typed)).toBe(expected);
 });
