@@ -177,11 +177,8 @@ class PaymentReferenceTests(APITestCase):
         registration = Registration.objects.get(pk=response.data["id"])
         self.assertEqual(
             registration.payment_intent.transfer_content,
+            f"{registration.payment_intent.reference} "
             "Dang Thang#VN thanh toan le phi cho giai dau Dau Truong XV",
-        )
-        self.assertNotIn(
-            registration.payment_intent.reference,
-            registration.payment_intent.transfer_content,
         )
 
     def test_transfer_content_over_limit_is_rejected_without_claiming_intent(self):
@@ -214,8 +211,26 @@ class PaymentReferenceTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         registration = Registration.objects.get(pk=response.data["id"])
         self.assertEqual(
-            registration.payment_intent.transfer_content, "ABC thanh toan le phi Summer"
+            registration.payment_intent.transfer_content,
+            f"{registration.payment_intent.reference} ABC",
         )
+        # Short enough that the QR code carries it too.
+        self.assertLessEqual(len(registration.payment_intent.transfer_content), 25)
+
+    def test_teams_with_the_same_tag_get_different_transfer_text(self):
+        from registrations.payments import create_payment_intent
+
+        contents = set()
+        for _ in range(2):
+            registration = self._create_registration(self.owner)
+            registration.team_tag = "AB"
+            registration.save()
+            contents.add(
+                create_payment_intent(
+                    tournament_game=self.tournament_game, registration=registration
+                ).transfer_content
+            )
+        self.assertEqual(len(contents), 2)
 
     def test_transfer_instructions_require_ownership_and_do_not_rewrite_legacy_data(
         self,

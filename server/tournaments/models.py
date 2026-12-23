@@ -37,7 +37,7 @@ class Tournament(models.Model):
         max_length=300,
         default=DEFAULT_TRANSFER_TEMPLATE,
         validators=[validate_transfer_template],
-        help_text="Bank transfer text. Use {participant} for the team tag or solo in-game name, and {tournament_name} for the event name. Accents are removed automatically.",
+        help_text="Bank transfer text. The unique payment reference is added in front automatically. Use {participant} for the team tag or solo in-game name, and {tournament_name} for the event name. Accents are removed automatically.",
     )
     transfer_content_limit = models.PositiveSmallIntegerField(
         default=100,

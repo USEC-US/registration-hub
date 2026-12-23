@@ -55,12 +55,8 @@ def create_payment_intent(*, tournament_game, registration=None, payment_setting
         raise ValidationError(
             {"payment_reference": "This registration has no payment due."}
         )
-    template = snapshot_transfer_template(
-        tournament_game.tournament.transfer_content_template,
-        tournament_game.tournament.name,
-    )
     limit = tournament_game.tournament.transfer_content_limit
-    content = ""
+    participant = ""
     if registration:
         member = registration.members.order_by("display_order").first()
         participant = (
@@ -68,8 +64,6 @@ def create_payment_intent(*, tournament_game, registration=None, payment_setting
             or registration.team_name
             or (member.gamer_tag_snapshot if member else "")
         )
-        if participant or "{participant}" not in template:
-            content = render_transfer_content(template, participant, limit)
     destination_snapshot = {}
     if payment_settings is not None:
         destination_snapshot = {
@@ -82,6 +76,14 @@ def create_payment_intent(*, tournament_game, registration=None, payment_setting
         reference = "USEC" + "".join(
             secrets.choice(PAYMENT_ALPHABET) for _ in range(10)
         )
+        template = snapshot_transfer_template(
+            tournament_game.tournament.transfer_content_template,
+            tournament_game.tournament.name,
+            reference,
+        )
+        content = ""
+        if registration and (participant or "{participant}" not in template):
+            content = render_transfer_content(template, participant, limit)
         try:
             with transaction.atomic():
                 return PaymentIntent.objects.create(

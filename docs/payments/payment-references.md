@@ -4,11 +4,13 @@
 
 Team registrations require a Team Name and a separate Team Tag: 2–5 ASCII letters/digits, stored uppercase, with repeats allowed. Solo entrants use their in-game name for payment instructions.
 
-**Transfer content** is the text participants copy into their bank transfer description. Staff configure `Transfer content template` and `Transfer content limit` on the tournament in Django admin. The default template is:
+**Transfer content** is the text participants copy into their bank transfer description. It always starts with the unique payment reference, followed by text that staff configure with `Transfer content template` and `Transfer content limit` on the tournament in Django admin. The default template is:
 
 ```text
-{participant} thanh toan le phi {tournament_name}
+{participant}
 ```
+
+A team tagged `ABC` therefore copies `USECXXXXXXXXXX ABC`, which also fits in the QR code. Tags and team names can repeat, so only the reference identifies a registration.
 
 `{participant}` becomes the team tag or solo player's in-game name; `{tournament_name}` becomes the tournament name. Staff can write a fixed event name or fixed text instead, for example:
 
@@ -16,9 +18,9 @@ Team registrations require a Team Name and a separate Team Tag: 2–5 ASCII lett
 {participant} thanh toan le phi cho giai dau USEC Championship XV
 ```
 
-Accents, including Vietnamese đ/Đ, are removed and whitespace is collapsed in the displayed/copied text and server snapshot. Original names remain unchanged. Literal braces can be escaped as `{{` and `}}`; unsupported placeholders, format specifications, and conversions are rejected. The character limit defaults to 100 and staff can set it from 1 to 150 for their receiving bank. The UI shows the count; both UI and server reject content over the limit instead of truncating it. A shorter staff template may be necessary for long event or player names.
+Accents, including Vietnamese đ/Đ, are removed and whitespace is collapsed in the displayed/copied text and server snapshot. Original names remain unchanged. Literal braces can be escaped as `{{` and `}}`; unsupported placeholders, format specifications, and conversions are rejected. The character limit defaults to 100 and staff can set it from 1 to 150 for their receiving bank. The limit includes the reference. The UI shows the count; both UI and server reject content over the limit instead of truncating it.
 
-**Payment reference** is an independent tracking identifier: `USEC` plus 10 cryptographically random uppercase letters/digits, excluding confusing `0`, `1`, `I`, and `O`. Database uniqueness and bounded collision retries protect it. It never determines or gets appended to transfer content. Participants see it only after successful registration submission, on the guest confirmation or signed-in registration detail. A displayed reference does not mean payment has been verified. Staff can search either reference or transfer content in the payment-intent admin.
+**Payment reference** is the tracking identifier at the start of the transfer content: `USEC` plus 10 cryptographically random uppercase letters/digits, excluding confusing `0`, `1`, `I`, and `O`. Database uniqueness and bounded collision retries protect it. It is added automatically, so staff cannot leave it out of a custom template. Participants see it after successful registration submission, on the guest confirmation or signed-in registration detail. A displayed reference does not mean payment has been verified. Staff can search either reference or transfer content in the payment-intent admin.
 
 Both guests and signed-in participants submit first, then open the dedicated payment page. Free entries finish immediately. Drafts are automatically saved for seven days without an edit and hold no place. Submitted access is saved separately on the browser using a random 256-bit credential sent only in `X-Registration-Access`; it is never the internal reference or an intent token.
 
@@ -26,7 +28,7 @@ New paid entries reserve a place for the saved deadline. Submitted image proof r
 
 ## Legacy compatibility endpoints
 
-The existing `POST /api/payment-references/` URL is retained for compatibility, but it now returns only a private `token`, the partially resolved `transfer_content_template`, `transfer_content_limit`, amount, and currency. It does **not** return the internal reference. The browser substitutes the participant for its live preview. The server independently renders the final content from the submitted roster/tag and saves it on the intent when registration succeeds.
+The existing `POST /api/payment-references/` URL is retained for compatibility, but it now returns only a private `token`, the partially resolved `transfer_content_template`, `transfer_content_limit`, amount, and currency. The template starts with the payment reference; there is no separate reference field. The browser substitutes the participant for its live preview. The server independently renders the final content from the submitted roster/tag and saves it on the intent when registration succeeds.
 
 Issuance checks tournament publication, registration dates, fees, and capacity, but does not reserve a roster or capacity slot. Responses are not cacheable and issuance is throttled. Legacy clients may retain the private UUID claim token for quote/template compatibility. The staged browser no longer issues a pre-submission quote. It detects tokens left by the earlier form in division-scoped session storage. A later tournament edit does not rewrite instructions already issued. The token attaches an intent atomically to one registration. Fee changes block submission and require organizer assistance; rejected content does not consume the intent. Codes are not expired or recycled.
 
@@ -56,9 +58,9 @@ Catalogue refreshes do not change receiving settings or saved payment instructio
 
 Direct bank transfers with webhooks remain the first intended integration. Personal receiving accounts depend on the organizer connected to SePay; no receiving bank is fixed here. A hosted gateway can follow later.
 
-SePay's `content` is the bank transfer text. Its nullable `code` is extracted from that text using the merchant's configured payment-code pattern; `referenceCode` is the bank's transaction reference and `id` is the SePay transaction identifier. Store those separately from this application's internal reference. The old recommendation to extract `USEC` references from transfer descriptions is superseded by this design.
+SePay's `content` is the bank transfer text. Its nullable `code` is extracted from that text using the merchant's configured payment-code pattern; `referenceCode` is the bank's transaction reference and `id` is the SePay transaction identifier. Store those separately from this application's internal reference. Transfer descriptions now start with the `USEC` reference, so the payment-code pattern can extract it.
 
-Staff text and repeatable team tags are not unique payment identifiers. A webhook must not automatically approve a registration just because its text matches. Before automated verification, define account/destination snapshots and unambiguous reconciliation (or an account-specific payment identifier), verify incoming amount/currency/destination, authenticate delivery, and deduplicate by provider connection/environment plus transaction ID. Ambiguous, unmatched, duplicate, underpaid, and overpaid transfers require explicit handling. Bank-specific VA or description requirements belong to the configured bank connection, not to the internal tracking reference.
+Staff text and repeatable team tags are not unique payment identifiers; the reference is. Participants can still edit or drop it, and instructions issued before this change do not contain it. A webhook must not automatically approve a registration just because its text matches. Before automated verification, define account/destination snapshots and unambiguous reconciliation (or an account-specific payment identifier), verify incoming amount/currency/destination, authenticate delivery, and deduplicate by provider connection/environment plus transaction ID. Ambiguous, unmatched, duplicate, underpaid, and overpaid transfers require explicit handling. Bank-specific VA or description requirements belong to the configured bank connection, not to the payment reference.
 
 Official documentation (webhook contract rechecked 2026-09-14):
 
