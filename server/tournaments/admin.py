@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import models
+from django.forms.models import BaseInlineFormSet
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -11,9 +12,42 @@ from unfold.contrib.forms.widgets import WysiwygWidget
 
 from config.images import sanitize_image_upload
 from config.organizers import is_organizer_staff
+from registrations.models import PaymentIntent, Registration, RegistrationMember
 
 from .models import Game, Tournament, TournamentGame
 from .overview import division_overview
+from .payment_content import normalize_transfer_content, snapshot_transfer_template
+
+
+def validate_transfer_length(tournament, divisions):
+    """Refuse text that a long participant name would push past the bank's limit."""
+
+    def max_length(model, field):
+        return model._meta.get_field(field).max_length
+
+    names = [
+        max_length(RegistrationMember, "gamer_tag_snapshot")
+        if division.is_individual
+        else max_length(Registration, "team_tag")
+        for division in divisions
+        if division.fee_amount > 0
+    ]
+    if not names:
+        return
+    template = snapshot_transfer_template(
+        tournament.transfer_content_template,
+        tournament.name,
+        "X" * max_length(PaymentIntent, "reference"),
+    )
+    length = len(
+        normalize_transfer_content(template.format(participant="X" * max(names)))
+    )
+    if length > tournament.transfer_content_limit:
+        raise ValidationError(
+            f"The bank transfer text can reach {length} characters, over the limit of "
+            f"{tournament.transfer_content_limit}. Shorten the transfer content "
+            "template or the tournament name."
+        )
 
 
 class OrganizerStaffAdmin(ModelAdmin):
@@ -49,8 +83,25 @@ class GameAdmin(OrganizerStaffAdmin):
     prepopulated_fields = {"slug": ("name",)}
 
 
+class TournamentGameFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        # The parent instance already carries the submitted name, template and limit.
+        validate_transfer_length(
+            self.instance,
+            [
+                form.instance
+                for form in self.forms
+                if form.cleaned_data and not form.cleaned_data.get("DELETE")
+            ],
+        )
+
+
 class TournamentGameInline(StackedInline):
     model = TournamentGame
+    formset = TournamentGameFormSet
     extra = 1
     min_num = 0
     show_change_link = True
@@ -162,8 +213,19 @@ class TournamentAdmin(OrganizerStaffAdmin):
         )
 
 
+class TournamentGameAdminForm(forms.ModelForm):
+    def _post_clean(self):
+        super()._post_clean()
+        if not self.errors:
+            try:
+                validate_transfer_length(self.instance.tournament, [self.instance])
+            except ValidationError as error:
+                self.add_error(None, error)
+
+
 @admin.register(TournamentGame)
 class TournamentGameAdmin(OrganizerStaffAdmin):
+    form = TournamentGameAdminForm
     list_display = (
         "tournament",
         "game",

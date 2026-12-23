@@ -289,3 +289,103 @@ class OrganizerNavigationTests(TestCase):
         with Image.open(BytesIO(cleaned.read())) as result:
             self.assertEqual(result.format, "JPEG")
             self.assertFalse(getattr(result, "is_animated", False))
+
+
+class PaidDivisionAdminTests(TestCase):
+    def setUp(self):
+        self.client.force_login(
+            create_account(
+                email="root@example.com",
+                password="strong-password",
+                first_name="Root",
+                last_name="User",
+                is_staff=True,
+                is_superuser=True,
+            )
+        )
+        self.game = Game.objects.create(name="Chess", slug="chess")
+
+    def add_tournament(self, *, roster=1, fee="50000", **tournament):
+        prefix = "tournament_games"
+        return self.client.post(
+            reverse("admin:tournaments_tournament_add"),
+            {
+                "name": "Cup",
+                "slug": "cup",
+                "transfer_content_template": "{participant}",
+                "transfer_content_limit": 100,
+                **tournament,
+                f"{prefix}-TOTAL_FORMS": 1,
+                f"{prefix}-INITIAL_FORMS": 0,
+                f"{prefix}-0-game": self.game.pk,
+                f"{prefix}-0-main_roster_size": roster,
+                f"{prefix}-0-substitute_limit": 0,
+                f"{prefix}-0-registration_opens_at_0": "2027-01-01",
+                f"{prefix}-0-registration_opens_at_1": "08:00",
+                f"{prefix}-0-registration_closes_at_0": "2027-02-01",
+                f"{prefix}-0-registration_closes_at_1": "08:00",
+                f"{prefix}-0-fee_amount": fee,
+                f"{prefix}-0-fee_currency": "VND",
+            },
+        )
+
+    def test_long_tournament_name_is_fine_with_the_default_text(self):
+        self.assertEqual(self.add_tournament(name="N" * 160).status_code, 302)
+
+    def test_transfer_text_that_could_exceed_the_limit_is_refused(self):
+        template = "{participant} {tournament_name}"
+        # 14 reference + 64 in-game name or 5 team tag + 2 spaces leaves 20 or 79.
+        for roster, name_length, saved in ((1, 20, True), (1, 21, False)):
+            with self.subTest(roster=roster, name_length=name_length):
+                response = self.add_tournament(
+                    roster=roster,
+                    name="N" * name_length,
+                    transfer_content_template=template,
+                )
+                self.assertEqual(response.status_code, 302 if saved else 200)
+                self.assertEqual(Tournament.objects.exists(), saved)
+                if not saved:
+                    self.assertContains(response, "can reach 101 characters")
+                Tournament.objects.all().delete()
+        for name_length, saved in ((79, True), (80, False)):
+            with self.subTest(name_length=name_length):
+                self.add_tournament(
+                    roster=5,
+                    name="N" * name_length,
+                    transfer_content_template=template,
+                )
+                self.assertEqual(Tournament.objects.exists(), saved)
+                Tournament.objects.all().delete()
+        self.add_tournament(fee="0", name="N" * 160, transfer_content_template=template)
+        self.assertTrue(Tournament.objects.exists())
+
+    def test_editing_one_division_checks_the_transfer_text(self):
+        tournament = Tournament.objects.create(
+            name="N" * 60,
+            slug="cup",
+            transfer_content_template="{participant} {tournament_name}",
+        )
+        division = TournamentGame.objects.create(
+            tournament=tournament,
+            game=self.game,
+            main_roster_size=5,
+            registration_opens_at=timezone.now(),
+            registration_closes_at=timezone.now() + timedelta(days=1),
+            fee_amount=50000,
+        )
+        response = self.client.post(
+            reverse("admin:tournaments_tournamentgame_change", args=[division.pk]),
+            {
+                "tournament": tournament.pk,
+                "game": self.game.pk,
+                "main_roster_size": 1,
+                "substitute_limit": 0,
+                "registration_opens_at_0": "2027-01-01",
+                "registration_opens_at_1": "08:00",
+                "registration_closes_at_0": "2027-02-01",
+                "registration_closes_at_1": "08:00",
+                "fee_amount": "50000",
+                "fee_currency": "VND",
+            },
+        )
+        self.assertContains(response, "can reach 140 characters")
