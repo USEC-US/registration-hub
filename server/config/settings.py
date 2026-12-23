@@ -109,6 +109,7 @@ CORS_ALLOW_HEADERS = (*default_headers, "x-registration-access")
 CORS_ALLOW_CREDENTIALS = True
 
 MIDDLEWARE = [
+    "config.http.RejectNulBytesMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "servestatic.middleware.ServeStaticMiddleware",
     "corsheaders.middleware.CorsMiddleware",
