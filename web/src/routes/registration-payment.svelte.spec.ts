@@ -420,6 +420,21 @@ it('keeps a proof picked while a background refresh is running', async () => {
 	finishRefresh(privateSession);
 	await expect.element(page.getByText('proof.png', { exact: true })).toBeVisible();
 });
+it('shows a readable fee and copies plain digits for the bank app', async () => {
+	const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+	await render(PaymentPanel, {
+		session: {
+			...privateSession,
+			instructions: { ...privateSession.instructions!, amount: '50000.00' }
+		},
+		authority: { credential: 'ab'.repeat(32) },
+		onupdated: vi.fn()
+	});
+	await expect.element(page.getByText('₫50,000')).toBeVisible();
+	await page.getByRole('button', { name: 'Copy Fee', exact: true }).click();
+	expect(write).toHaveBeenCalledExactlyOnceWith('50000');
+	write.mockRestore();
+});
 it('shows copy failure without losing the full saved transfer content', async () => {
 	const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
 	await render(PaymentPanel, {

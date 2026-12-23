@@ -49,9 +49,9 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
 	import * as m from '#lib/paraglide/messages.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { PublicTournament, PublicTournamentGame } from '#lib/api/types.ts';
 	let { data }: { data: { tournament: PublicTournament; game: PublicTournamentGame } } = $props();
 	// The keyed instance owns these rules through its final departure flush, even if incoming props change first.
@@ -464,10 +464,7 @@
 		}
 	}
 	function formatFee() {
-		return new Intl.NumberFormat(getLocale(), {
-			style: 'currency',
-			currency: instanceData.game.fee_currency
-		}).format(Number(instanceData.game.fee_amount));
+		return formatMoney(instanceData.game.fee_amount, instanceData.game.fee_currency);
 	}
 </script>
 
