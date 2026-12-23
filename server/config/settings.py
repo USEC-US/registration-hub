@@ -108,6 +108,9 @@ CSRF_TRUSTED_ORIGINS = list(
 CORS_ALLOW_HEADERS = (*default_headers, "x-registration-access")
 CORS_ALLOW_CREDENTIALS = True
 
+# Signing in at /admin/login/ directly has no "next" page to return to.
+LOGIN_REDIRECT_URL = "/admin/"
+
 MIDDLEWARE = [
     "config.http.RejectNulBytesMiddleware",
     "django.middleware.security.SecurityMiddleware",

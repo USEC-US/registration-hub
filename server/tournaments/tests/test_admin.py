@@ -394,3 +394,11 @@ class PaidDivisionAdminTests(TestCase):
         response = self.add_tournament(fee="50000.55")
         self.assertContains(response, "Enter a whole number, without decimals.")
         self.assertFalse(Tournament.objects.exists())
+
+    def test_login_page_without_next_lands_on_the_admin(self):
+        self.client.logout()
+        response = self.client.post(
+            reverse("admin:login"),
+            {"username": "root@example.com", "password": "strong-password"},
+        )
+        self.assertRedirects(response, "/admin/")
