@@ -9,7 +9,7 @@
 	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import { onMount } from 'svelte';
 	import type { Snippet } from 'svelte';
-	import { ChevronDown } from '@lucide/svelte';
+	import { ChevronDown, CircleUserRound } from '@lucide/svelte';
 	import Discord from '#lib/components/icons/Discord.svelte';
 	import Facebook from '#lib/components/icons/Facebook.svelte';
 	import Gmail from '#lib/components/icons/Gmail.svelte';
@@ -41,6 +41,20 @@
 			? `${user.last_name} ${user.first_name}`
 			: `${user.first_name} ${user.last_name}`;
 	}
+
+	const accountLinks = $derived(
+		authState.currentUser
+			? [
+					{
+						href: '/account/profile',
+						label: m.nav_welcome({ name: welcomeName(authState.currentUser) }),
+						menuLabel: m.nav_profile()
+					},
+					{ href: '/account/registrations', label: m.nav_my_registrations() },
+					{ href: '/auth/logout', label: m.nav_logout() }
+				]
+			: []
+	);
 
 	onMount(() => {
 		void authState.initialize();
@@ -130,24 +144,38 @@
 			<div class="flex min-h-11 justify-end">
 				<div class="flex">
 					{#if authState.status === 'signed-in' && authState.currentUser}
-						<a
-							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"
-							href={resolve(localizeInternalHref('/account/profile'))}
-						>
-							{m.nav_welcome({ name: welcomeName(authState.currentUser) })}
-						</a>
-						<a
-							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"
-							href={resolve(localizeInternalHref('/account/registrations'))}
-						>
-							{m.nav_my_registrations()}
-						</a>
-						<a
-							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"
-							href={resolve(localizeInternalHref('/auth/logout'))}
-						>
-							{m.nav_logout()}
-						</a>
+						{#each accountLinks as link (link.href)}
+							<a
+								class="hidden items-center border-(--line) px-4 py-2 text-sm font-medium sm:flex"
+								href={resolve(localizeInternalHref(link.href))}
+							>
+								{link.label}
+							</a>
+						{/each}
+						<div class="flex items-center sm:hidden">
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger>
+									{#snippet child({ props })}
+										<Button {...props} variant="ghost" size="sm">
+											<CircleUserRound aria-hidden="true" />
+											{m.nav_account()}
+											<ChevronDown aria-hidden="true" />
+										</Button>
+									{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content align="end">
+									{#each accountLinks as link (link.href)}
+										<DropdownMenu.Item class="min-h-11">
+											{#snippet child({ props })}
+												<a {...props} href={resolve(localizeInternalHref(link.href))}>
+													{link.menuLabel ?? link.label}
+												</a>
+											{/snippet}
+										</DropdownMenu.Item>
+									{/each}
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
+						</div>
 					{:else if authState.status === 'signed-out'}
 						<a
 							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"

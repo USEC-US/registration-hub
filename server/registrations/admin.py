@@ -10,6 +10,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
+from unfold.widgets import UnfoldAdminTextareaWidget
 
 from config.organizers import is_organizer_staff
 
@@ -638,7 +639,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
 
 class RejectionReasonForm(forms.Form):
     reason = forms.CharField(
-        label="Rejection reason", widget=forms.Textarea, strip=True
+        label="Rejection reason", widget=UnfoldAdminTextareaWidget, strip=True
     )
 
 

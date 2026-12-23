@@ -202,7 +202,10 @@ class RegistrationDecisionUiTests(TestCase):
             self.assertContains(self.client.get(page), reject_url)
             self.assertNotContains(self.client.get(page), start_url)
         self.assertContains(self.client.get(approve_url), "Approve registration")
-        self.assertContains(self.client.get(reject_url), "Rejection reason")
+        page = self.client.get(reject_url)
+        self.assertContains(page, "Rejection reason")
+        # Unfold's own text area; the plain Django one has no visible border.
+        self.assertContains(page, "vLargeTextField")
         self.assertContains(
             self.client.post(reject_url, {"reason": " "}), "Rejection reason"
         )

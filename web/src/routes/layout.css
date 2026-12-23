@@ -40,7 +40,7 @@
 	--secondary-foreground: oklch(0.21 0.006 285.885);
 	--muted: oklch(0.96 0.003 325.6);
 	--muted-foreground: oklch(0.542 0.034 322.5);
-	--accent-foreground: oklch(0.212 0.019 322.12);
+	--accent-foreground: var(--primary-foreground);
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: oklch(0.922 0.005 325.62);
 	--input: oklch(0.922 0.005 325.62);
@@ -143,17 +143,6 @@ h3,
 	font-variant-numeric: tabular-nums;
 }
 
-a {
-	color: inherit;
-	text-decoration-color: var(--line);
-	text-underline-offset: 0.18em;
-}
-
-a:hover {
-	color: var(--accent);
-	text-decoration-color: var(--accent);
-}
-
 ::selection {
 	background: color-mix(in srgb, var(--accent) 18%, white);
 }
@@ -236,5 +225,15 @@ a:hover {
 	}
 	html {
 		@apply font-sans;
+	}
+	a {
+		color: inherit;
+		text-decoration-color: var(--line);
+		text-underline-offset: 0.18em;
+	}
+
+	a:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
 	}
 }

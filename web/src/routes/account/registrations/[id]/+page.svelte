@@ -12,6 +12,7 @@
 	import PaymentAttemptForm from '#lib/components/registrations/PaymentAttemptForm.svelte';
 	import StatusTimeline from '#lib/components/registrations/StatusTimeline.svelte';
 	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -69,10 +70,7 @@
 
 	function formatFee(): string {
 		if (!registration) return '';
-		return new Intl.NumberFormat(getLocale(), {
-			style: 'currency',
-			currency: registration.fee_currency_snapshot
-		}).format(Number(registration.fee_amount_snapshot));
+		return formatMoney(registration.fee_amount_snapshot, registration.fee_currency_snapshot);
 	}
 
 	function statusClass(status: RegistrationStatus): string {

@@ -105,23 +105,32 @@ describe('public tournament loaders', () => {
 		});
 	});
 
-	it('maps only API not-found responses to a route 404', async () => {
-		vi.mocked(getTournament).mockRejectedValue(new ApiRequestError(404, 'Not found.'));
+	// The API answers 400 when the slug holds a NUL byte.
+	it.each([
+		['tournament', 404, tournamentDetailLoad],
+		['tournament', 400, tournamentDetailLoad],
+		['registration', 404, registrationLoad],
+		['registration', 400, registrationLoad]
+	])('shows a missing tournament as a 404 on the %s page (API %s)', async (_name, status, load) => {
+		vi.mocked(getTournament).mockRejectedValue(new ApiRequestError(status, 'Rejected.'));
 
 		await expect(
-			tournamentDetailLoad({ fetch: vi.fn(), params: { slug: 'missing' } } as never)
+			load({ fetch: vi.fn(), params: { slug: 'missing', gameId: '10' } } as never)
 		).rejects.toMatchObject({
 			status: 404,
 			body: { message: 'Tournament not found' }
 		});
 	});
 
-	it('preserves unexpected API failures', async () => {
+	it.each([
+		['tournament', tournamentDetailLoad],
+		['registration', registrationLoad]
+	])('preserves unexpected API failures on the %s page', async (_name, load) => {
 		const cause = new ApiRequestError(503, 'Unavailable.');
 		vi.mocked(getTournament).mockRejectedValue(cause);
 
 		await expect(
-			tournamentDetailLoad({ fetch: vi.fn(), params: { slug: tournament.slug } } as never)
+			load({ fetch: vi.fn(), params: { slug: tournament.slug, gameId: '10' } } as never)
 		).rejects.toBe(cause);
 	});
 });

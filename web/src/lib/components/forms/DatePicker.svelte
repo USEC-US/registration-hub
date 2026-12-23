@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { parseDate, type DateValue } from '@internationalized/date';
+	import { CalendarDate, parseDate, type DateValue } from '@internationalized/date';
 	import { Calendar } from '#lib/components/ui/calendar/index.ts';
 	import * as Popover from '#lib/components/ui/popover/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import {
+		addDateSlashes,
 		dateLocale,
 		datePlaceholder,
 		formatDateOnly,
@@ -28,7 +29,11 @@
 		required?: boolean;
 		max?: string;
 	} = $props();
+	// Most players are students, so an empty calendar opens near their birth year.
+	const TYPICAL_BIRTH_MONTH = new CalendarDate(2005, 1, 1);
+
 	let open = $state(false);
+	let leftField = $state(false);
 	let input = $state<HTMLInputElement | null>(null);
 	let text = $state('');
 	let previousValue: string | undefined;
@@ -38,6 +43,8 @@
 	const hintId = $derived(`${id}-format`);
 	const parsedText = $derived(parseDisplayDate(text, locale));
 	const invalid = $derived(Boolean(text && (!parsedText || (max && parsedText > max))));
+	const showError = $derived(invalid && leftField);
+	const invalidMessage = $derived(m.date_invalid({ format: datePlaceholder(locale) }));
 
 	$effect(() => {
 		// Preserve incomplete typing when the published ISO value is cleared.
@@ -48,11 +55,18 @@
 		}
 	});
 	$effect(() => {
-		input?.setCustomValidity(invalid ? m.date_invalid({ format: datePlaceholder(locale) }) : '');
+		input?.setCustomValidity(invalid ? invalidMessage : '');
 	});
 
 	function typeDate(event: Event): void {
-		text = (event.currentTarget as HTMLInputElement).value;
+		const field = event.currentTarget as HTMLInputElement;
+		const deleting = (event as InputEvent).inputType?.startsWith('delete');
+		// Correcting a date in the middle must not move the caret or the other parts.
+		if (!deleting && field.selectionStart === field.value.length) {
+			const completed = addDateSlashes(field.value);
+			if (completed !== field.value) field.value = completed;
+		}
+		text = field.value;
 		const parsed = parseDisplayDate(text, locale);
 		const next = parsed && (!max || parsed <= max) ? parsed : '';
 		previousValue = next;
@@ -82,6 +96,7 @@
 		aria-describedby={hintId}
 		oninput={typeDate}
 		onblur={() => {
+			leftField = true;
 			if (value) text = formatDateOnly(value, locale);
 		}}
 	/>
@@ -105,6 +120,8 @@
 			<Calendar
 				type="single"
 				value={selected}
+				placeholder={selected ?? TYPICAL_BIRTH_MONTH}
+				weekdayFormat={locale === 'vi' ? 'narrow' : 'short'}
 				onValueChange={chooseDate}
 				maxValue={maximum}
 				locale={dateLocale(locale)}
@@ -121,4 +138,6 @@
 		</Popover.Content>
 	</Popover.Root>
 </div>
-<span id={hintId} class="sr-only">{datePlaceholder(locale)}</span>
+<span id={hintId} class={showError ? 'text-sm text-destructive' : 'sr-only'}>
+	{showError ? invalidMessage : datePlaceholder(locale)}
+</span>

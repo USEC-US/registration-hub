@@ -1,11 +1,11 @@
-"""Staff-authored bank transfer instructions, independent of payment references."""
+"""Bank transfer text: the unique payment reference, then the staff-authored template."""
 
 import unicodedata
 from string import Formatter
 
 from django.core.exceptions import ValidationError
 
-DEFAULT_TRANSFER_TEMPLATE = "{participant} thanh toan le phi {tournament_name}"
+DEFAULT_TRANSFER_TEMPLATE = "{participant}"
 
 
 def normalize_transfer_content(value):
@@ -30,14 +30,15 @@ def validate_transfer_template(value):
         raise ValidationError("Enter transfer instructions.")
 
 
-def snapshot_transfer_template(template, tournament_name):
+def snapshot_transfer_template(template, tournament_name, reference):
+    """Put the reference first so a bank that cuts long text still keeps it."""
     validate_transfer_template(template)
 
     # Escape literal braces so the remaining participant placeholder can be filled later.
     def escape(value):
         return value.replace("{", "{{").replace("}", "}}")
 
-    return "".join(
+    return f"{reference} " + "".join(
         escape(literal)
         + (
             "{participant}"

@@ -5,6 +5,7 @@
 		PublicTournamentGame,
 		RegistrationState
 	} from '#lib/api/types.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -53,11 +54,7 @@
 	}
 
 	function fee(): string {
-		return new Intl.NumberFormat(getLocale(), {
-			style: 'currency',
-			currency: game.fee_currency,
-			currencyDisplay: 'code'
-		}).format(Number(game.fee_amount));
+		return formatMoney(game.fee_amount, game.fee_currency);
 	}
 
 	function capacity(): string {

@@ -30,10 +30,11 @@ class TransferTemplateTests(SimpleTestCase):
 
     def test_static_template_and_literal_braces_are_preserved(self):
         template = snapshot_transfer_template(
-            "{{Fees}} {tournament_name} {participant}", "Đấu {Cup}"
+            "{{Fees}} {tournament_name} {participant}", "Đấu {Cup}", "USECREF"
         )
         self.assertEqual(
-            render_transfer_content(template, "Đặng", 100), "{Fees} Dau {Cup} Dang"
+            render_transfer_content(template, "Đặng", 100),
+            "USECREF {Fees} Dau {Cup} Dang",
         )
         self.assertEqual(
             render_transfer_content("Chuyển  tiền\ncho giải", "", 100),

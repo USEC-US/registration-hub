@@ -16,6 +16,7 @@
 		readDraft,
 		writeDraft
 	} from '#lib/registrations/browser-storage.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
 	import { paymentStatusMessage } from '#lib/registrations/payment-status.ts';
 	import * as m from '#lib/paraglide/messages.js';
@@ -280,7 +281,7 @@
 				instructions.bank_name,
 				instructions.account_holder,
 				instructions.account_number,
-				`${instructions.amount} ${instructions.currency}`,
+				formatMoney(instructions.amount, instructions.currency),
 				instructions.qr_contains_transfer_content
 					? m.field_transfer_content()
 					: m.payment_qr_fallback(),
@@ -424,7 +425,7 @@
 						<div class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
 							<div class="flex min-w-0 flex-col gap-4">
 								<dl class="grid gap-3 sm:grid-cols-2">
-									{#each [[m.payment_bank(), instructions.bank_name], [m.payment_account(), instructions.account_number], [m.payment_holder(), instructions.account_holder], [m.game_fee(), `${instructions.amount} ${instructions.currency}`]] as [label, value] (label)}
+									{#each [[m.payment_bank(), instructions.bank_name], [m.payment_account(), instructions.account_number], [m.payment_holder(), instructions.account_holder], [m.game_fee(), formatMoney(instructions.amount, instructions.currency), String(Number(instructions.amount))]] as [label, value, copied = value] (label)}
 										<div
 											class="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-4"
 										>
@@ -436,7 +437,7 @@
 												size="sm"
 												variant="outline"
 												aria-label={`${m.payment_copy()} ${label}`}
-												onclick={() => copy(value)}
+												onclick={() => copy(copied)}
 											>
 												<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
 											</Button>

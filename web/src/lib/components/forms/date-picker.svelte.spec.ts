@@ -1,6 +1,6 @@
 import { fromStore, writable } from 'svelte/store';
 import { expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import DatePicker from './DatePicker.svelte';
@@ -101,4 +101,44 @@ it('reformats an existing birth date when the site language changes', async () =
 	language.current = 'vi';
 	await expect.element(page.getByRole('textbox')).toHaveValue('12/03/2005');
 	expect(birthday.current).toBe('2005-03-12');
+});
+
+it('accepts digits only, keeps the caret when correcting, and explains an invalid date', async () => {
+	overwriteGetLocale(() => 'vi');
+	const state = fromStore(writable(''));
+	await render(DatePicker, {
+		id: 'birthday',
+		name: 'birthday',
+		locale: 'vi',
+		get value() {
+			return state.current;
+		},
+		set value(value) {
+			state.current = value;
+		}
+	});
+	const field = page.getByRole('textbox');
+	await field.click();
+	await userEvent.keyboard('01022004');
+	await expect.element(field).toHaveValue('01/02/2004');
+	expect(state.current).toBe('2004-02-01');
+
+	// Replace the month in place.
+	await userEvent.keyboard('{ArrowLeft>5/}{Backspace>2/}');
+	await expect.element(field).toHaveValue('01//2004');
+	await userEvent.keyboard('03');
+	await expect.element(field).toHaveValue('01/03/2004');
+	expect(state.current).toBe('2004-03-01');
+
+	await field.fill('31/02/2004');
+	await expect.element(page.getByText('dd/mm/yyyy')).toHaveClass('sr-only');
+	await userEvent.tab();
+	await expect.element(page.getByText(/dd\/mm\/yyyy/)).not.toHaveClass('sr-only');
+});
+
+it('opens an empty calendar near a typical birth year', async () => {
+	overwriteGetLocale(() => 'en');
+	await render(DatePicker, { id: 'birthday', name: 'birthday', locale: 'en', max: '2026-09-12' });
+	await page.getByRole('button', { name: 'Open date picker' }).click();
+	await expect.element(page.getByRole('combobox', { name: 'Choose year' })).toHaveValue('2005');
 });

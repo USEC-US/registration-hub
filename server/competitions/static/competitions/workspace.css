@@ -284,16 +284,18 @@
 .cw-form-actions { display: flex; flex-wrap: wrap; gap: .5rem; border-top: 1px solid var(--cw-border); padding-top: 1.25rem; margin-top: 1.5rem; }
 
 /* Results tab */
-.cw-results-pending { display: grid; gap: .5rem; margin-bottom: 1rem; }
+.cw-results-pending { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-bottom: 1rem; }
 .cw-result-row { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(16rem, 2fr) auto; align-items: center; gap: .75rem 1rem; border: 1px solid var(--cw-border); border-radius: var(--cw-radius); background: var(--cw-surface); padding: .625rem 1rem; }
 .cw-result-meta { font-size: .8125rem; }
 .cw-result-meta strong { color: var(--cw-text); }
-.cw-result-sides { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.cw-result-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; gap: .75rem; }
 .cw-result-side { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--cw-text); }
 .cw-result-side span { min-width: 0; overflow-wrap: anywhere; }
 .cw-result-side input, .cw-result-actions select { padding: .375rem .5rem; border: 1px solid var(--cw-border); border-radius: calc(var(--cw-radius) * .75); background: var(--cw-surface); color: var(--cw-text); font: inherit; }
 .cw-result-side input { width: 4.5rem; font-variant-numeric: tabular-nums; }
-.cw-result-actions { display: flex; align-items: center; gap: .5rem; }
+.cw-result-actions { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+/* The forfeit options hold team names, so the menu must not size itself to them. */
+.cw-result-actions select { flex: 1 1 auto; width: 9rem; min-width: 0; }
 .cw-result-seats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem 1rem; list-style: none; padding: 0; }
 .cw-result-row > p, .cw-result-error { grid-column: 1 / -1; }
 .cw-result-error { color: var(--cw-danger); }
@@ -309,9 +311,9 @@
   .cw-step { flex-wrap: wrap; gap: .75rem; }
   .cw-step-content { flex-basis: calc(100% - 3rem); }
   .cw-step > .cw-button { margin-left: 2.75rem; }
-  .cw-tabs { gap: 1rem; }
+  .cw-tabs { flex-wrap: wrap; gap: 0 1rem; }
   .cw-bracket { --cw-gap: 1.5rem; --cw-cell: 12rem; }
-  .cw-form-fields, .cw-comparison, .cw-group-plan-row, .cw-result-row, .cw-result-sides { grid-template-columns: 1fr; }
+  .cw-form-fields, .cw-comparison, .cw-group-plan-row, .cw-result-row, .cw-result-sides { grid-template-columns: minmax(0, 1fr); }
   .cw-change-heading { flex-direction: column; align-items: flex-start; gap: .25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
