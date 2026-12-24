@@ -10,6 +10,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
+from unfold.enums import ActionVariant
 from unfold.widgets import UnfoldAdminTextareaWidget
 
 from config.organizers import is_organizer_staff
@@ -528,11 +529,20 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             },
         )
 
-    @action(permissions=["change"], description="Start review")
+    @action(
+        permissions=["change"],
+        description="Start review",
+        variant=ActionVariant.PRIMARY,
+    )
     def start_review_detail(self, request, object_id):
         return self._decision_view(request, object_id, "Start review", start_review)
 
-    @action(permissions=["change"], description="Approve registration")
+    @action(
+        permissions=["change"],
+        description="Approve registration",
+        # The theme's primary colour is red, too close to the Reject button.
+        variant=ActionVariant.SUCCESS,
+    )
     def approve_detail(self, request, object_id):
         registration = self.get_object(request, object_id)
         if registration is None:
@@ -543,7 +553,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             request, object_id, self._approval_label(registration), approve_registration
         )
 
-    @action(permissions=["change"], description="Reject")
+    @action(permissions=["change"], description="Reject", variant=ActionVariant.DANGER)
     def reject_detail(self, request, object_id):
         return self._decision_view(
             request,

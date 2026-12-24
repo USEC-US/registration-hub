@@ -8,6 +8,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from unfold.enums import ActionVariant
 
 from accounts.models import Institution
 from accounts.tests.factories import create_account
@@ -213,6 +214,25 @@ class RegistrationReviewPanelTests(TestCase):
             self.client.get(self.change_url)
 
         self.assertEqual(len(one), len(five))
+
+    def test_approve_and_reject_do_not_look_the_same(self):
+        self.grant("change_paymentattempt")
+        request = RequestFactory().get(self.change_url)
+        request.user = self.actor
+        model_admin = RegistrationAdmin(Registration, AdminSite())
+
+        variants = {
+            item.method.original_function_name: item.variant
+            for item in model_admin.get_actions_detail(request, self.registration.pk)
+        }
+
+        self.assertEqual(
+            variants,
+            {
+                "approve_detail": ActionVariant.SUCCESS,
+                "reject_detail": ActionVariant.DANGER,
+            },
+        )
 
     def test_view_only_organizer_sees_panel_without_decisions(self):
         self.group.permissions.remove(
