@@ -1,5 +1,6 @@
 export type RegistrationState = 'not_open' | 'open' | 'full' | 'closed';
-export type RegistrationStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+export type RegistrationStatus =
+	'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'WITHDRAWN';
 export type PaymentAttemptStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
 export type PaymentState = 'NOT_REQUIRED' | 'UNPAID' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 
@@ -459,7 +460,7 @@ export interface RegistrationRead {
 	team_name: string;
 	team_tag: string;
 	status: RegistrationStatus;
-	rejection_reason: string;
+	decision_reason: string;
 	fee_amount_snapshot: string;
 	fee_currency_snapshot: string;
 	submitted_at: string;

@@ -140,7 +140,7 @@ class OrganizerNavigationTests(TestCase):
                 Tournament,
                 tournament,
                 "registration_count",
-                5,
+                6,
                 "admin:registrations_registration_changelist",
                 {"tournament_game__tournament__id__exact": tournament.pk},
                 {item.pk for item in self.registrations},

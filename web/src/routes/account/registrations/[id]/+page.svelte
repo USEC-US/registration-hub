@@ -57,6 +57,8 @@
 				return m.status_APPROVED();
 			case 'REJECTED':
 				return m.status_REJECTED();
+			case 'WITHDRAWN':
+				return m.status_WITHDRAWN();
 		}
 	}
 
@@ -172,9 +174,9 @@
 				</Card.Description>
 				<div class="mt-6 flex flex-col items-start gap-2">
 					<p>{paymentStatusMessage(registration)}</p>
-					{#if registration.rejection_reason}
+					{#if registration.decision_reason}
 						<p class="whitespace-pre-line">
-							{m.registration_rejection_reason({ reason: registration.rejection_reason })}
+							{m.registration_decision_reason({ reason: registration.decision_reason })}
 						</p>
 					{/if}
 					{#if registration.payment_reference}
@@ -266,7 +268,7 @@
 			</Card.Root>
 		</div>
 
-		{#if registration.payment_required && !registration.payment_due_at && !registration.expired && registration.status !== 'REJECTED' && ['UNPAID', 'REJECTED'].includes(registration.payment_state)}
+		{#if registration.payment_required && !registration.payment_due_at && !registration.expired && !['REJECTED', 'WITHDRAWN'].includes(registration.status) && ['UNPAID', 'REJECTED'].includes(registration.payment_state)}
 			<div class="mt-8">
 				<PaymentAttemptForm
 					registrationId={registration.id}

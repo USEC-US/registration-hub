@@ -63,9 +63,7 @@
 		serverEpoch = 0,
 		refreshedBoundary = false;
 	const terminal = $derived(
-		session.expired ||
-			session.registration.status === 'EXPIRED' ||
-			session.registration.status === 'REJECTED'
+		session.expired || ['EXPIRED', 'REJECTED', 'WITHDRAWN'].includes(session.registration.status)
 	);
 	const actionable = $derived(
 		!terminal &&
@@ -352,15 +350,11 @@
 
 			{#if terminal}
 				<Alert.Root variant="destructive">
-					<Alert.Title>
-						{session.registration.status === 'REJECTED'
-							? m.registration_rejected_notice()
-							: m.registration_expired_notice()}
-					</Alert.Title>
+					<Alert.Title>{paymentStatusMessage(session.registration)}</Alert.Title>
 					<Alert.Description>
-						{#if session.registration.rejection_reason}
+						{#if session.registration.decision_reason}
 							<p class="whitespace-pre-line">
-								{m.registration_rejection_reason({ reason: session.registration.rejection_reason })}
+								{m.registration_decision_reason({ reason: session.registration.decision_reason })}
 							</p>
 						{/if}
 						<p>{m.payment_terminal_contact()}</p>

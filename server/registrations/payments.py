@@ -35,7 +35,7 @@ def create_payment_intent(*, tournament_game, registration=None, payment_setting
             raise ValidationError("Payment division does not match registration.")
         if is_expired(registration, now=timezone.now()) or (
             registration.payment_due_at is not None
-            and registration.status == Registration.Status.REJECTED
+            and registration.status not in Registration.active_statuses()
         ):
             raise ValidationError("This payment reservation is no longer active.")
     tournament_game = (

@@ -265,7 +265,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
             registration = lock_registration(registration.pk)
             if is_expired(registration, now=timezone.now()) or (
                 registration.payment_due_at is not None
-                and registration.status == Registration.Status.REJECTED
+                and registration.status not in Registration.active_statuses()
             ):
                 raise _as_drf_validation_error(
                     DjangoValidationError(
@@ -292,7 +292,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
             registration = lock_registration(registration.pk)
             if is_expired(registration, now=timezone.now()) or (
                 registration.payment_due_at is not None
-                and registration.status == Registration.Status.REJECTED
+                and registration.status not in Registration.active_statuses()
             ):
                 raise _as_drf_validation_error(
                     DjangoValidationError(

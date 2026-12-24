@@ -28,8 +28,11 @@
                                 <span class="font-normal text-base-500">· {{ member.date_of_birth_snapshot|date:"d/m/Y"|default:"—" }} · ID {{ member.student_id_snapshot|default:"—" }}</span>
                             </div>
                             <div class="text-base-500">
-                                {{ member.institution.label|default:member.school_snapshot|default:"—" }} · {{ member.gamer_tag_snapshot }} · {{ member.get_roster_role_display }}{% if member.user %} · account {{ member.user }}{% endif %}
+                                {{ member.institution.label|default:member.school_snapshot|default:"—" }} · {{ member.gamer_tag_snapshot }} · {{ member.get_roster_role_display }}{% if member.tag_released %} · tag released{% endif %}{% if member.user %} · account {{ member.user }}{% endif %}
                             </div>
+                            {% if member.tag_conflicts %}
+                                <p class="font-medium text-red-700 dark:text-red-500">Same gamer tag in{% for pk in member.tag_conflicts %} <a class="underline" href="{% url 'admin:registrations_registration_change' pk %}">Registration #{{ pk }}</a>{% if not forloop.last %},{% endif %}{% endfor %}</p>
+                            {% endif %}
                         </li>
                     {% empty %}
                         <li class="py-2 text-base-500">No players.</li>

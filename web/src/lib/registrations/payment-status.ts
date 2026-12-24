@@ -11,6 +11,7 @@ export function paymentStatusMessage({
 	tournament_game: Pick<RegistrationRead['tournament_game'], 'tournament_name' | 'game_name'>;
 }): string {
 	if (status === 'REJECTED') return m.registration_rejected_notice();
+	if (status === 'WITHDRAWN') return m.registration_withdrawn_notice();
 	if (expired || status === 'EXPIRED') return m.registration_expired_notice();
 	if (status === 'APPROVED')
 		return m.registration_approved_confirmation({
@@ -41,7 +42,8 @@ export function paymentLinkLabel({
 }: Pick<RegistrationRead, 'payment_required' | 'payment_state' | 'expired' | 'status'>):
 	string | null {
 	// Closed entries still need the page: it offers contact details and a new draft.
-	if (expired || status === 'EXPIRED' || status === 'REJECTED') return m.registration_next_steps();
+	if (expired || ['EXPIRED', 'REJECTED', 'WITHDRAWN'].includes(status))
+		return m.registration_next_steps();
 	return payment_required && ['UNPAID', 'REJECTED'].includes(payment_state)
 		? m.payment_page()
 		: null;

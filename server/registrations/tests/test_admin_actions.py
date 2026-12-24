@@ -265,6 +265,31 @@ class RegistrationDecisionUiTests(TestCase):
         self.assertContains(self.client.get(self.url("history")), "Missing student ID")
         self.assertEqual(self.client.post(self.url("approve_detail")).status_code, 403)
 
+    def test_approved_entry_can_be_withdrawn_with_a_reason(self):
+        withdraw_url = self.url("withdraw_detail")
+        self.registration.status = Registration.Status.UNDER_REVIEW
+        self.registration.save(update_fields=("status",))
+        self.assertNotContains(self.client.get(self.url("change")), withdraw_url)
+        self.registration.status = Registration.Status.APPROVED
+        self.registration.save(update_fields=("status",))
+        self.assertContains(self.client.get(self.url("change")), withdraw_url)
+
+        self.assertContains(
+            self.client.post(withdraw_url, {"reason": " "}), "This field is required"
+        )
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.APPROVED)
+
+        response = self.client.post(withdraw_url, {"reason": "Team dropped out"})
+        self.assertEqual(response.status_code, 302)
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, "WITHDRAWN")
+        self.assertEqual(
+            self.registration.status_events.last().note, "Team dropped out"
+        )
+        self.assertContains(self.client.get(self.url("history")), "Team dropped out")
+        self.assertNotContains(self.client.get(self.url("change")), withdraw_url)
+
     def test_decision_post_requires_csrf(self):
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.force_login(self.actor)

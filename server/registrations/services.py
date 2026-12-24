@@ -237,7 +237,9 @@ def submit_registration(
                     m.institution_id,
                     normalize_institution_label(m.school_snapshot),
                 )
-                for m in RegistrationMember.objects.filter(registration__in=active)
+                for m in RegistrationMember.objects.filter(
+                    registration__in=active, tag_released=False
+                )
             ]
             for member, institution in resolved:
                 tag = normalize_institution_label(member.gamer_tag_snapshot)
@@ -504,6 +506,18 @@ def _transition_registration(
             raise ValidationError(
                 f"Cannot move a {registration.status} registration to {to_status}."
             )
+        if (
+            to_status == Registration.Status.WITHDRAWN
+            and registration.competition_entries.filter(
+                is_selected=True,
+                status="ACTIVE",
+                competition__stages__published_at__isnull=False,
+            ).exists()
+        ):
+            raise ValidationError(
+                "This entry is in a published bracket. Withdraw it in the "
+                "competition first."
+            )
         verified_attempt_id = None
         if (
             to_status == Registration.Status.APPROVED
@@ -542,7 +556,8 @@ def _transition_registration(
             to_status=to_status,
             actor=actor,
             note=note.strip(),
-            note_visible_to_player=to_status == Registration.Status.REJECTED,
+            note_visible_to_player=to_status
+            in (Registration.Status.REJECTED, Registration.Status.WITHDRAWN),
         )
         announce(f"registration:{registration.pk}")
         audit = f"Registration {expected_status} -> {to_status}"
@@ -591,6 +606,38 @@ def reject_registration(*, actor, registration_id: int, note: str) -> Registrati
         to_status=Registration.Status.REJECTED,
         note=note,
     )
+
+
+def withdraw_registration(*, actor, registration_id: int, note: str) -> Registration:
+    if not note.strip():
+        raise ValidationError("A withdrawal reason is required.")
+    return _transition_registration(
+        actor=actor,
+        registration_id=registration_id,
+        expected_status=Registration.Status.APPROVED,
+        to_status=Registration.Status.WITHDRAWN,
+        note=note,
+    )
+
+
+def release_gamer_tag(
+    *, actor, registration_id: int, member: RegistrationMember, note: str = ""
+) -> None:
+    require_organizer(actor, "registrations.change_registration")
+    with transaction.atomic():
+        registration = lock_registration(registration_id)
+        if registration.status not in Registration.active_statuses():
+            raise ValidationError("This registration no longer holds a gamer tag.")
+        if member.registration_id != registration.pk:
+            raise ValidationError("This player is not in the registration.")
+        member.tag_released = True
+        member.save(update_fields=("tag_released",))
+        LogEntry.objects.log_actions(
+            user_id=actor.pk,
+            queryset=[registration],
+            action_flag=CHANGE,
+            change_message=f"Released gamer tag {member.gamer_tag_snapshot}",
+        )
 
 
 def submit_payment_attempt(
@@ -643,7 +690,7 @@ def submit_payment_attempt(
             if is_expired(registration, now=timezone.now()):
                 raise ValidationError("Payment reservation has expired.")
             if registration.payment_due_at is not None and (
-                registration.status == Registration.Status.REJECTED
+                registration.status not in Registration.active_statuses()
                 or payment_state(registration) in ("PENDING", "VERIFIED")
             ):
                 raise ValidationError(
@@ -689,7 +736,7 @@ def review_payment_attempt(
         registration.refresh_from_db()
         if registration.payment_due_at is not None and (
             is_expired(registration, now=timezone.now())
-            or registration.status == Registration.Status.REJECTED
+            or registration.status not in Registration.active_statuses()
         ):
             raise ValidationError("This registration is no longer active.")
         payment_attempt = PaymentAttempt.objects.select_for_update().get(

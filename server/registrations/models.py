@@ -21,6 +21,7 @@ class Registration(models.Model):
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
         EXPIRED = "EXPIRED", "Expired"
+        WITHDRAWN = "WITHDRAWN", "Withdrawn"
 
     tournament_game = models.ForeignKey(
         TournamentGame,
@@ -103,6 +104,8 @@ class RegistrationMember(models.Model):
         max_length=10, choices=RosterRole.choices, default=RosterRole.MAIN
     )
     display_order = models.PositiveSmallIntegerField(validators=[MinValueValidator(1)])
+    # Set by an organizer so that a disputed tag no longer blocks its real owner.
+    tag_released = models.BooleanField(default=False, editable=False)
 
     class Meta:
         ordering = ("display_order", "pk")

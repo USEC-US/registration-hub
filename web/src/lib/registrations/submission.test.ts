@@ -87,7 +87,7 @@ const registration: RegistrationRead = {
 			display_order: 0
 		}
 	],
-	rejection_reason: '',
+	decision_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-09-15T01:00:00Z' }],
 	payment_attempts: []
 };

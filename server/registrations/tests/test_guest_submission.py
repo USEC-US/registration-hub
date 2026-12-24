@@ -263,6 +263,39 @@ class GuestSubmissionTests(APITestCase):
         self.assertEqual(registration.status_events.count(), 3)
         self.assertEqual(self.post(payload).status_code, 201)
 
+    def test_withdrawing_an_approved_entry_frees_its_slot_and_gamer_tag(self):
+        from registrations.services import withdraw_registration
+
+        Registration.objects.all().delete()
+        self.tournament_game.registration_capacity = 1
+        self.tournament_game.save()
+        registration = Registration.objects.get(pk=self.post().data["id"])
+        registration.status = Registration.Status.APPROVED
+        registration.save()
+        self.assertEqual(self.post().status_code, 400)
+
+        self.owner.is_superuser = True
+        withdraw_registration(
+            actor=self.owner, registration_id=registration.pk, note="Dropped out"
+        )
+        self.assertEqual(self.post().status_code, 201)
+
+    def test_released_gamer_tag_no_longer_blocks_the_real_player(self):
+        from registrations.services import release_gamer_tag
+
+        squatter = self.payload()
+        squatter["members"][0]["institution_label"] = ""
+        first = Registration.objects.get(pk=self.post(squatter).data["id"])
+        self.assertEqual(self.post().status_code, 400)
+
+        self.owner.is_superuser = True
+        release_gamer_tag(
+            actor=self.owner, registration_id=first.pk, member=first.members.get()
+        )
+        self.assertEqual(self.post().status_code, 201)
+        # The new holder is protected again.
+        self.assertEqual(self.post().status_code, 400)
+
     def test_schoolless_player_cannot_repeat_same_gamer_tag_with_a_school(self):
         payload = self.payload()
         payload["members"][0]["institution_label"] = ""

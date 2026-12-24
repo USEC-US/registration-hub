@@ -23,6 +23,8 @@
 				return m.status_APPROVED();
 			case 'REJECTED':
 				return m.status_REJECTED();
+			case 'WITHDRAWN':
+				return m.status_WITHDRAWN();
 		}
 	}
 

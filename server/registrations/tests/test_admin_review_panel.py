@@ -223,6 +223,79 @@ class RegistrationReviewPanelTests(TestCase):
         self.assertNotContains(page, "Unpaid, pay by")
         self.assertNotContains(page, "Payment deadline passed")
 
+    def other_entry(self, tag, **fields):
+        other = Registration.objects.create(
+            tournament_game=self.registration.tournament_game,
+            team_name="Team Beta",
+            fee_amount_snapshot=0,
+            fee_currency_snapshot="VND",
+            **{"status": Registration.Status.SUBMITTED, **fields},
+        )
+        RegistrationMember.objects.create(
+            registration=other,
+            display_order=1,
+            gamer_tag_snapshot=tag,
+            school_snapshot="Another school",
+        )
+        return other
+
+    def test_panel_warns_about_another_active_entry_with_the_same_gamer_tag(self):
+        self.add_member(1, gamer_tag_snapshot="Lan #1")
+        warning = "Same gamer tag in"
+        self.other_entry("lan #2")
+        self.other_entry("lan #1", status=Registration.Status.REJECTED)
+        self.assertNotContains(self.client.get(self.change_url), warning)
+
+        other = self.other_entry(" LAN  #1 ")
+        page = self.client.get(self.change_url)
+        self.assertContains(page, warning, count=1)
+        self.assertContains(
+            page, reverse("admin:registrations_registration_change", args=[other.pk])
+        )
+
+    def test_organizer_releases_one_gamer_tag(self):
+        disputed = self.add_member(1, gamer_tag_snapshot="lan#1")
+        kept = self.add_member(2, gamer_tag_snapshot="minh#2")
+        url = reverse(
+            "admin:registrations_registration_release_tag_detail",
+            args=[self.registration.pk],
+        )
+        self.assertContains(self.client.get(self.change_url), url)
+        self.assertContains(self.client.get(url), "lan#1")
+
+        response = self.client.post(url, {"member": disputed.pk})
+        self.assertEqual(response.status_code, 302)
+        disputed.refresh_from_db()
+        kept.refresh_from_db()
+        self.assertTrue(disputed.tag_released)
+        self.assertFalse(kept.tag_released)
+        self.assertContains(self.client.get(self.change_url), "tag released")
+        history = reverse(
+            "admin:registrations_registration_history", args=[self.registration.pk]
+        )
+        self.assertContains(self.client.get(history), "Released gamer tag lan#1")
+
+        other = self.other_entry("other#1")
+        response = self.client.post(url, {"member": other.members.get().pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(other.members.get().tag_released)
+
+        self.registration.status = Registration.Status.REJECTED
+        self.registration.save()
+        self.assertNotContains(self.client.get(self.change_url), url)
+
+    def test_releasing_a_tag_needs_roster_view_permission(self):
+        self.group.permissions.remove(
+            Permission.objects.get(codename="view_registrationmember")
+        )
+        self.add_member(1, gamer_tag_snapshot="lan#1")
+        url = reverse(
+            "admin:registrations_registration_release_tag_detail",
+            args=[self.registration.pk],
+        )
+        self.assertNotContains(self.client.get(self.change_url), url)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
     def test_panel_for_free_registration(self):
         self.registration.fee_amount_snapshot = 0
         self.registration.save(update_fields=("fee_amount_snapshot",))
@@ -260,6 +333,7 @@ class RegistrationReviewPanelTests(TestCase):
             {
                 "approve_detail": ActionVariant.SUCCESS,
                 "reject_detail": ActionVariant.DANGER,
+                "release_tag_detail": ActionVariant.DEFAULT,
             },
         )
 
