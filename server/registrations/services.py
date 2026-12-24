@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -44,6 +45,17 @@ from .reservations import (
 # Unpaid entries hold a slot until their deadline. Players on a campus network can
 # share one address, so this must leave room for several teams paying at once.
 UNPAID_ENTRIES_PER_ADDRESS = 5
+
+
+# Letters that render as nothing, so category alone does not catch them.
+_BLANK_LETTERS = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\ufe00-\ufe0f]")
+
+
+def normalize_gamer_tag(value: str) -> str:
+    """Compare tags as people read them: "" means nothing visible was typed."""
+    text = unicodedata.normalize("NFKC", " ".join(value.split()))
+    text = "".join(c for c in text if not unicodedata.category(c).startswith("C"))
+    return normalize_institution_label(_BLANK_LETTERS.sub("", text))
 
 
 def _network_of(address: str) -> str:
@@ -267,7 +279,7 @@ def submit_registration(
                 resolved.append((member, institution))
             claims = [
                 (
-                    normalize_institution_label(m.gamer_tag_snapshot),
+                    normalize_gamer_tag(m.gamer_tag_snapshot),
                     m.institution_id,
                     normalize_institution_label(m.school_snapshot),
                 )
@@ -275,31 +287,40 @@ def submit_registration(
                     registration__in=active, tag_released=False
                 )
             ]
-            for member, institution in resolved:
-                tag = normalize_institution_label(member.gamer_tag_snapshot)
+            other_entries = len(claims)
+            for number, (member, institution) in enumerate(resolved, 1):
+                tag = normalize_gamer_tag(member.gamer_tag_snapshot)
                 label = (
                     normalize_institution_label(institution.label)
                     if institution
                     else ""
                 )
-                if any(
-                    tag == old_tag
-                    and (
-                        institution is None
-                        or (old_id is None and not old_label)
-                        or (
-                            institution.pk == old_id
-                            if old_id is not None
-                            else label == old_label
+                clash = next(
+                    (
+                        position
+                        for position, (old_tag, old_id, old_label) in enumerate(claims)
+                        if tag == old_tag
+                        and (
+                            institution is None
+                            or (old_id is None and not old_label)
+                            or (
+                                institution.pk == old_id
+                                if old_id is not None
+                                else label == old_label
+                            )
                         )
+                    ),
+                    None,
+                )
+                if clash is not None:
+                    problem = (
+                        "this gamer tag already has an active registration in this "
+                        "division."
+                        if clash < other_entries
+                        else f'gamer tag "{member.gamer_tag_snapshot.strip()}" is '
+                        f"already used by player {clash - other_entries + 1}."
                     )
-                    for old_tag, old_id, old_label in claims
-                ):
-                    raise ValidationError(
-                        {
-                            "members": "A player already has an active registration in this division."
-                        }
-                    )
+                    raise ValidationError({"members": f"Player {number}: {problem}"})
                 claims.append((tag, institution.pk if institution else None, label))
             submitted_at = timezone.now()
             if submitted_at >= tournament_game.registration_closes_at:
@@ -524,7 +545,7 @@ def _validate_roster(
         raise ValidationError("Roster display order must be unique.")
     if {member.display_order for member in members} != set(range(1, len(members) + 1)):
         raise ValidationError("Roster display order must be contiguous from one.")
-    if any(not member.gamer_tag_snapshot.strip() for member in members):
+    if any(not normalize_gamer_tag(member.gamer_tag_snapshot) for member in members):
         raise ValidationError("Every player needs a gamer tag.")
 
 

@@ -14,7 +14,6 @@ from unfold.decorators import action
 from unfold.enums import ActionVariant
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
-from accounts.services.institutions import normalize_institution_label
 from config.organizers import is_organizer_staff
 
 from .admin_forms import PaymentSettingsForm
@@ -31,6 +30,7 @@ from .models import (
 from .reservations import active_registrations, is_expired, payment_state
 from .services import (
     approve_registration,
+    normalize_gamer_tag,
     reject_registration,
     release_gamer_tag,
     start_review,
@@ -428,11 +428,11 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                     tournament_game=registration.tournament_game_id
                 )
             ).exclude(registration=registration):
-                tag = normalize_institution_label(other.gamer_tag_snapshot)
+                tag = normalize_gamer_tag(other.gamer_tag_snapshot)
                 conflicts.setdefault(tag, []).append(other.registration_id)
         members = list(registration.members.all())
         for member in members:
-            tag = normalize_institution_label(member.gamer_tag_snapshot)
+            tag = normalize_gamer_tag(member.gamer_tag_snapshot)
             member.tag_conflicts = conflicts.get(tag, [])
         return members
 

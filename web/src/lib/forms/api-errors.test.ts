@@ -61,6 +61,19 @@ describe('server errors on the Vietnamese site', () => {
 		).toEqual(['dự phòng']);
 	});
 
+	it('names the players who share a gamer tag', () => {
+		expect(formError('Player 3: gamer tag "Phoenix" is already used by player 1.')).toBe(
+			'Thành viên 3: Tên trong game "Phoenix" trùng với thành viên 1.'
+		);
+	});
+
+	it('translates impossible contact details', () => {
+		expect(formError('Enter a phone number with 8 to 15 digits.')).toBe(
+			'Nhập số điện thoại có từ 8 đến 15 chữ số.'
+		);
+		expect(formError('Enter a Facebook link or name.')).toBe('Nhập liên kết hoặc tên Facebook.');
+	});
+
 	it('keeps a reason it does not know', () => {
 		expect(formError('Something new happened.')).toBe('Something new happened.');
 	});
