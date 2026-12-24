@@ -22,6 +22,7 @@
 	import * as Field from '#lib/components/ui/field/index.ts';
 	import * as Alert from '#lib/components/ui/alert/index.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
+	import { scrollFade } from '#lib/scroll-fade.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatTournamentDateTime } from '#lib/time/tournament-time.ts';
@@ -107,7 +108,9 @@
 						: roundName;
 				for (const match of round.matches) {
 					labels.set(match.id, {
-						code: match.code,
+						// "Vòng chung kết-M9" is too long for a card, and the page names the stage.
+						// Change history spans stages, so it keeps the full code.
+						code: /-(M\d+)$/.exec(match.code)?.[1] ?? match.code,
 						round: data.competition.stages.length > 1 ? `${stage.name} · ${context}` : context
 					});
 				}
@@ -415,7 +418,7 @@
 						class="grid grid-cols-[minmax(0,1fr)_2rem] items-center gap-3 px-3 py-2 text-sm"
 					>
 						<span class="flex min-w-0 flex-col items-start gap-1">
-							<span class="max-w-full truncate">{slotLabel(slot)}</span>
+							<span class="max-w-full truncate" title={slotLabel(slot)}>{slotLabel(slot)}</span>
 							{#if slot.entry && slot.entry.status !== 'ACTIVE'}<Badge variant="outline">
 									{availabilityLabel(slot.entry.status)}
 								</Badge>{/if}
@@ -698,6 +701,7 @@
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to a wide standings table) -->
 				<div
 					class="cw-bracket-scroll max-w-full overflow-x-auto rounded-xl border"
+					{@attach scrollFade}
 					role="region"
 					aria-labelledby="swiss-standings-heading"
 					tabindex="0"
@@ -948,6 +952,7 @@
 								<!-- svelte-ignore a11y_no_noninteractive_tabindex (scrolling bracket needs keyboard focus) -->
 								<div
 									class="desktop-bracket hidden overflow-x-auto pb-4 md:block"
+									{@attach scrollFade}
 									role="region"
 									aria-label={sectionLabel(section)}
 									tabindex="0"
@@ -984,6 +989,7 @@
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex (scrolling bracket needs keyboard focus) -->
 					<div
 						class="desktop-bracket hidden overflow-x-auto pb-4 md:block"
+						{@attach scrollFade}
 						role="region"
 						aria-label={m.bracket_rounds()}
 						tabindex="0"
@@ -1088,9 +1094,7 @@
 									{#if change.reset_matches?.length}
 										<p>
 											{m.bracket_change_affected({
-												codes: change.reset_matches
-													.map((match) => matchLabels.get(match.match_id)?.code ?? match.match_code)
-													.join(', ')
+												codes: change.reset_matches.map((match) => match.match_code).join(', ')
 											})}
 										</p>
 									{/if}
@@ -1101,20 +1105,18 @@
 												href={`#change-${change.revision}-match-${snapshot.match_id}`}
 											>
 												{m.bracket_swiss_historical_match({
-													code: matchLabels.get(snapshot.match_id)?.code ?? snapshot.match_code
+													code: snapshot.match_code
 												})}
 											</a>
 										{/if}
 										<p id={`change-${change.revision}-match-${snapshot.match_id}`}>
-											{matchLabels.get(snapshot.match_id)?.code ?? snapshot.match_code}: {snapshotSummary(
-												snapshot
-											)}
+											{snapshot.match_code}: {snapshotSummary(snapshot)}
 										</p>
 									{/each}
 									{#each change.reset_final_changes ?? [] as reset (reset.match_id)}
 										<p>
 											{m.bracket_reset_change({
-												code: matchLabels.get(reset.match_id)?.code ?? reset.match_code,
+												code: reset.match_code,
 												before: activationLabel(reset.before),
 												after: activationLabel(reset.after)
 											})}
@@ -1131,7 +1133,7 @@
 										class="w-fit text-primary underline underline-offset-4"
 										href={`#change-${change.revision}-impact-${impact.match_id}`}
 									>
-										{matchLabels.get(impact.match_id)?.code ?? impact.before.match_code}
+										{impact.before.match_code}
 									</a>
 									{#if impact.before.match_id}<p>
 											{m.bracket_change_before({

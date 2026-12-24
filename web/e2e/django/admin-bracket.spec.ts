@@ -651,7 +651,7 @@ test('multi-stage organizers lock groups, publish a saved draw and retire played
 	await expect(
 		spectator
 			.locator('.mobile-bracket')
-			.getByText(/Playoffs-M/)
+			.getByText(/^M\d+$/)
 			.first()
 	).toBeVisible();
 	expect(await spectator.locator('body').textContent()).not.toContain('PRIVATE-MS');

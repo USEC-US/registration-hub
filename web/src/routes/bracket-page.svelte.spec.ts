@@ -1,8 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { invalidate } from '$app/navigation';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import type { PublicCompetition, PublicCompetitionChangesPage } from '#lib/api/types.ts';
+import type {
+	PublicCompetition,
+	PublicCompetitionChangesPage,
+	PublicCompetitionMatchSnapshot
+} from '#lib/api/types.ts';
 import { competitionDependency } from '#lib/api/competitions.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { subscribe, type RealtimeEvent } from '#lib/realtime/socket.svelte.ts';
@@ -291,6 +295,65 @@ describe('public bracket page', () => {
 		complete.stages[0].completed_without_champion = true;
 		await render(BracketPage, { data: data(complete) } as never);
 		await expect.element(page.getByText('No champion', { exact: true })).toBeVisible();
+	});
+
+	it('uses short match codes and keeps the full slot name in a tooltip', async () => {
+		const value = doubleElimination('CONDITIONAL');
+		const stage = value.stages[0];
+		stage.name = 'Vòng chung kết toàn thành';
+		for (const round of stage.rounds)
+			for (const match of round.matches) match.code = `${stage.name}-M${match.id}`;
+		const { container } = await render(BracketPage, { data: data(value) } as never);
+
+		const headings = [...container.querySelectorAll('.desktop-bracket article h3')];
+		expect(headings.map((heading) => heading.textContent?.trim())).toEqual([
+			'M31',
+			'M32',
+			'M33',
+			'M34'
+		]);
+		const slot = container.querySelector('[title="Loser of M31"]');
+		expect(slot?.textContent).toBe('Loser of M31');
+	});
+
+	it('keeps full match codes in the change history, which can span stages', async () => {
+		const value = structuredClone(competition);
+		const match = value.stages[0].rounds[0].matches[0];
+		match.code = 'Final bracket-M1';
+		const history = structuredClone(changes);
+		const change = history.results.find((item) => item.kind === 'result_corrected')!;
+		change.reset_matches = [
+			{
+				...(change.before as PublicCompetitionMatchSnapshot),
+				match_id: match.id,
+				match_code: match.code
+			}
+		];
+		const { container } = await render(BracketPage, {
+			data: { ...data(value), changes: history }
+		} as never);
+		expect(container.querySelector('article h3')?.textContent?.trim()).toBe('M1');
+		expect(
+			container.querySelector(`#change-${change.revision}-match-${match.id}`)?.textContent
+		).toContain('Final bracket-M1:');
+	});
+
+	it('fades the edge of a wide bracket until it is scrolled to the end', async () => {
+		const { innerWidth, innerHeight } = window;
+		onTestFinished(() => page.viewport(innerWidth, innerHeight));
+		await page.viewport(800, 800);
+		const wide = structuredClone(competition);
+		const [round] = wide.stages[0].rounds;
+		wide.stages[0].rounds = [1, 2, 3, 4].map((number) => ({
+			...structuredClone(round),
+			id: 100 + number,
+			number
+		}));
+		const { container } = await render(BracketPage, { data: data(wide) } as never);
+		const scroller = container.querySelector<HTMLElement>('.desktop-bracket')!;
+		await expect.poll(() => getComputedStyle(scroller).maskImage).toContain('gradient');
+		scroller.scrollLeft = scroller.scrollWidth;
+		await expect.poll(() => getComputedStyle(scroller).maskImage).toBe('none');
 	});
 
 	it('groups double elimination sections and explains all reset states', async () => {
@@ -921,9 +984,7 @@ describe('public Swiss qualification', () => {
 				locale === 'en' ? 'Awaiting qualification resolution' : 'Chờ phân định suất đi tiếp'
 			);
 			expect(container.querySelectorAll('article')).toHaveLength(1);
-			expect(container.querySelector('article h3')?.textContent).toContain(
-				'Swiss qualification-M3'
-			);
+			expect(container.querySelector('article h3')?.textContent).toContain('M3');
 			await page
 				.getByRole('combobox', { name: locale === 'en' ? 'Round' : 'Vòng đấu', exact: true })
 				.selectOptions('3');
@@ -1029,7 +1090,7 @@ describe('public Swiss qualification', () => {
 		await expect
 			.element(page.getByRole('combobox', { name: 'Round', exact: true }))
 			.toHaveValue('3');
-		expect(container.querySelector('article h3')?.textContent).toContain('Swiss qualification-M1');
+		expect(container.querySelector('article h3')?.textContent).toContain('M1');
 	});
 
 	it.each(['en', 'vi'] as const)(

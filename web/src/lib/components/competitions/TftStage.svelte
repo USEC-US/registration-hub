@@ -2,6 +2,7 @@
 	import type { PublicCompetitionEntry, PublicCompetitionStage } from '#lib/api/types.ts';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import * as m from '#lib/paraglide/messages.js';
+	import { scrollFade } from '#lib/scroll-fade.ts';
 
 	let { stage }: { stage: PublicCompetitionStage } = $props();
 
@@ -60,6 +61,7 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to a wide standings table) -->
 	<div
 		class="cw-bracket-scroll max-w-full overflow-x-auto rounded-xl border"
+		{@attach scrollFade}
 		role="region"
 		aria-labelledby="tft-standings-heading"
 		tabindex="0"
@@ -154,6 +156,7 @@
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to a wide lobby table) -->
 						<div
 							class="cw-bracket-scroll max-w-full overflow-x-auto rounded-xl border"
+							{@attach scrollFade}
 							role="region"
 							aria-labelledby={headingId}
 							tabindex="0"

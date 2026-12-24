@@ -199,6 +199,11 @@ h3,
 	overflow-x: auto;
 }
 
+/* Set by scrollFade. A mask would also hide the focus outline. */
+[data-hides-more]:not(:focus-visible) {
+	mask-image: linear-gradient(to right, black calc(100% - 4rem), transparent);
+}
+
 .bracket-node {
 	display: inline-block;
 	width: 0.5rem;
