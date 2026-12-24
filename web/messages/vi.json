@@ -41,6 +41,7 @@
 	"institution_searching": "Đang tìm kiếm…",
 	"institution_no_matches": "Không tìm thấy cơ sở đào tạo",
 	"institution_use_custom": "Dùng \"{label}\"",
+	"institution_unconfirmed": "Hãy chọn cơ sở đào tạo trong danh sách, hoặc xác nhận tên bạn đã nhập.",
 	"field_school": "Trường",
 	"field_team_name": "Tên đội",
 	"field_payment_amount": "Số tiền",

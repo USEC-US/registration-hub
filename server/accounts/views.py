@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.contrib.auth import get_user_model
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
@@ -68,7 +70,9 @@ class InstitutionSearchView(generics.ListAPIView):
     throttle_classes = [InstitutionSearchThrottle]
 
     def get_queryset(self):
-        query = self.request.query_params.get("q", "").strip()
+        query = unicodedata.normalize(
+            "NFC", self.request.query_params.get("q", "").strip()
+        )
         return (
             Institution.objects.filter(review_status=Institution.ReviewStatus.VERIFIED)
             .alias(
@@ -76,12 +80,12 @@ class InstitutionSearchView(generics.ListAPIView):
                 domain_text=Cast("domains", TextField()),
             )
             .filter(
-                Q(label__icontains=query)
+                Q(label__unaccent__icontains=query)
                 | Q(code__icontains=query)
-                | Q(short_name__icontains=query)
+                | Q(short_name__unaccent__icontains=query)
                 | Q(english_name__icontains=query)
-                | Q(location__icontains=query)
-                | Q(alias_text__icontains=query)
+                | Q(location__unaccent__icontains=query)
+                | Q(alias_text__unaccent__icontains=query)
                 | Q(domain_text__icontains=query)
             )
             .order_by("label")[:20]

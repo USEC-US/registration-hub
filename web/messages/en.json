@@ -41,6 +41,7 @@
 	"institution_searching": "Searching…",
 	"institution_no_matches": "No institutions found",
 	"institution_use_custom": "Use \"{label}\"",
+	"institution_unconfirmed": "Choose your institution from the list, or confirm the name you typed.",
 	"field_school": "School",
 	"field_team_name": "Team name",
 	"field_payment_amount": "Amount",
