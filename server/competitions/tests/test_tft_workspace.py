@@ -153,6 +153,30 @@ class TftWorkspaceTests(TestCase):
                 self.assertContains(response, message)
         self.assertFalse(self.competition.stages.exists())
 
+    def test_unsplittable_player_count_is_flagged_before_seeding(self):
+        self._competition(10)
+        self._tft()
+        self.client.force_login(self.actor)
+        entrants_url = reverse(
+            "admin:competitions_competition_entrants_detail",
+            args=[self.competition.pk],
+        )
+        working = "6 to 8, 12 to 16, or 18 or more players"
+        warning = "10 players cannot be split into lobbies of 6 to 8"
+        for response in (
+            self._workspace(tab="setup"),
+            self.client.get(self._setup_url()),
+        ):
+            self.assertContains(response, warning)
+            self.assertContains(response, working)
+        self.assertContains(self.client.get(entrants_url), working)
+
+    def test_working_player_count_has_no_warning(self):
+        self._competition(12)
+        self._tft()
+        self.client.force_login(self.actor)
+        self.assertNotContains(self._workspace(tab="setup"), "cannot be split")
+
     def test_stage_form_rejects_tft_for_team_division(self):
         self._competition(8)
         self.division.main_roster_size = 5

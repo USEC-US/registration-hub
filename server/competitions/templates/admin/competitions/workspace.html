@@ -26,6 +26,7 @@
     {% for link in stage_links %}<li><a href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}><span class="cw-stage-number">{{ link.stage.sequence }}</span><span class="cw-stage-name">{{ link.stage.name }}<small>{{ link.stage.get_format_display }}</small></span></a></li>{% endfor %}
   </ol></nav>{% endif %}
   {% if waiting_reason %}<p class="cw-notice">{{ waiting_reason }}</p>{% endif %}
+  {% if tft_count_warning %}<p class="cw-notice cw-notice-warning" role="status">{{ tft_count_warning }}</p>{% endif %}
   {% if tft_points_warning %}<p class="cw-notice cw-notice-warning" role="status">{{ tft_points_warning }}</p>{% endif %}
   {% if stage.published_at and not draw %}<p class="cw-notice">Historical stage — {{ stage.name }}. Awaiting replacement draw. Previous results remain available in Changes.</p>{% endif %}
   {% if competition.ended_at %}<p class="cw-notice">Competition ended. Source contests are closed and historical; recorded outcomes are preserved. {% if competition.ended_champion %}Champion: {{ competition.ended_champion.display_name }}.{% else %}Without a champion.{% endif %}</p>{% endif %}

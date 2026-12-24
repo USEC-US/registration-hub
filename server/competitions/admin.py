@@ -147,6 +147,7 @@ from .swiss_commands import (
     save_swiss_draw,
 )
 from .tft_commands import (
+    TFT_WORKING_COUNTS,
     apply_tft_correction,
     apply_tft_move,
     configure_tft,
@@ -157,6 +158,7 @@ from .tft_commands import (
     record_tft_game,
     review_tft_correction,
     save_tft_draw,
+    tft_count_warning,
     tft_outgoing_count,
     tft_points_warning,
 )
@@ -833,6 +835,7 @@ class CompetitionAdmin(OrganizerStaffAdmin):
                 "swiss_display": swiss_display,
                 "tft_display": tft_display,
                 "tft_points_warning": tft_points_warning(stage) if is_tft else "",
+                "tft_count_warning": tft_count_warning(competition),
                 "swiss_generate_url": reverse(
                     "admin:competitions_swiss_generate", args=[competition.pk, stage.pk]
                 )
@@ -2284,7 +2287,11 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             command=lambda item, expected_revision, data: self._save_setup(
                 request, item, expected_revision, data
             ),
-            description=tft_points_warning(stage)
+            description=" ".join(
+                filter(
+                    None, (tft_count_warning(competition), tft_points_warning(stage))
+                )
+            )
             if stage and stage.format == Stage.Format.TFT
             else None,
         )
@@ -2387,6 +2394,9 @@ class CompetitionAdmin(OrganizerStaffAdmin):
             title="Select approved entrants",
             form_class=EntrantSelectionForm,
             form_kwargs={"competition": competition, "initial": initial},
+            description=TFT_WORKING_COUNTS
+            if competition.stages.filter(sequence=1, format=Stage.Format.TFT).exists()
+            else None,
             command=lambda item, expected_revision, data: select_entrants(
                 actor=request.user,
                 competition_id=item.pk,
