@@ -25,7 +25,7 @@ PERMISSION_SPEC = {
         "registrationmember": ("view",),
         "paymentattempt": ("change", "view"),
         "paymentintent": ("view",),
-        "paymentsettings": ("add", "change", "view"),
+        "paymentsettings": ("view",),
         "registrationstatusevent": ("view",),
     },
 }

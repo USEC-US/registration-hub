@@ -51,9 +51,9 @@ The organizer is a least-privilege staff member in the `Organizers` group. The a
 
 Run `uv run python manage.py bootstrap_organizers` after migrations, then add active
 staff accounts to the **Organizers** group. The command grants registration view
-and change, payment-attempt view and change, bank view and refresh, and the
-relevant tournament and payment-setting permissions. It does not grant deletion
-or account management. For narrower access, adjust the Organizers group's
+and change, payment-attempt view and change, bank view and refresh, payment-setting
+view, and the relevant tournament permissions. Only superusers can change the
+receiving bank account. The command does not grant deletion or account management. For narrower access, adjust the Organizers group's
 permissions after bootstrapping; rerunning the command restores its default grants.
 
 In **Registrations**, start review, then approve or reject with a reason. Paid

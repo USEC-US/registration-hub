@@ -222,15 +222,11 @@ class BankAdminTests(TestCase):
         self.list_url = reverse("admin:registrations_bank_changelist")
         self.sync_url = reverse("admin:registrations_bank_sync")
 
-    def test_catalogue_and_settings_pages_render_with_search_and_refresh(self):
+    def test_catalogue_page_renders_with_search_and_refresh(self):
         sync_bank_catalogue(payload())
         response = self.client.get(self.list_url, {"q": "970415"})
         self.assertContains(response, "VietinBank")
         self.assertContains(response, "Refresh bank catalogue")
-        self.assertContains(
-            self.client.get(reverse("admin:registrations_paymentsettings_add")),
-            "VietinBank",
-        )
         self.assertNotContains(
             self.client.get(self.list_url, {"q": "nonexistent"}), "VietinBank"
         )
@@ -315,6 +311,15 @@ class BankAdminTests(TestCase):
 
     def test_payment_settings_admin_saves_bank_selection(self):
         sync_bank_catalogue(payload())
+        self.client.force_login(
+            create_account(
+                email="bank-superuser@example.com", is_staff=True, is_superuser=True
+            )
+        )
+        self.assertContains(
+            self.client.get(reverse("admin:registrations_paymentsettings_add")),
+            "VietinBank",
+        )
         response = self.client.post(
             reverse("admin:registrations_paymentsettings_add"),
             {

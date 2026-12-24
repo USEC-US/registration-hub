@@ -5,8 +5,9 @@ six-digit BINs, active status, and last successful refresh time. Search accepts 
 full name, short name, bank code, BIN, or SWIFT code. The catalogue is read-only;
 authorized organizers can use **Refresh bank catalogue** to update it.
 
-In **Payment settings**, use the searchable **Bank** selector, then enter the
-receiving account number and account-holder name. Saving derives the bank name
+Only superusers can change **Payment settings**; organizers can view them. Use the
+searchable **Bank** selector, then enter the receiving account number and
+account-holder name. Saving derives the bank name
 and BIN from the local catalogue. Account numbers keep their leading zeroes.
 The catalogue does not verify account ownership or account-holder names.
 

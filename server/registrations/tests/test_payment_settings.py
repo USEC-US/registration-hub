@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
@@ -149,7 +150,7 @@ class PaymentSettingsAdminTests(TestCase):
         self.assertFalse(self.admin.has_change_permission(request))
         self.assertFalse(self.admin.has_view_permission(request))
 
-    def test_authorized_organizer_can_create_once_and_change_but_not_delete(self):
+    def test_organizer_can_only_view_even_with_leftover_edit_permissions(self):
         user = self.user(
             "authorized@example.com",
             organizer=True,
@@ -161,6 +162,14 @@ class PaymentSettingsAdminTests(TestCase):
         )
         request = self.request_for(user)
 
+        self.assertFalse(self.admin.has_add_permission(request))
+        self.assertFalse(self.admin.has_change_permission(request))
+        self.assertTrue(self.admin.has_view_permission(request))
+        self.assertFalse(self.admin.has_delete_permission(request))
+
+    def test_superuser_can_create_once_and_change_but_not_delete(self):
+        request = self.request_for(self.user("super@example.com", superuser=True))
+
         self.assertTrue(self.admin.has_add_permission(request))
         self.assertTrue(self.admin.has_change_permission(request))
         self.assertTrue(self.admin.has_view_permission(request))
@@ -168,31 +177,17 @@ class PaymentSettingsAdminTests(TestCase):
         valid_settings().save()
         self.assertFalse(self.admin.has_add_permission(request))
 
-    def test_superuser_can_manage_settings_but_not_delete_them(self):
-        request = self.request_for(self.user("super@example.com", superuser=True))
-
-        self.assertTrue(self.admin.has_add_permission(request))
-        self.assertTrue(self.admin.has_change_permission(request))
-        self.assertTrue(self.admin.has_view_permission(request))
-        self.assertFalse(self.admin.has_delete_permission(request))
-
 
 class PaymentSettingsChangelistRedirectTests(TestCase):
     def setUp(self):
         self.url = reverse("admin:registrations_paymentsettings_changelist")
-        organizer = create_account(
-            email="payments-organizer@example.com",
-            password="strong-password",
-            is_staff=True,
-        )
-        organizer.groups.add(Group.objects.get_or_create(name="Organizers")[0])
-        organizer.user_permissions.add(
-            *Permission.objects.filter(
-                content_type__app_label="registrations",
-                codename__in=("add_paymentsettings", "change_paymentsettings"),
+        self.client.force_login(
+            create_account(
+                email="payments-admin@example.com",
+                is_staff=True,
+                is_superuser=True,
             )
         )
-        self.client.force_login(organizer)
 
     def test_changelist_redirects_to_the_single_settings_form(self):
         valid_settings().save()
@@ -213,13 +208,23 @@ class PaymentSettingsChangelistRedirectTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_view_only_user_without_settings_keeps_the_list(self):
-        viewer = create_account(email="payments-viewer@example.com", is_staff=True)
-        viewer.groups.add(Group.objects.get(name="Organizers"))
-        viewer.user_permissions.add(
-            Permission.objects.get(
-                content_type__app_label="registrations",
-                codename="view_paymentsettings",
-            )
-        )
-        self.client.force_login(viewer)
+        self.client.force_login(self.organizer())
         self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_organizer_sees_the_account_but_cannot_post_a_change(self):
+        valid_settings().save()
+        self.client.force_login(self.organizer())
+        url = reverse("admin:registrations_paymentsettings_change", args=[1])
+
+        page = self.client.get(url)
+        self.assertContains(page, PaymentSettings.objects.get().account_number)
+        self.assertNotContains(page, 'name="account_number"')
+        self.assertEqual(
+            self.client.post(url, {"account_number": "999"}).status_code, 403
+        )
+
+    def organizer(self):
+        call_command("bootstrap_organizers", verbosity=0)
+        user = create_account(email="payments-viewer@example.com", is_staff=True)
+        user.groups.add(Group.objects.get(name="Organizers"))
+        return user
