@@ -23,3 +23,22 @@ table {
 ::selection {
     background: color-mix(in oklch, var(--color-primary-600) 22%, transparent);
 }
+
+/* A long team name must not push the review buttons out of view. */
+.entry-name {
+    display: -webkit-box;
+    overflow: hidden;
+    max-width: 16rem;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* Fieldsets refuse to shrink below their content, and Select2 sets a fixed width. */
+fieldset.module {
+    min-width: 0;
+}
+
+.select2-container {
+    max-width: 100%;
+}

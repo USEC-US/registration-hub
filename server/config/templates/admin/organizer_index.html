@@ -26,7 +26,7 @@
                     {% for tournament, rows in events %}
                         <li>
                             <a class="font-semibold text-primary-600 dark:text-primary-500" href="{% url 'admin:tournaments_tournament_change' tournament.pk %}">{{ tournament.name }}</a>
-                            <div class="text-base-500">
+                            <div class="text-base-500 dark:text-base-400">
                                 {% for row in rows %}{{ row.division.game.name }}: {{ row.bracket }}{% if not forloop.last %} · {% endif %}{% empty %}No divisions yet{% endfor %}
                             </div>
                         </li>

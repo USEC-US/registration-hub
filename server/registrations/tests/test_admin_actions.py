@@ -410,6 +410,59 @@ class RegistrationDecisionUiTests(TestCase):
         self.assertEqual(rejected.status, Registration.Status.REJECTED)
         self.assertEqual(rejected.status_events.last().note, "Missing student ID")
 
+    def test_bulk_approval_explains_skipped_entries_once(self):
+        others = [
+            Registration.objects.create(
+                tournament_game=self.registration.tournament_game,
+                status=status,
+                fee_amount_snapshot=0,
+                fee_currency_snapshot="VND",
+            )
+            for status in (
+                Registration.Status.SUBMITTED,
+                Registration.Status.UNDER_REVIEW,
+            )
+        ]
+        response = self.client.post(
+            reverse("admin:registrations_registration_changelist"),
+            {
+                "action": "approve_selected",
+                "confirm_action": "1",
+                "_selected_action": [
+                    self.registration.pk,
+                    *(item.pk for item in others),
+                ],
+            },
+            follow=True,
+        )
+        messages = [str(message) for message in response.context["messages"]]
+        self.assertEqual(len(messages), 2)
+        skipped = next(text for text in messages if "Skipped" in text)
+        self.assertIn("under review first", skipped)
+        self.assertIn(f"#{self.registration.pk}", skipped)
+        self.assertIn(f"#{others[0].pk}", skipped)
+        self.assertNotIn(f"#{others[1].pk}", skipped)
+        others[1].refresh_from_db()
+        self.assertEqual(others[1].status, Registration.Status.APPROVED)
+
+    def test_read_only_registration_page_has_no_save_bar(self):
+        self.assertNotContains(self.client.get(self.url("change")), 'id="submit-row"')
+
+    def test_list_shows_the_gamer_tag_of_a_solo_entry(self):
+        RegistrationMember.objects.create(
+            registration=self.registration,
+            gamer_tag_snapshot="LotusSolo",
+            first_name_snapshot="An",
+            last_name_snapshot="Nguyen",
+            is_captain=True,
+            display_order=1,
+        )
+        response = self.client.get(
+            reverse("admin:registrations_registration_changelist")
+        )
+        self.assertContains(response, "LotusSolo")
+        self.assertContains(response, self.url("change"))
+
     def test_mixed_bulk_approval_reports_missing_proof_without_approving_paid_entry(
         self,
     ):

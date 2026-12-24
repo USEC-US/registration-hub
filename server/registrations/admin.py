@@ -83,6 +83,13 @@ class RegistrationStatusEventInline(ImmutableInline, TabularInline):
     )
 
 
+REVIEW_FIRST = " Mark new entries under review first."
+
+
+def _messages(error):
+    return getattr(error, "messages", None) or [str(error)]
+
+
 class GuardedReadOnlyAdmin(ModelAdmin):
     def has_module_permission(self, request):
         return is_organizer_staff(request.user) and super().has_module_permission(
@@ -231,7 +238,7 @@ class ReviewFilter(admin.SimpleListFilter):
 @admin.register(Registration)
 class RegistrationAdmin(GuardedReadOnlyAdmin):
     list_display = (
-        "team_name",
+        "entry_name",
         "tournament_game",
         "responsible_name",
         "contact_phone_snapshot",
@@ -275,7 +282,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             )
         return tuple(fields)
 
-    list_display_links = ("team_name",)
+    list_display_links = ("entry_name",)
     list_after_template = "admin/registrations/registration/row_links.html"
     list_select_related = ("tournament_game",)
     fieldsets = (
@@ -455,6 +462,16 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             else "Approve registration"
         )
 
+    @admin.display(description="Entry", ordering="team_name")
+    def entry_name(self, obj):
+        captain = next(iter(obj.members.all()), None)
+        name = (
+            obj.team_name
+            or obj.team_tag
+            or (captain.gamer_tag_snapshot if captain else f"#{obj.pk}")
+        )
+        return format_html('<span class="entry-name" title="{0}">{0}</span>', name)
+
     @admin.display(description="Responsible person")
     def responsible_name(self, obj):
         if obj.submitter_role == Registration.SubmitterRole.MANAGER:
@@ -490,7 +507,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                 names = tuple(item for item in names if item[0] != "approve_detail")
             return format_html_join(
                 " ",
-                '<a class="font-medium text-primary-600 underline" href="{}">{}</a>',
+                '<a class="font-medium text-primary-600 underline dark:text-primary-400" href="{}">{}</a>',
                 (
                     (
                         reverse(
@@ -636,9 +653,15 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             lambda data: ReleaseTagForm(data, registration_id=object_id),
         )
 
-    def _run_transition(self, request, queryset, command, *, label, note=""):
+    def _run_transition(
+        self, request, queryset, command, *, label, note="", required, hint=""
+    ):
         completed = 0
+        skipped = []
         for registration in queryset:
+            if registration.status != required:
+                skipped.append(f"#{registration.pk}")
+                continue
             try:
                 command(
                     actor=request.user,
@@ -648,11 +671,18 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             except (PermissionDenied, ValidationError) as error:
                 self.message_user(
                     request,
-                    f"Registration {registration.pk}: {error}",
+                    f"Registration {registration.pk}: {' '.join(_messages(error))}",
                     level=messages.ERROR,
                 )
             else:
                 completed += 1
+        if skipped:
+            self.message_user(
+                request,
+                f"Skipped {len(skipped)} registration(s) that are not "
+                f"{required.label.lower()}: {', '.join(skipped)}.{hint}",
+                level=messages.WARNING,
+            )
         if completed:
             self.message_user(
                 request,
@@ -688,7 +718,11 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
     )
     def mark_under_review(self, request, queryset):
         self._run_transition(
-            request, queryset, start_review, label="Started review for"
+            request,
+            queryset,
+            start_review,
+            label="Started review for",
+            required=Registration.Status.SUBMITTED,
         )
 
     @admin.action(permissions=["change"], description="Approve selected registrations")
@@ -701,7 +735,14 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                 title="Confirm registration approvals",
                 form=forms.Form(),
             )
-        self._run_transition(request, queryset, approve_registration, label="Approved")
+        self._run_transition(
+            request,
+            queryset,
+            approve_registration,
+            label="Approved",
+            required=Registration.Status.UNDER_REVIEW,
+            hint=REVIEW_FIRST,
+        )
 
     @admin.action(permissions=["change"], description="Reject selected registrations")
     def reject_selected(self, request, queryset):
@@ -722,6 +763,8 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             reject_registration,
             label="Rejected",
             note=form.cleaned_data["reason"],
+            required=Registration.Status.UNDER_REVIEW,
+            hint=REVIEW_FIRST,
         )
 
 
