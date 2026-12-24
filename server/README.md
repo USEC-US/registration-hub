@@ -64,8 +64,9 @@ Payment attempts remain read-only in admin. Check a registration's **History**
 for actor and state changes, its status-event inline for reasons, and the
 payment-attempt detail for reviewer, time, and note. Bank refresh entries appear
 in each affected bank's **History**. Tournament, division, and payment-setting
-edits use Django's built-in admin history. Never put credentials or private
-contact details in review reasons.
+edits use Django's built-in admin history. Players see the reason when their
+registration is rejected, so never put credentials, private contact details or
+internal remarks in it.
 
 Seeded tournament slugs:
 

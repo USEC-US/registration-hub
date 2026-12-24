@@ -7,9 +7,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
+from unfold.enums import ActionVariant
 from unfold.widgets import UnfoldAdminTextareaWidget
 
 from config.organizers import is_organizer_staff
@@ -24,7 +26,7 @@ from .models import (
     Registration,
     RegistrationStatusEvent,
 )
-from .reservations import payment_state
+from .reservations import is_expired, payment_state
 from .services import (
     approve_registration,
     reject_registration,
@@ -67,7 +69,14 @@ def payment_proof_preview(obj):
 class RegistrationStatusEventInline(ImmutableInline, TabularInline):
     model = RegistrationStatusEvent
     collapsible = True
-    readonly_fields = ("from_status", "to_status", "actor", "note", "created_at")
+    readonly_fields = (
+        "from_status",
+        "to_status",
+        "actor",
+        "note",
+        "note_visible_to_player",
+        "created_at",
+    )
 
 
 class GuardedReadOnlyAdmin(ModelAdmin):
@@ -379,7 +388,14 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                     else None
                 ),
             }
+        overdue = is_expired(registration, now=timezone.now())
         return {
+            "overdue": overdue,
+            "awaiting_payment": (
+                not overdue
+                and registration.status in Registration.review_statuses()
+                and payment_state(registration) in ("UNPAID", "REJECTED")
+            ),
             # Same rule the roster inline had: its own view permission.
             "members": (
                 registration.members.all()
@@ -521,11 +537,20 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             },
         )
 
-    @action(permissions=["change"], description="Start review")
+    @action(
+        permissions=["change"],
+        description="Start review",
+        variant=ActionVariant.PRIMARY,
+    )
     def start_review_detail(self, request, object_id):
         return self._decision_view(request, object_id, "Start review", start_review)
 
-    @action(permissions=["change"], description="Approve registration")
+    @action(
+        permissions=["change"],
+        description="Approve registration",
+        # The theme's primary colour is red, too close to the Reject button.
+        variant=ActionVariant.SUCCESS,
+    )
     def approve_detail(self, request, object_id):
         registration = self.get_object(request, object_id)
         if registration is None:
@@ -533,10 +558,14 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         if not self._can_approve(request, registration):
             raise PermissionDenied
         return self._decision_view(
-            request, object_id, self._approval_label(registration), approve_registration
+            request,
+            object_id,
+            self._approval_label(registration),
+            approve_registration,
+            variant="success",
         )
 
-    @action(permissions=["change"], description="Reject")
+    @action(permissions=["change"], description="Reject", variant=ActionVariant.DANGER)
     def reject_detail(self, request, object_id):
         return self._decision_view(
             request,
@@ -638,7 +667,10 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
 
 class RejectionReasonForm(forms.Form):
     reason = forms.CharField(
-        label="Rejection reason", widget=UnfoldAdminTextareaWidget, strip=True
+        label="Rejection reason",
+        help_text="The player will see this reason.",
+        widget=UnfoldAdminTextareaWidget,
+        strip=True,
     )
 
 

@@ -352,7 +352,9 @@ test('expired entry remains visible and produces an editable retry with a new re
 	);
 	await page.goto(`/en/registrations/${fixture.registrationId}/payment`);
 	await expect(
-		page.getByText('This registration is expired or rejected. Do not transfer money for it.')
+		page.getByText(
+			'The payment deadline has passed, so this registration has expired. Do not transfer money for it.'
+		)
 	).toBeVisible();
 	await expect(page.getByAltText('VietQR payment code')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Upload payment proof', exact: true })).toHaveCount(
@@ -367,7 +369,9 @@ test('expired entry remains visible and produces an editable retry with a new re
 	expect(receipt.id).not.toBe(fixture.registrationId);
 	await page.goto(`/en/registrations/${fixture.registrationId}/payment`);
 	await expect(
-		page.getByText('This registration is expired or rejected. Do not transfer money for it.')
+		page.getByText(
+			'The payment deadline has passed, so this registration has expired. Do not transfer money for it.'
+		)
 	).toBeVisible();
 });
 

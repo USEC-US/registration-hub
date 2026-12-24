@@ -542,6 +542,7 @@ def _transition_registration(
             to_status=to_status,
             actor=actor,
             note=note.strip(),
+            note_visible_to_player=to_status == Registration.Status.REJECTED,
         )
         announce(f"registration:{registration.pk}")
         audit = f"Registration {expected_status} -> {to_status}"

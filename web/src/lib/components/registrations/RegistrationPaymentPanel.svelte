@@ -330,7 +330,7 @@
 				<div class="flex min-w-0 flex-col gap-1">
 					<Card.Title>
 						<h2 id="payment-panel-heading">
-							{session.payment_state === 'PENDING'
+							{!terminal && session.payment_state === 'PENDING'
 								? m.registration_confirmed_heading()
 								: m.payment_page()}
 						</h2>
@@ -352,8 +352,17 @@
 
 			{#if terminal}
 				<Alert.Root variant="destructive">
-					<Alert.Title>{m.payment_expired()}</Alert.Title>
+					<Alert.Title>
+						{session.registration.status === 'REJECTED'
+							? m.registration_rejected_notice()
+							: m.registration_expired_notice()}
+					</Alert.Title>
 					<Alert.Description>
+						{#if session.registration.rejection_reason}
+							<p class="whitespace-pre-line">
+								{m.registration_rejection_reason({ reason: session.registration.rejection_reason })}
+							</p>
+						{/if}
 						<p>{m.payment_terminal_contact()}</p>
 						<a class="underline underline-offset-4" href="https://facebook.com/hcmusec">
 							{m.registration_contact_organizers()}

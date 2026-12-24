@@ -8,6 +8,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from unfold.enums import ActionVariant
 
 from accounts.models import Institution
 from accounts.tests.factories import create_account
@@ -193,6 +194,35 @@ class RegistrationReviewPanelTests(TestCase):
 
         self.assertContains(self.client.get(self.change_url), "No payment proof yet")
 
+    def test_summary_shows_facebook_and_payment_deadline(self):
+        due = timezone.now() + timedelta(hours=1)
+        self.registration.contact_facebook_snapshot = "facebook.com/lan"
+        self.registration.payment_due_at = due
+        self.registration.save()
+
+        page = self.client.get(self.change_url)
+        self.assertContains(page, "Facebook: facebook.com/lan")
+        self.assertContains(page, "Unpaid, pay by")
+        self.assertNotContains(page, "Payment deadline passed")
+
+        self.registration.payment_due_at = due - timedelta(hours=2)
+        self.registration.save()
+        self.assertContains(self.client.get(self.change_url), "Payment deadline passed")
+
+        # The expiry job changes the status, but the reason must stay visible.
+        self.registration.status = Registration.Status.EXPIRED
+        self.registration.save()
+        self.assertContains(self.client.get(self.change_url), "Payment deadline passed")
+
+    def test_deadline_is_hidden_once_proof_is_submitted(self):
+        self.registration.payment_due_at = timezone.now() - timedelta(hours=1)
+        self.registration.save()
+        self.add_payment()
+
+        page = self.client.get(self.change_url)
+        self.assertNotContains(page, "Unpaid, pay by")
+        self.assertNotContains(page, "Payment deadline passed")
+
     def test_panel_for_free_registration(self):
         self.registration.fee_amount_snapshot = 0
         self.registration.save(update_fields=("fee_amount_snapshot",))
@@ -213,6 +243,25 @@ class RegistrationReviewPanelTests(TestCase):
             self.client.get(self.change_url)
 
         self.assertEqual(len(one), len(five))
+
+    def test_approve_and_reject_do_not_look_the_same(self):
+        self.grant("change_paymentattempt")
+        request = RequestFactory().get(self.change_url)
+        request.user = self.actor
+        model_admin = RegistrationAdmin(Registration, AdminSite())
+
+        variants = {
+            item.method.original_function_name: item.variant
+            for item in model_admin.get_actions_detail(request, self.registration.pk)
+        }
+
+        self.assertEqual(
+            variants,
+            {
+                "approve_detail": ActionVariant.SUCCESS,
+                "reject_detail": ActionVariant.DANGER,
+            },
+        )
 
     def test_view_only_organizer_sees_panel_without_decisions(self):
         self.group.permissions.remove(

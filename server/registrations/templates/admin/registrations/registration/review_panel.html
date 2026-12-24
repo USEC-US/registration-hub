@@ -8,7 +8,14 @@
             <p class="text-base-500">
                 {{ original.tournament_game }} · {{ original.get_status_display }} · submitted {{ original.submitted_at|date:"j M Y H:i" }}
             </p>
-            <p>{{ review.responsible|default:"—" }} · {{ original.contact_phone_snapshot|default:"—" }}</p>
+            <p>{{ review.responsible|default:"—" }} · {{ original.contact_phone_snapshot|default:"—" }} · Facebook: {{ original.contact_facebook_snapshot|default:"—" }}</p>
+            {% if original.payment_due_at %}
+                {% if review.overdue %}
+                    <p class="font-medium text-red-700 dark:text-red-500">Payment deadline passed on {{ original.payment_due_at|date:"j M Y H:i" }}</p>
+                {% elif review.awaiting_payment %}
+                    <p class="font-medium text-important">Unpaid, pay by {{ original.payment_due_at|date:"j M Y H:i" }}</p>
+                {% endif %}
+            {% endif %}
         </div>
         <div class="grid gap-6 lg:grid-cols-3">
             {% if review.members is not None %}

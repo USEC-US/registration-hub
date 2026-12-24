@@ -131,6 +131,7 @@ const registration: RegistrationRead = {
 			display_order: 2
 		}
 	],
+	rejection_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-07-19T00:00:00Z' }],
 	payment_attempts: []
 };
@@ -175,14 +176,59 @@ describe('account registration pages', () => {
 		mockPage.url = new URL('https://usec.test/account/registrations');
 		const { container } = await render(RegistrationsPage);
 
-		await expect.element(page.getByText(tournament.name)).toBeInTheDocument();
-		await expect.element(page.getByText(game.game_name)).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('link', { name: `${tournament.name} ${game.game_name}` }))
+			.toHaveAttribute('href', '/en/account/registrations/33');
 		await expect.element(page.getByText('Submitted', { exact: true }).first()).toBeInTheDocument();
 		expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
 		expect(container.querySelector('[data-slot="badge"]')).not.toBeNull();
 		expect(container.querySelector('a[href="/en/account/registrations/33"]')).not.toBeNull();
 		expect(container.textContent).toContain('Payment not received');
 		await expect.element(page.getByText(/50,000/)).toBeInTheDocument();
+	});
+
+	it.each([
+		['list', RegistrationsPage],
+		['detail', RegistrationDetailPage]
+	])('shows the rejection reason on the %s page', async (_name, component) => {
+		const rejected: RegistrationRead = {
+			...registration,
+			status: 'REJECTED',
+			rejection_reason: 'Missing student ID'
+		};
+		vi.mocked(listRegistrations).mockResolvedValue([rejected]);
+		vi.mocked(getRegistration).mockResolvedValue(rejected);
+		await render(component);
+
+		await expect.element(page.getByText(/The organizers rejected this registration/)).toBeVisible();
+		await expect.element(page.getByText('Reason: Missing student ID')).toBeVisible();
+	});
+
+	const paymentHref = '/en/registrations/33/payment';
+	const linkCases: [string, Partial<RegistrationRead>, string | null][] = [
+		['unpaid', {}, 'Registration payment'],
+		['rejected proof', { payment_state: 'REJECTED' }, 'Registration payment'],
+		['proof under review', { payment_state: 'PENDING' }, null],
+		['approved', { status: 'APPROVED', payment_state: 'VERIFIED' }, null],
+		['free', { payment_required: false, payment_state: 'NOT_REQUIRED' }, null],
+		['rejected', { status: 'REJECTED' }, 'See what you can do next'],
+		['expired', { status: 'EXPIRED', expired: true }, 'See what you can do next']
+	];
+	it.each(linkCases)('links a %s entry to the right next page', async (_name, changes, label) => {
+		const entry = { ...registration, ...changes };
+		vi.mocked(listRegistrations).mockResolvedValue([entry]);
+		vi.mocked(getRegistration).mockResolvedValue(entry);
+		for (const component of [RegistrationsPage, RegistrationDetailPage]) {
+			const { container, unmount } = await render(component);
+			await expect.element(page.getByRole('heading', { level: 1 })).toBeInTheDocument();
+			await vi.waitFor(() => expect(container.querySelector('[data-slot="card"]')).not.toBeNull());
+			// Inside the card, but never inside the link that opens the entry.
+			const link = container.querySelector(`[data-slot="card"] a[href="${paymentHref}"]`);
+			expect(link?.textContent.trim() ?? null).toBe(label);
+			expect(link?.parentElement?.closest('a') ?? null).toBeNull();
+			expect(container.querySelectorAll(`a[href="${paymentHref}"]`)).toHaveLength(label ? 1 : 0);
+			await unmount();
+		}
 	});
 
 	it('renders registration detail and refreshes it after payment submission', async () => {

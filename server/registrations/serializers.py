@@ -63,6 +63,7 @@ class RegistrationReadSerializer(serializers.ModelSerializer):
     expired = serializers.SerializerMethodField()
     payment_required = serializers.SerializerMethodField()
     payment_reference = serializers.SerializerMethodField()
+    rejection_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = Registration
@@ -72,6 +73,7 @@ class RegistrationReadSerializer(serializers.ModelSerializer):
             "team_name",
             "team_tag",
             "status",
+            "rejection_reason",
             "fee_amount_snapshot",
             "fee_currency_snapshot",
             "payment_required",
@@ -96,6 +98,19 @@ class RegistrationReadSerializer(serializers.ModelSerializer):
             return obj.payment_intent.reference
         except Registration.payment_intent.RelatedObjectDoesNotExist:
             return ""
+
+    def get_rejection_reason(self, obj: Registration) -> str:
+        if obj.status != Registration.Status.REJECTED:
+            return ""
+        return next(
+            (
+                event.note
+                for event in reversed(obj.status_events.all())
+                if event.to_status == Registration.Status.REJECTED
+                and event.note_visible_to_player
+            ),
+            "",
+        )
 
     def get_payment_required(self, obj: Registration) -> bool:
         return obj.fee_amount_snapshot > 0
