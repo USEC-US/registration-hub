@@ -144,6 +144,8 @@
 	"auth_credentials_heading": "Account credentials",
 	"auth_credentials_intro": "Use the email and password attached to your participant account.",
 	"auth_need_account": "Need a participant account?",
+	"auth_forgot_password": "Forgot your password?",
+	"auth_contact_usec": "Contact USEC",
 	"auth_have_account": "Already have an account?",
 	"auth_signing_in": "Signing in…",
 	"auth_sign_in_failed": "Sign-in could not be completed. Check your details and try again.",

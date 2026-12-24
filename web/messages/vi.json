@@ -144,6 +144,8 @@
 	"auth_credentials_heading": "Thông tin đăng nhập",
 	"auth_credentials_intro": "Dùng email và mật khẩu của bạn để đăng nhập.",
 	"auth_need_account": "Bạn chưa có tài khoản?",
+	"auth_forgot_password": "Bạn quên mật khẩu?",
+	"auth_contact_usec": "Liên hệ USEC",
 	"auth_have_account": "Bạn đã có tài khoản?",
 	"auth_signing_in": "Đang đăng nhập…",
 	"auth_sign_in_failed": "Không thể đăng nhập. Hãy kiểm tra thông tin và thử lại.",
