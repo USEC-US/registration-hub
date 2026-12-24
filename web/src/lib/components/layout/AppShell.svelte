@@ -126,14 +126,6 @@
 				>
 					{m.nav_tournaments()}
 				</a>
-				<span
-					class="flex min-w-(--nav-cell-min) flex-1 cursor-not-allowed items-center justify-center px-4 py-2 text-center text-lg font-medium text-(--text-muted)"
-					style:--nav-cell-min="7rem"
-					aria-disabled="true"
-					title={m.nav_rules_unavailable()}
-				>
-					{m.nav_rules()}
-				</span>
 			</div>
 		</nav>
 

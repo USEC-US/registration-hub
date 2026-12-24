@@ -67,7 +67,7 @@ test('browser navigation runs public universal loads without extra document requ
 	await page.getByRole('link', { name: tournament.name }).first().click();
 
 	await expect(page).toHaveURL('/tournaments/usec-summer-2026');
-	await expect(page.getByRole('heading', { level: 3, name: tournament.name })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: tournament.name })).toBeVisible();
 	await expect(page.getByRole('heading', { level: 3, name: 'Valorant' })).toBeVisible();
 	await expect(
 		page.locator('a[href="/tournaments/usec-summer-2026/games/9/register"]')

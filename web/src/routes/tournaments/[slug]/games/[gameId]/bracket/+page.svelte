@@ -29,6 +29,8 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const LATEST_CHANGES = 8;
+	let showAllChanges = $state(false);
 	let stageId = $state<number | undefined>();
 	const selectedStage = $derived.by(() => {
 		if (data.state !== 'ready') return null;
@@ -494,9 +496,9 @@
 	</section>
 {/snippet}
 
-<main class="mx-auto flex max-w-7xl min-w-0 flex-col gap-8">
+<div class="mx-auto flex max-w-7xl min-w-0 flex-col gap-8">
 	<a
-		class="w-fit text-sm font-medium text-primary underline underline-offset-4"
+		class="w-fit py-1 text-sm font-medium text-primary underline underline-offset-4"
 		href={tournamentHref}
 	>
 		{m.bracket_back_to_tournament()}
@@ -939,6 +941,19 @@
 							? m.bracket_reset_policy()
 							: m.bracket_no_reset_policy()}
 					</p>
+					<nav
+						class="mb-6 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium"
+						aria-label={m.bracket_sections()}
+					>
+						{#each doubleSections.filter( (section) => stage.rounds.some((round) => round.section === section) ) as section (section)}
+							<a
+								class="py-1 text-primary underline underline-offset-4"
+								href={`#section-${section.toLowerCase()}`}
+							>
+								{sectionLabel(section)}
+							</a>
+						{/each}
+					</nav>
 					{#each doubleSections as section (section)}
 						{@const rounds = stage.rounds.filter((round) => round.section === section)}
 						{#if rounds.length}
@@ -1041,7 +1056,7 @@
 			</h2>
 			{#if data.changes.results.length}
 				<ol class="mt-4 divide-y rounded-xl border">
-					{#each data.changes.results as change (change.revision)}
+					{#each showAllChanges ? data.changes.results : data.changes.results.slice(0, LATEST_CHANGES) as change (change.revision)}
 						<li id={`change-${change.revision}`} class="flex flex-col gap-2 px-4 py-3">
 							<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
 								<span class="text-sm">{changeLabel(change)}</span>
@@ -1203,12 +1218,23 @@
 						</li>
 					{/each}
 				</ol>
+				{#if !showAllChanges && data.changes.results.length > LATEST_CHANGES}
+					<Button
+						class="mt-4"
+						variant="outline"
+						onclick={() => {
+							showAllChanges = true;
+						}}
+					>
+						{m.bracket_changes_show_all({ count: data.changes.results.length })}
+					</Button>
+				{/if}
 			{:else}
 				<p class="mt-3 text-sm text-muted-foreground">{m.bracket_changes_empty()}</p>
 			{/if}
 		</section>
 	{/if}
-</main>
+</div>
 
 <style>
 	@media (min-width: 768px) {

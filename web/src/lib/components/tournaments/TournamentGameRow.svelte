@@ -71,7 +71,6 @@
 			<Card.Title>
 				<h3 id={`game-${game.id}-title`}>{game.game_name}</h3>
 			</Card.Title>
-			<Card.Description class="font-mono-data text-xs">{game.game_slug}</Card.Description>
 			{#if tournament.students_only}<Badge variant="secondary" class="w-fit">
 					{m.tournament_students_only()}
 				</Badge>{/if}
