@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpResponseNotAllowed, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
@@ -25,7 +26,7 @@ from .models import (
     Registration,
     RegistrationStatusEvent,
 )
-from .reservations import payment_state
+from .reservations import is_expired, payment_state
 from .services import (
     approve_registration,
     reject_registration,
@@ -387,7 +388,14 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                     else None
                 ),
             }
+        overdue = is_expired(registration, now=timezone.now())
         return {
+            "overdue": overdue,
+            "awaiting_payment": (
+                not overdue
+                and registration.status in Registration.review_statuses()
+                and payment_state(registration) in ("UNPAID", "REJECTED")
+            ),
             # Same rule the roster inline had: its own view permission.
             "members": (
                 registration.members.all()

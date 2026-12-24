@@ -194,6 +194,35 @@ class RegistrationReviewPanelTests(TestCase):
 
         self.assertContains(self.client.get(self.change_url), "No payment proof yet")
 
+    def test_summary_shows_facebook_and_payment_deadline(self):
+        due = timezone.now() + timedelta(hours=1)
+        self.registration.contact_facebook_snapshot = "facebook.com/lan"
+        self.registration.payment_due_at = due
+        self.registration.save()
+
+        page = self.client.get(self.change_url)
+        self.assertContains(page, "Facebook: facebook.com/lan")
+        self.assertContains(page, "Unpaid, pay by")
+        self.assertNotContains(page, "Payment deadline passed")
+
+        self.registration.payment_due_at = due - timedelta(hours=2)
+        self.registration.save()
+        self.assertContains(self.client.get(self.change_url), "Payment deadline passed")
+
+        # The expiry job changes the status, but the reason must stay visible.
+        self.registration.status = Registration.Status.EXPIRED
+        self.registration.save()
+        self.assertContains(self.client.get(self.change_url), "Payment deadline passed")
+
+    def test_deadline_is_hidden_once_proof_is_submitted(self):
+        self.registration.payment_due_at = timezone.now() - timedelta(hours=1)
+        self.registration.save()
+        self.add_payment()
+
+        page = self.client.get(self.change_url)
+        self.assertNotContains(page, "Unpaid, pay by")
+        self.assertNotContains(page, "Payment deadline passed")
+
     def test_panel_for_free_registration(self):
         self.registration.fee_amount_snapshot = 0
         self.registration.save(update_fields=("fee_amount_snapshot",))
