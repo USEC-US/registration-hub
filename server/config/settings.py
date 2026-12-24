@@ -87,6 +87,17 @@ CACHES = {
     }
 }
 
+# By default, Django prints errors to the console only when DEBUG is on.
+LOG_LEVEL = os.getenv("LOG_LEVEL", "").strip().upper() or "INFO"
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    # Listed without handlers to drop Django's own, which would print twice.
+    "loggers": {"django": {"level": LOG_LEVEL}},
+}
+
 AUTH_USER_MODEL = "accounts.User"
 
 DEFAULT_FRONTEND_ORIGINS = [

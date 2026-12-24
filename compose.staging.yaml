@@ -44,6 +44,7 @@ services:
       TZ: Asia/Ho_Chi_Minh
 
       DEBUG: "False"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       SECRET_KEY: ${SECRET_KEY}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY}
 
