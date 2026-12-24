@@ -558,7 +558,11 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         if not self._can_approve(request, registration):
             raise PermissionDenied
         return self._decision_view(
-            request, object_id, self._approval_label(registration), approve_registration
+            request,
+            object_id,
+            self._approval_label(registration),
+            approve_registration,
+            variant="success",
         )
 
     @action(permissions=["change"], description="Reject", variant=ActionVariant.DANGER)
