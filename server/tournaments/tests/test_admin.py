@@ -314,7 +314,6 @@ class PaidDivisionAdminTests(TestCase):
                 "slug": "cup",
                 "transfer_content_template": "{participant}",
                 "transfer_content_limit": 100,
-                **tournament,
                 f"{prefix}-TOTAL_FORMS": 1,
                 f"{prefix}-INITIAL_FORMS": 0,
                 f"{prefix}-0-game": self.game.pk,
@@ -326,6 +325,7 @@ class PaidDivisionAdminTests(TestCase):
                 f"{prefix}-0-registration_closes_at_1": "08:00",
                 f"{prefix}-0-fee_amount": fee,
                 f"{prefix}-0-fee_currency": "VND",
+                **tournament,
             },
         )
 
@@ -389,6 +389,60 @@ class PaidDivisionAdminTests(TestCase):
             },
         )
         self.assertContains(response, "can reach 140 characters")
+
+    def test_date_mistakes_are_explained(self):
+        response = self.add_tournament(
+            starts_at_0="2027-03-02",
+            starts_at_1="08:00",
+            ends_at_0="2027-03-01",
+            ends_at_1="08:00",
+            **{
+                "tournament_games-0-registration_closes_at_0": "2026-12-01",
+            },
+        )
+        self.assertContains(response, "The tournament must start before it ends.")
+        self.assertContains(response, "Registration must open before it closes.")
+        self.assertNotContains(response, "Constraint")
+
+    def test_capacity_cannot_drop_below_the_current_entries(self):
+        tournament = Tournament.objects.create(name="Cup", slug="cup")
+        division = TournamentGame.objects.create(
+            tournament=tournament,
+            game=self.game,
+            main_roster_size=1,
+            registration_capacity=8,
+            registration_opens_at=timezone.now(),
+            registration_closes_at=timezone.now() + timedelta(days=1),
+            fee_amount=0,
+        )
+        for status in ("SUBMITTED", "APPROVED", "REJECTED"):
+            Registration.objects.create(
+                tournament_game=division,
+                status=status,
+                fee_amount_snapshot=0,
+                fee_currency_snapshot="VND",
+            )
+
+        def save(capacity):
+            return self.client.post(
+                reverse("admin:tournaments_tournamentgame_change", args=[division.pk]),
+                {
+                    "tournament": tournament.pk,
+                    "game": self.game.pk,
+                    "main_roster_size": 1,
+                    "substitute_limit": 0,
+                    "registration_opens_at_0": "2027-01-01",
+                    "registration_opens_at_1": "08:00",
+                    "registration_closes_at_0": "2027-02-01",
+                    "registration_closes_at_1": "08:00",
+                    "registration_capacity": capacity,
+                    "fee_amount": "0",
+                    "fee_currency": "VND",
+                },
+            )
+
+        self.assertContains(save(1), "2 entries already hold a slot")
+        self.assertEqual(save(2).status_code, 302)
 
     def test_fractional_fee_is_refused(self):
         response = self.add_tournament(fee="50000.55")

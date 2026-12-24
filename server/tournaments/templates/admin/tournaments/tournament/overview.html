@@ -29,7 +29,7 @@
                                     {% if row.next_step %}
                                         {% component "unfold/components/button.html" with href=row.next_step.url size="sm" %}{{ row.next_step.label }}{% endcomponent %}
                                     {% else %}
-                                        <span class="text-base-500">{{ row.note }}</span>
+                                        <span class="text-base-500 dark:text-base-400">{{ row.note }}</span>
                                     {% endif %}
                                 </td>
                             </tr>

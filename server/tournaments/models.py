@@ -61,6 +61,7 @@ class Tournament(models.Model):
                     | Q(starts_at__lt=F("ends_at"))
                 ),
                 name="tournament_starts_before_ends",
+                violation_error_message="The tournament must start before it ends.",
             )
         ]
 
@@ -112,15 +113,20 @@ class TournamentGame(models.Model):
             models.CheckConstraint(
                 condition=Q(registration_opens_at__lt=F("registration_closes_at")),
                 name="tournament_game_registration_window_valid",
+                violation_error_message="Registration must open before it closes.",
             ),
             models.CheckConstraint(
                 condition=Q(registration_capacity__isnull=True)
                 | Q(registration_capacity__gt=0),
                 name="tournament_game_capacity_positive_or_null",
+                violation_error_message=(
+                    "Capacity must be at least 1. Leave it empty for no limit."
+                ),
             ),
             models.CheckConstraint(
                 condition=Q(fee_amount__gte=0),
                 name="tournament_game_fee_non_negative",
+                violation_error_message="The fee cannot be negative.",
             ),
         ]
 
