@@ -9,7 +9,11 @@ ORIGIN_REJECTED = 4403
 
 
 def _is_allowed_origin(origin: str) -> bool:
-    parsed = urlparse(origin)
+    try:
+        parsed = urlparse(origin)
+        port = parsed.port
+    except ValueError:
+        return False
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         return False
     normalized = f"{parsed.scheme}://{parsed.netloc}".lower()
@@ -20,7 +24,8 @@ def _is_allowed_origin(origin: str) -> bool:
     if normalized in allowed_origins:
         return True
     hostname = parsed.hostname
-    if not hostname:
+    # ALLOWED_HOSTS has no ports, so another port must be listed as a CORS origin.
+    if not hostname or port is not None or "@" in parsed.netloc:
         return False
     return validate_host(hostname.lower(), settings.ALLOWED_HOSTS)
 
