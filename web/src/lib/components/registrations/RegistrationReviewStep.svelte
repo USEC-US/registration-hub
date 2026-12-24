@@ -2,6 +2,8 @@
 	import type { RegistrationSubmissionPayload } from '#lib/api/types.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatDateOnly } from '#lib/time/date-format.ts';
 	let {
 		fields,
 		institutionLabels,
@@ -11,7 +13,8 @@
 		fields: RegistrationSubmissionPayload;
 		institutionLabels: Record<string, string>;
 		fee: string;
-		holdMinutes: number;
+		/** Null when the division is free. */
+		holdMinutes: number | null;
 	} = $props();
 </script>
 
@@ -47,21 +50,24 @@
 					</p>
 					<p>
 						{member.last_name_snapshot}
-						{member.first_name_snapshot} · {member.date_of_birth_snapshot}
+						{member.first_name_snapshot} · {formatDateOnly(
+							member.date_of_birth_snapshot,
+							getLocale()
+						)}
 					</p>
 					{#if institutionLabels[String(member.display_order)] || member.institution_label}
 						<p>{institutionLabels[String(member.display_order)] ?? member.institution_label}</p>
 					{/if}
-					{#if member.student_id_snapshot}<p>{member.student_id_snapshot}</p>{/if}
+					{#if member.student_id_snapshot}
+						<p>{m.roster_student_id()}: {member.student_id_snapshot}</p>
+					{/if}
 					<p>
-						{member.roster_role === 'main'
-							? m.roster_main_heading({ count: 1 })
-							: m.roster_substitutes_heading({ count: 1 })}
+						{member.roster_role === 'main' ? m.roster_main_player() : m.roster_substitute()}
 					</p>
 				</li>{/each}
 		</ol>
 	</Card.Content><Card.Footer class="flex-col items-start gap-2 border-t">
 		<p>{m.game_fee()}: {fee}</p>
-		<p>{m.stages_hold({ minutes: holdMinutes })}</p>
+		<p>{holdMinutes === null ? m.payment_free() : m.stages_hold({ minutes: holdMinutes })}</p>
 	</Card.Footer>
 </Card.Root>

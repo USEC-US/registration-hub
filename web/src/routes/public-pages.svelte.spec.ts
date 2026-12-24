@@ -37,7 +37,8 @@ const tournament: PublicTournament = {
 			registration_state: 'open',
 			is_registration_open: true,
 			payment_hold_minutes: 60,
-			payment_available: true
+			payment_available: true,
+			bracket_published: true
 		}
 	]
 };
@@ -86,17 +87,16 @@ describe('public tournament pages', () => {
 		expect(document.title).toBe('University of Science Esports Club');
 	});
 
-	it('spotlights the featured tournament even when it is not first, with a link to the full catalogue', async () => {
+	it('spotlights the first tournament, since the API puts finished ones last', async () => {
 		const tournaments = [
-			makeTournament({ id: 2, name: 'Campus Clash', slug: 'campus-clash' }),
 			makeTournament({
 				id: 1,
-				name: 'Featured Cup',
-				slug: 'featured-cup',
-				is_featured: true,
+				name: 'Upcoming Cup',
+				slug: 'upcoming-cup',
 				cover_image: '/media/tournaments/covers/featured.jpg'
 			}),
-			makeTournament({ id: 3, name: 'Spring Arena', slug: 'spring-arena' }),
+			makeTournament({ id: 2, name: 'Campus Clash', slug: 'campus-clash' }),
+			makeTournament({ id: 3, name: 'Spring Arena', slug: 'spring-arena', is_featured: true }),
 			makeTournament({ id: 4, name: 'Fourth Tournament', slug: 'fourth-tournament' })
 		];
 
@@ -109,7 +109,7 @@ describe('public tournament pages', () => {
 		expect(getComputedStyle(container.querySelector('.spotlight-art img')!).objectFit).toBe(
 			'contain'
 		);
-		await expect.element(page.getByRole('link', { name: 'Featured Cup' })).toBeVisible();
+		await expect.element(page.getByRole('link', { name: 'Upcoming Cup' })).toBeVisible();
 		expect(page.getByRole('link', { name: 'Campus Clash' }).elements()).toHaveLength(0);
 		expect(page.getByRole('link', { name: 'Spring Arena' }).elements()).toHaveLength(0);
 		expect(page.getByRole('link', { name: 'Fourth Tournament' }).elements()).toHaveLength(0);
@@ -239,7 +239,57 @@ describe('public tournament pages', () => {
 		container.style.width = '1024px';
 		const frame = image!.parentElement!.getBoundingClientRect();
 		expect(frame.width).toBeGreaterThan(0);
-		expect(frame.height).toBeCloseTo((frame.width * 9) / 16, 1);
+		// Tall enough to see, short enough to leave the name on the first screen.
+		expect(frame.height).toBe(320);
+	});
+	it('shows formatted descriptions as formatting and keeps tags out of the page meta', async () => {
+		const formatted = makeTournament({
+			description:
+				'<h1>Rules</h1><ul><li>Bring a <strong>student card</strong></li></ul><a href="https://example.com/a">Q&amp;A</a>'
+		});
+		const { container } = await render(TournamentDetailPage, {
+			data: { tournament: formatted, displayTimeZone },
+			params: { slug: formatted.slug }
+		});
+		const item = container.querySelector('header li')!;
+		expect(item.closest('p')).toBeNull();
+		expect(getComputedStyle(item.parentElement!).listStyleType).toBe('disc');
+		expect(getComputedStyle(container.querySelector('header a')!).textDecorationLine).toBe(
+			'underline'
+		);
+		expect(document.querySelector('meta[name="description"]')).toHaveAttribute(
+			'content',
+			'Rules Bring a student card Q&A'
+		);
+
+		// Cards and the home page show it as plain text: they are links themselves.
+		for (const component of [TournamentListPage, HomePage]) {
+			const view = await render(component, {
+				data: { tournaments: [formatted], displayTimeZone },
+				params: {}
+			});
+			expect(view.container).toMatchTextContent('Rules Bring a student card Q&A');
+			expect(view.container.querySelector('a a, a[href="https://example.com/a"]')).toBeNull();
+			await view.unmount();
+		}
+	});
+	it('hides the bracket link until a bracket is published', async () => {
+		const games = [
+			{ ...tournament.tournament_games[0], id: 1, bracket_published: false },
+			{ ...tournament.tournament_games[0], id: 2, bracket_published: true }
+		];
+		const { container } = await render(TournamentDetailPage, {
+			data: { tournament: { ...tournament, tournament_games: games }, displayTimeZone },
+			params: { slug: tournament.slug }
+		});
+		expect(
+			[...container.querySelectorAll('a[href$="/bracket"]')].map((link) =>
+				link.getAttribute('href')
+			)
+		).toEqual(['/en/tournaments/usec-summer-2026/games/2/bracket']);
+		const register = container.querySelector('a[href$="/games/1/register"]')!;
+		expect(register.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
+		expect(register).toHaveClass('bg-primary');
 	});
 	it('keeps UTC values in semantic times and formats them in the merged display zone', async () => {
 		const boundaryTournament = {

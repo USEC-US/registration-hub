@@ -78,7 +78,8 @@ const game: PublicTournamentGame = {
 	registration_state: 'open',
 	is_registration_open: true,
 	payment_hold_minutes: 60,
-	payment_available: true
+	payment_available: true,
+	bracket_published: true
 };
 const tournament: PublicTournament = {
 	id: 1,
@@ -131,7 +132,7 @@ const registration: RegistrationRead = {
 			display_order: 2
 		}
 	],
-	rejection_reason: '',
+	decision_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-07-19T00:00:00Z' }],
 	payment_attempts: []
 };
@@ -194,7 +195,7 @@ describe('account registration pages', () => {
 		const rejected: RegistrationRead = {
 			...registration,
 			status: 'REJECTED',
-			rejection_reason: 'Missing student ID'
+			decision_reason: 'Missing student ID'
 		};
 		vi.mocked(listRegistrations).mockResolvedValue([rejected]);
 		vi.mocked(getRegistration).mockResolvedValue(rejected);
@@ -212,7 +213,8 @@ describe('account registration pages', () => {
 		['approved', { status: 'APPROVED', payment_state: 'VERIFIED' }, null],
 		['free', { payment_required: false, payment_state: 'NOT_REQUIRED' }, null],
 		['rejected', { status: 'REJECTED' }, 'See what you can do next'],
-		['expired', { status: 'EXPIRED', expired: true }, 'See what you can do next']
+		['expired', { status: 'EXPIRED', expired: true }, 'See what you can do next'],
+		['withdrawn', { status: 'WITHDRAWN' }, 'See what you can do next']
 	];
 	it.each(linkCases)('links a %s entry to the right next page', async (_name, changes, label) => {
 		const entry = { ...registration, ...changes };

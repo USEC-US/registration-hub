@@ -52,6 +52,8 @@
 				return m.status_APPROVED();
 			case 'REJECTED':
 				return m.status_REJECTED();
+			case 'WITHDRAWN':
+				return m.status_WITHDRAWN();
 		}
 	}
 
@@ -181,9 +183,9 @@
 						</Card.Description>
 					{/if}
 					<p class="mt-4 text-sm">{paymentStatusMessage(registration)}</p>
-					{#if registration.rejection_reason}
+					{#if registration.decision_reason}
 						<p class="mt-1 text-sm whitespace-pre-line">
-							{m.registration_rejection_reason({ reason: registration.rejection_reason })}
+							{m.registration_decision_reason({ reason: registration.decision_reason })}
 						</p>
 					{/if}
 					{#if paymentLink}

@@ -36,7 +36,8 @@ const tournament: PublicTournament = {
 			registration_state: 'open',
 			is_registration_open: true,
 			payment_hold_minutes: 60,
-			payment_available: true
+			payment_available: true,
+			bracket_published: true
 		}
 	]
 };
@@ -51,7 +52,7 @@ afterEach(() => {
 
 describe('TournamentCard', () => {
 	it.each(['grid', 'featured'] as const)(
-		'renders a 16:9 %s cover with localized alt text',
+		'renders a %s cover with localized alt text',
 		async (variant) => {
 			const coveredTournament = {
 				...tournament,
@@ -70,9 +71,41 @@ describe('TournamentCard', () => {
 			expect(getComputedStyle(image!).objectFit).toBe('contain');
 			const frame = image!.parentElement!.getBoundingClientRect();
 			expect(frame.width).toBeGreaterThan(0);
-			expect(frame.height).toBeCloseTo((frame.width * 9) / 16, 1);
+			expect(frame.height).toBeCloseTo(variant === 'featured' ? 320 : (frame.width * 9) / 16, 1);
 		}
 	);
+
+	const day = 24 * 60 * 60 * 1000;
+	const fromNow = (days: number) => new Date(Date.now() + days * day).toISOString();
+	it.each([
+		['Registration open', 5, 6, 'open'],
+		['Registration opens soon', 5, 6, 'not_open'],
+		['Registration closed', 5, 6, 'closed'],
+		['Registration closed', 5, 6, 'full'],
+		['In progress', -1, 1, 'closed'],
+		['Ended', -5, -4, 'closed']
+	] as const)('shows "%s" for %i to %i days from now with %s', async (label, start, end, state) => {
+		await render(TournamentCard, {
+			tournament: {
+				...tournament,
+				starts_at: fromNow(start),
+				ends_at: fromNow(end),
+				tournament_games: [{ ...tournament.tournament_games[0], registration_state: state }]
+			},
+			displayTimeZone
+		});
+		await expect.element(page.getByText(label, { exact: true })).toBeVisible();
+	});
+
+	it('shows the open badge in the success colour', async () => {
+		await render(TournamentCard, {
+			tournament: { ...tournament, starts_at: fromNow(5), ends_at: fromNow(6) },
+			displayTimeZone
+		});
+		await expect
+			.element(page.getByText('Registration open', { exact: true }))
+			.toHaveStyle({ color: 'rgb(4, 120, 87)', borderColor: 'rgb(4, 120, 87)' });
+	});
 
 	it('omits the cover image slot when no cover image exists', async () => {
 		const { container } = await render(TournamentCard, {

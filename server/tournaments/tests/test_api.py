@@ -8,6 +8,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.tests.factories import create_account
+from competitions.models import Competition, Stage
 from registrations.models import Registration
 from tournaments.models import Game, Tournament, TournamentGame
 
@@ -75,6 +76,58 @@ class PublicTournamentApiTests(APITestCase):
         )
         self.assertIsNone(response.data[1]["cover_image"])
         self.assertFalse(response.data[1]["is_featured"])
+
+    def test_list_puts_finished_tournaments_last_and_latest_first(self):
+        now = timezone.now()
+        for slug, days, featured in (
+            ("old", -300, True),
+            ("older", -400, True),
+            ("recent", -3, False),
+            ("coming", 30, False),
+            ("coming-featured", 60, True),
+        ):
+            Tournament.objects.create(
+                name=slug,
+                slug=slug,
+                is_published=True,
+                is_featured=featured,
+                starts_at=now + timedelta(days=days - 1),
+                ends_at=now + timedelta(days=days),
+            )
+
+        response = self.client.get("/api/tournaments/")
+
+        self.assertEqual(
+            [item["slug"] for item in response.data],
+            [
+                "coming-featured",
+                "coming",
+                "usec-summer-2026",
+                "recent",
+                "old",
+                "older",
+            ],
+        )
+
+    def test_division_reports_whether_its_bracket_is_published(self):
+        def published():
+            response = self.client.get("/api/tournaments/usec-summer-2026/")
+            return response.data["tournament_games"][0]["bracket_published"]
+
+        self.assertFalse(published())
+        stage = Stage.objects.create(
+            competition=Competition.objects.create(
+                tournament_game=self.tournament_game
+            ),
+            sequence=1,
+            name="Playoffs",
+            format=Stage.Format.SINGLE_ELIMINATION,
+            default_series_length=1,
+        )
+        self.assertFalse(published())
+        stage.published_at = timezone.now()
+        stage.save(update_fields=("published_at",))
+        self.assertTrue(published())
 
     def test_detail_returns_published_tournament_games(self):
         response = self.client.get("/api/tournaments/usec-summer-2026/")

@@ -27,6 +27,7 @@ def build_payment_session(registration: Registration) -> dict:
     can_retry = expired or registration.status in (
         Registration.Status.EXPIRED,
         Registration.Status.REJECTED,
+        Registration.Status.WITHDRAWN,
     )
     saved = None
     labels = {}

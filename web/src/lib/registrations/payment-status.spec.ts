@@ -26,6 +26,9 @@ describe('payment status message', () => {
 		expect(paymentStatusMessage({ ...registration, status: 'REJECTED' })).toBe(
 			'The organizers rejected this registration. Do not transfer money for it.'
 		);
+		expect(paymentStatusMessage({ ...registration, status: 'WITHDRAWN' })).toBe(
+			'The organizers withdrew this registration. Do not transfer money for it.'
+		);
 		expect(paymentStatusMessage({ ...registration, status: 'SUBMITTED', expired: true })).toBe(
 			'The payment deadline has passed, so this registration has expired. Do not transfer money for it.'
 		);

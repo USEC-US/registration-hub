@@ -164,7 +164,7 @@
 				/>
 			</Card.Content>
 			<Card.Footer class="flex flex-wrap justify-between gap-4 border-t">
-				<p class="text-success text-sm" role={saved ? 'status' : undefined}>
+				<p class="text-sm text-success" role={saved ? 'status' : undefined}>
 					{saved ? m.profile_saved() : ''}
 				</p>
 				<Button class="min-h-11" type="submit" disabled={saving}>

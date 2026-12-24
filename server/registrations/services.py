@@ -3,8 +3,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from ipaddress import ip_address, ip_network
 
 from django.contrib.admin.models import CHANGE, LogEntry
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
@@ -38,6 +40,21 @@ from .reservations import (
     lock_registration,
     payment_state,
 )
+
+# Unpaid entries hold a slot until their deadline. Players on a campus network can
+# share one address, so this must leave room for several teams paying at once.
+UNPAID_ENTRIES_PER_ADDRESS = 5
+
+
+def _network_of(address: str) -> str:
+    """One IPv6 connection can use every address in its /64, so count that as one."""
+    try:
+        parsed = ip_address(address)
+    except ValueError:
+        return address
+    if parsed.version == 4 or parsed.ipv4_mapped:
+        return address
+    return str(ip_network((int(parsed), 64), strict=False))
 
 
 @dataclass(frozen=True)
@@ -74,6 +91,7 @@ def submit_registration(
     payment_intent_token=None,
     access_credential: str | None = None,
     request_digest: str | None = None,
+    client_address: str = "",
 ) -> Registration:
     from .access import hash_credential, lock_submission_credential, replay_registration
 
@@ -144,6 +162,22 @@ def submit_registration(
                 and active.count() >= tournament_game.registration_capacity
             ):
                 raise ValidationError("Registration capacity has been reached.")
+            holds_key = (
+                f"unpaid-entries:{tournament_game.pk}:{_network_of(client_address)}"
+            )
+            held_ids = cache.get(holds_key, [])
+            if (
+                tournament_game.fee_amount > 0
+                and client_address
+                and active.filter(pk__in=held_ids)
+                .exclude(payment_attempts__status__in=("PENDING", "VERIFIED"))
+                .count()
+                >= UNPAID_ENTRIES_PER_ADDRESS
+            ):
+                raise ValidationError(
+                    "Too many unpaid registrations from this network. Pay for one of "
+                    "them, or try again later."
+                )
             _validate_roster(
                 tournament_game=tournament_game, team_name=team_name, members=members
             )
@@ -237,7 +271,9 @@ def submit_registration(
                     m.institution_id,
                     normalize_institution_label(m.school_snapshot),
                 )
-                for m in RegistrationMember.objects.filter(registration__in=active)
+                for m in RegistrationMember.objects.filter(
+                    registration__in=active, tag_released=False
+                )
             ]
             for member, institution in resolved:
                 tag = normalize_institution_label(member.gamer_tag_snapshot)
@@ -346,6 +382,13 @@ def submit_registration(
                 actor=submitted_by,
             )
             announce(f"registration:{registration.pk}")
+            if payment_settings and client_address:
+                # The division lock covers this read and write.
+                cache.set(
+                    holds_key,
+                    [*held_ids, registration.pk],
+                    payment_settings.payment_hold_minutes * 60,
+                )
             if credential_hash:
                 # Keep a savepoint around the durable unique constraint. No file has
                 # been persisted yet, and the surrounding transaction owns all rows.
@@ -504,6 +547,18 @@ def _transition_registration(
             raise ValidationError(
                 f"Cannot move a {registration.status} registration to {to_status}."
             )
+        if (
+            to_status == Registration.Status.WITHDRAWN
+            and registration.competition_entries.filter(
+                is_selected=True,
+                status="ACTIVE",
+                competition__stages__published_at__isnull=False,
+            ).exists()
+        ):
+            raise ValidationError(
+                "This entry is in a published bracket. Withdraw it in the "
+                "competition first."
+            )
         verified_attempt_id = None
         if (
             to_status == Registration.Status.APPROVED
@@ -542,7 +597,8 @@ def _transition_registration(
             to_status=to_status,
             actor=actor,
             note=note.strip(),
-            note_visible_to_player=to_status == Registration.Status.REJECTED,
+            note_visible_to_player=to_status
+            in (Registration.Status.REJECTED, Registration.Status.WITHDRAWN),
         )
         announce(f"registration:{registration.pk}")
         audit = f"Registration {expected_status} -> {to_status}"
@@ -591,6 +647,38 @@ def reject_registration(*, actor, registration_id: int, note: str) -> Registrati
         to_status=Registration.Status.REJECTED,
         note=note,
     )
+
+
+def withdraw_registration(*, actor, registration_id: int, note: str) -> Registration:
+    if not note.strip():
+        raise ValidationError("A withdrawal reason is required.")
+    return _transition_registration(
+        actor=actor,
+        registration_id=registration_id,
+        expected_status=Registration.Status.APPROVED,
+        to_status=Registration.Status.WITHDRAWN,
+        note=note,
+    )
+
+
+def release_gamer_tag(
+    *, actor, registration_id: int, member: RegistrationMember, note: str = ""
+) -> None:
+    require_organizer(actor, "registrations.change_registration")
+    with transaction.atomic():
+        registration = lock_registration(registration_id)
+        if registration.status not in Registration.active_statuses():
+            raise ValidationError("This registration no longer holds a gamer tag.")
+        if member.registration_id != registration.pk:
+            raise ValidationError("This player is not in the registration.")
+        member.tag_released = True
+        member.save(update_fields=("tag_released",))
+        LogEntry.objects.log_actions(
+            user_id=actor.pk,
+            queryset=[registration],
+            action_flag=CHANGE,
+            change_message=f"Released gamer tag {member.gamer_tag_snapshot}",
+        )
 
 
 def submit_payment_attempt(
@@ -643,7 +731,7 @@ def submit_payment_attempt(
             if is_expired(registration, now=timezone.now()):
                 raise ValidationError("Payment reservation has expired.")
             if registration.payment_due_at is not None and (
-                registration.status == Registration.Status.REJECTED
+                registration.status not in Registration.active_statuses()
                 or payment_state(registration) in ("PENDING", "VERIFIED")
             ):
                 raise ValidationError(
@@ -689,7 +777,7 @@ def review_payment_attempt(
         registration.refresh_from_db()
         if registration.payment_due_at is not None and (
             is_expired(registration, now=timezone.now())
-            or registration.status == Registration.Status.REJECTED
+            or registration.status not in Registration.active_statuses()
         ):
             raise ValidationError("This registration is no longer active.")
         payment_attempt = PaymentAttempt.objects.select_for_update().get(

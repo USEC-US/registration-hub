@@ -12,8 +12,9 @@ from django.utils.html import format_html, format_html_join
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 from unfold.enums import ActionVariant
-from unfold.widgets import UnfoldAdminTextareaWidget
+from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
+from accounts.services.institutions import normalize_institution_label
 from config.organizers import is_organizer_staff
 
 from .admin_forms import PaymentSettingsForm
@@ -24,13 +25,16 @@ from .models import (
     PaymentIntent,
     PaymentSettings,
     Registration,
+    RegistrationMember,
     RegistrationStatusEvent,
 )
-from .reservations import is_expired, payment_state
+from .reservations import active_registrations, is_expired, payment_state
 from .services import (
     approve_registration,
     reject_registration,
+    release_gamer_tag,
     start_review,
+    withdraw_registration,
 )
 
 
@@ -325,7 +329,13 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
     inlines = (RegistrationStatusEventInline,)
     change_form_before_template = "admin/registrations/registration/review_panel.html"
     actions = ("mark_under_review", "approve_selected", "reject_selected")
-    actions_detail = ("start_review_detail", "approve_detail", "reject_detail")
+    actions_detail = (
+        "start_review_detail",
+        "approve_detail",
+        "reject_detail",
+        "withdraw_detail",
+        "release_tag_detail",
+    )
 
     def get_queryset(self, request):
         return (
@@ -398,7 +408,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             ),
             # Same rule the roster inline had: its own view permission.
             "members": (
-                registration.members.all()
+                self._members_with_tag_conflicts(registration)
                 if request.user.has_perm("registrations.view_registrationmember")
                 else None
             ),
@@ -408,6 +418,23 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             ).strip(),
             "payment": payment,
         }
+
+    @staticmethod
+    def _members_with_tag_conflicts(registration):
+        conflicts = {}
+        if registration.status in Registration.active_statuses():
+            for other in RegistrationMember.objects.filter(
+                registration__in=active_registrations(now=timezone.now()).filter(
+                    tournament_game=registration.tournament_game_id
+                )
+            ).exclude(registration=registration):
+                tag = normalize_institution_label(other.gamer_tag_snapshot)
+                conflicts.setdefault(tag, []).append(other.registration_id)
+        members = list(registration.members.all())
+        for member in members:
+            tag = normalize_institution_label(member.gamer_tag_snapshot)
+            member.tag_conflicts = conflicts.get(tag, [])
+        return members
 
     @staticmethod
     def _approval_needs_payment(registration):
@@ -485,7 +512,13 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         valid = {
             Registration.Status.SUBMITTED: {"start_review_detail"},
             Registration.Status.UNDER_REVIEW: {"approve_detail", "reject_detail"},
+            Registration.Status.APPROVED: {"withdraw_detail"},
         }.get(registration.status, set())
+        if (
+            registration.status in Registration.active_statuses()
+            and request.user.has_perm("registrations.view_registrationmember")
+        ):
+            valid.add("release_tag_detail")
         if not self._can_approve(request, registration):
             valid.discard("approve_detail")
         return [item for item in actions if item.method.original_function_name in valid]
@@ -506,11 +539,13 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             raise Http404
         form = form_class(request.POST if request.method == "POST" else None)
         if request.method == "POST" and form.is_valid():
+            fields = dict(form.cleaned_data)
             try:
                 command(
                     actor=request.user,
                     registration_id=registration.pk,
-                    note=form.cleaned_data.get("reason", ""),
+                    note=fields.pop("reason", ""),
+                    **fields,
                 )
             except ValidationError as error:
                 form.add_error(None, error)
@@ -574,6 +609,31 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             reject_registration,
             RejectionReasonForm,
             "danger",
+        )
+
+    @action(
+        permissions=["change"], description="Withdraw", variant=ActionVariant.DANGER
+    )
+    def withdraw_detail(self, request, object_id):
+        return self._decision_view(
+            request,
+            object_id,
+            "Withdraw",
+            withdraw_registration,
+            WithdrawalReasonForm,
+            "danger",
+        )
+
+    @action(permissions=["change"], description="Release a gamer tag")
+    def release_tag_detail(self, request, object_id):
+        if not request.user.has_perm("registrations.view_registrationmember"):
+            raise PermissionDenied
+        return self._decision_view(
+            request,
+            object_id,
+            "Release a gamer tag",
+            release_gamer_tag,
+            lambda data: ReleaseTagForm(data, registration_id=object_id),
         )
 
     def _run_transition(self, request, queryset, command, *, label, note=""):
@@ -672,6 +732,33 @@ class RejectionReasonForm(forms.Form):
         widget=UnfoldAdminTextareaWidget,
         strip=True,
     )
+
+
+class WithdrawalReasonForm(RejectionReasonForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["reason"].label = "Withdrawal reason"
+
+
+class ReleaseTagForm(forms.Form):
+    member = forms.ModelChoiceField(
+        queryset=None,
+        label="Player",
+        help_text=(
+            "Someone else can then register with this gamer tag. This entry stays "
+            "as it is."
+        ),
+        widget=UnfoldAdminSelectWidget,
+    )
+
+    def __init__(self, *args, registration_id, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["member"].queryset = RegistrationMember.objects.filter(
+            registration=registration_id, tag_released=False
+        )
+        self.fields["member"].label_from_instance = lambda member: (
+            member.gamer_tag_snapshot
+        )
 
 
 @admin.register(PaymentAttempt)

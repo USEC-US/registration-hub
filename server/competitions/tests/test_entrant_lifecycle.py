@@ -17,6 +17,7 @@ from competitions.tests import test_double_elimination_commands as de_fixtures
 from competitions.tests import test_handoffs as handoff_fixtures
 from competitions.tests import test_round_robin_commands as rr_fixtures
 from competitions.tests import test_swiss_commands as swiss_fixtures
+from registrations.services import withdraw_registration
 
 
 class EntrantLifecycleTests(TestCase):
@@ -72,6 +73,20 @@ class EntrantLifecycleTests(TestCase):
         self.assertEqual(self.entrant.removal_change.kind, "entrant_withdrawn")
         with self.assertRaises(ValidationError):
             self.apply(preview)
+
+    def test_registration_cannot_be_withdrawn_while_its_entrant_is_playing(self):
+        self.setup_draw()
+        registration = self.entrant.registration
+        with self.assertRaisesMessage(ValidationError, "published bracket"):
+            withdraw_registration(
+                actor=self.actor, registration_id=registration.pk, note="Dropped out"
+            )
+        self.transition()
+        withdraw_registration(
+            actor=self.actor, registration_id=registration.pk, note="Dropped out"
+        )
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, "WITHDRAWN")
 
     def test_live_forfeit_requires_consent_and_restores_partial_score(self):
         self.setup_draw()

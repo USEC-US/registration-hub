@@ -81,6 +81,7 @@
 	--color-input: var(--input);
 	--color-border: var(--border);
 	--color-destructive: var(--destructive);
+	--color-success: var(--success);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-accent: var(--accent);
 	--color-muted-foreground: var(--muted-foreground);
@@ -161,6 +162,46 @@ h3,
 	background-size:
 		100% 4rem,
 		16rem 100%;
+}
+
+/* Organizer-written descriptions; the reset removes all of this. */
+.rich-text > * + * {
+	margin-top: 0.75rem;
+}
+
+.rich-text :is(h1, h2, h3, h4, h5, h6) {
+	color: var(--text);
+	font-size: 1.25rem;
+	font-weight: 600;
+}
+
+.rich-text :is(ul, ol) {
+	padding-left: 1.5rem;
+	list-style: disc;
+}
+
+.rich-text ol {
+	list-style: decimal;
+}
+
+.rich-text a {
+	color: var(--primary);
+	text-decoration: underline;
+	overflow-wrap: anywhere;
+}
+
+.rich-text blockquote {
+	padding-left: 1rem;
+	border-left: 3px solid var(--line);
+}
+
+.rich-text pre {
+	overflow-x: auto;
+}
+
+/* Set by scrollFade. A mask would also hide the focus outline. */
+[data-hides-more]:not(:focus-visible) {
+	mask-image: linear-gradient(to right, black calc(100% - 4rem), transparent);
 }
 
 .bracket-node {

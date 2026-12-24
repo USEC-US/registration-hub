@@ -598,7 +598,9 @@
 									fields={payload}
 									{institutionLabels}
 									fee={formatFee()}
-									holdMinutes={instanceData.game.payment_hold_minutes}
+									holdMinutes={Number(instanceData.game.fee_amount) === 0
+										? null
+										: instanceData.game.payment_hold_minutes}
 								/><TurnstileWidget
 									bind:this={turnstileWidget}
 									bind:token={turnstileToken}

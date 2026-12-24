@@ -1,3 +1,4 @@
+import unicodedata
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -54,6 +55,25 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.data[0]["label"], "University of Science")
         self.assertEqual(response.data[0]["shortName"], "VNUHCM-US")
         self.assertEqual(response.data[0]["eng"], "University of Science")
+
+    def test_institution_search_ignores_vietnamese_accents(self):
+        science = Institution.objects.create(
+            label="Trường Đại học Khoa học Tự nhiên",
+            aliases=["Đại học Tổng hợp"],
+            source=Institution.Source.CATALOGUE,
+            review_status=Institution.ReviewStatus.VERIFIED,
+        )
+        for query in (
+            "khoa hoc tu nhien",
+            "dai hoc khoa",
+            "Khoa học Tự nhiên",
+            # Some keyboards send the accents as separate characters.
+            unicodedata.normalize("NFD", "Đại học Khoa học"),
+            "tong hop",
+        ):
+            with self.subTest(query=query):
+                response = self.client.get("/api/institutions/", {"q": query})
+                self.assertEqual([row["id"] for row in response.data], [science.pk])
 
     def test_signup_rejects_weak_passwords_without_creating_identity_records(self):
         for password in ("12345678", "password", "player@example.com", "MinhNguyen"):

@@ -178,6 +178,15 @@ describe('TftStage standings', () => {
 		expect(container.querySelector('.overflow-x-auto')).not.toBe(null);
 	});
 
+	it('fades the edge of tables that hide columns', async () => {
+		const { container } = await render(TftStage, { stage: tftStage() });
+		const scroller = container.querySelector<HTMLElement>('.overflow-x-auto')!;
+		container.style.width = '1000px';
+		await expect.poll(() => getComputedStyle(scroller).maskImage).toBe('none');
+		container.style.width = '300px';
+		await expect.poll(() => getComputedStyle(scroller).maskImage).toContain('gradient');
+	});
+
 	it('has no carried column and no tiebreak note about carry without carry_points', async () => {
 		const { container } = await render(TftStage, { stage: tftStage() });
 		expect(container.querySelector('table')!.textContent).not.toContain('Carried');

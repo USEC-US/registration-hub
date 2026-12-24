@@ -58,6 +58,7 @@ class PublicTournamentGameSerializer(serializers.ModelSerializer):
     capacity_remaining = serializers.SerializerMethodField()
     payment_hold_minutes = serializers.SerializerMethodField()
     payment_available = serializers.SerializerMethodField()
+    bracket_published = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = TournamentGame
@@ -75,6 +76,7 @@ class PublicTournamentGameSerializer(serializers.ModelSerializer):
             "fee_currency",
             "payment_hold_minutes",
             "payment_available",
+            "bracket_published",
             "registration_state",
             "is_registration_open",
         )

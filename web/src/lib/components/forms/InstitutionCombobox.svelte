@@ -32,6 +32,9 @@
 	let loading = $state(false);
 	let commandValue = $state('');
 	let suppressed = $state(false);
+	/** False while the text matches no choice, so it would be lost on submit. */
+	let confirmed = $state(true);
+	let left = $state(false);
 	/** Query that `results` reflects, or null while stale/not yet searched. */
 	let searchedQuery = $state<string | null>(null);
 	let requestId = 0;
@@ -40,6 +43,7 @@
 	const inputId = $props.id();
 	const listboxId = `${inputId}-results`;
 	const errorId = `${inputId}-error`;
+	const noticeId = `${inputId}-notice`;
 
 	const query = $derived(inputValue.trim());
 	const activeIndex = $derived(
@@ -49,6 +53,11 @@
 		loading || results.length > 0 || (query.length > 0 && searchedQuery === query)
 	);
 	const panelOpen = $derived(!suppressed && hasContent);
+	const unconfirmed = $derived(!confirmed && query.length > 0);
+
+	$effect(() => {
+		inputEl?.setCustomValidity(unconfirmed ? m.institution_unconfirmed() : '');
+	});
 
 	onMount(() => {
 		inputValue = initialLabel;
@@ -75,23 +84,46 @@
 		commandValue = '';
 	}
 
-	function chooseInstitution(institution: Institution): void {
-		choice = { institution_id: institution.id };
-		onlabel?.(institution.label);
-		inputValue = institution.label;
+	function confirm(next: InstitutionChoice, label: string): void {
+		choice = next;
+		onlabel?.(label);
+		inputValue = label;
 		resetSearchState();
 		suppressed = true;
+		confirmed = true;
+	}
+
+	function chooseInstitution(institution: Institution): void {
+		confirm({ institution_id: institution.id }, institution.label);
 		if (inputEl) focusNextField(inputEl);
 	}
 
 	function chooseCustomLabel(): void {
 		const label = inputValue.trim();
 		if (!label) return;
-		choice = { institution_label: label };
-		onlabel?.(label);
-		resetSearchState();
-		suppressed = true;
+		confirm({ institution_label: label }, label);
 		if (inputEl) focusNextField(inputEl);
+	}
+
+	function fold(value: string): string {
+		return value
+			.normalize('NFD')
+			.replace(/\p{M}/gu, '')
+			.replace(/đ/gi, 'd')
+			.replace(/\s+/g, ' ')
+			.trim()
+			.toLowerCase();
+	}
+
+	/** Once the player has left the field, picks the only result with exactly this name. */
+	function chooseExactMatch(): void {
+		if (!left || !unconfirmed || searchedQuery !== query) return;
+		const matches = results.filter((institution) =>
+			[institution.label, institution.shortName, institution.code].some(
+				(name) => name && fold(name) === fold(query)
+			)
+		);
+		if (matches.length === 1) confirm({ institution_id: matches[0].id }, matches[0].label);
 	}
 
 	async function search(q: string): Promise<void> {
@@ -115,12 +147,16 @@
 			results = [];
 			searchedQuery = q;
 		} finally {
-			if (currentRequest === requestId) loading = false;
+			if (currentRequest === requestId) {
+				loading = false;
+				chooseExactMatch();
+			}
 		}
 	}
 
 	function handleInput(): void {
 		choice = undefined;
+		confirmed = false;
 		suppressed = false;
 		const q = inputValue.trim();
 		if (debounceTimer) clearTimeout(debounceTimer);
@@ -134,6 +170,18 @@
 
 	function handleFocus(): void {
 		suppressed = false;
+		left = false;
+	}
+
+	function handleBlur(event: FocusEvent): void {
+		// Pressing a result moves focus into the panel first.
+		const target = event.relatedTarget;
+		if (target instanceof Element) {
+			if (target.closest('[data-slot="popover-content"]')) return;
+			suppressed = true;
+		}
+		left = true;
+		chooseExactMatch();
 	}
 
 	function handleKeydown(event: KeyboardEvent): void {
@@ -168,6 +216,16 @@
 	});
 </script>
 
+{#snippet useCustom()}
+	<button
+		type="button"
+		class="text-left text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-ring"
+		onclick={chooseCustomLabel}
+	>
+		{m.institution_use_custom({ label: query })}
+	</button>
+{/snippet}
+
 <Field.Field data-invalid={error ? true : undefined}>
 	<Field.Label for={inputId}>{m.field_institution()}</Field.Label>
 	<Input
@@ -182,12 +240,13 @@
 		oninput={handleInput}
 		onkeydown={handleKeydown}
 		onfocus={handleFocus}
+		onblur={handleBlur}
 		role="combobox"
 		aria-autocomplete="list"
 		aria-controls={listboxId}
 		aria-expanded={panelOpen}
 		aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
-		aria-describedby={error ? errorId : undefined}
+		aria-describedby={error ? errorId : unconfirmed && left ? noticeId : undefined}
 		aria-invalid={error ? 'true' : undefined}
 	/>
 	<Popover.Root bind:open={getOpen, setOpen}>
@@ -229,18 +288,18 @@
 				{:else}
 					<div class="flex flex-wrap items-center justify-between gap-3 p-2">
 						<p class="text-sm text-muted-foreground">{m.institution_no_matches()}</p>
-						<button
-							type="button"
-							class="text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-ring"
-							onclick={chooseCustomLabel}
-						>
-							{m.institution_use_custom({ label: query })}
-						</button>
+						{@render useCustom()}
 					</div>
 				{/if}
 			</Command.Root>
 		</Popover.Content>
 	</Popover.Root>
+	{#if unconfirmed && left && !panelOpen}
+		<div id={noticeId} role="status" class="flex flex-col items-start gap-1 text-sm">
+			<p>{m.institution_unconfirmed()}</p>
+			{@render useCustom()}
+		</div>
+	{/if}
 	{#if error}
 		<Field.Error id={errorId}>{error}</Field.Error>
 	{/if}

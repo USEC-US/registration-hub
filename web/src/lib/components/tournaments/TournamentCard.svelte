@@ -5,7 +5,10 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatTournamentDate } from '#lib/time/tournament-time.ts';
+	import { plainText } from '#lib/plain-text.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
+	import TournamentCover from './TournamentCover.svelte';
+	import TournamentStatusBadge from './TournamentStatusBadge.svelte';
 	import { ChevronRight } from '@lucide/svelte';
 
 	interface Props {
@@ -28,22 +31,22 @@
 			aria-label={tournament.name}
 		>
 			{#if tournament.cover_image}
-				<figure class="relative aspect-video w-full overflow-hidden rounded-t-(--radius) bg-muted">
-					<img
-						class="absolute inset-0 h-full w-full object-contain"
-						src={tournament.cover_image}
-						alt={m.tournament_cover_alt({ name: tournament.name })}
-						loading="eager"
-					/>
-				</figure>
+				<TournamentCover
+					src={tournament.cover_image}
+					name={tournament.name}
+					class="max-h-80 rounded-t-(--radius)"
+				/>
 			{/if}
 			<Card.Root
 				class="grid gap-0 py-0 transition-shadow group-hover:shadow-sm md:grid-cols-[minmax(0,1fr)_17rem]"
 			>
 				<Card.Header class="p-5 sm:p-6 md:row-span-2">
-					<p class="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-						{m.tournament_label()}
-					</p>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<p class="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+							{m.tournament_label()}
+						</p>
+						<TournamentStatusBadge {tournament} />
+					</div>
 					<Card.Title>
 						{#if headingLevel === 3}
 							<h3 class="mb-6 text-4xl" id={headingId}>{tournament.name}</h3>
@@ -53,8 +56,7 @@
 					</Card.Title>
 					{#if tournament.description}
 						<Card.Description class="max-w-2xl leading-6">
-							<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
-							{@html tournament.description}
+							{plainText(tournament.description)}
 						</Card.Description>
 					{/if}
 				</Card.Header>
@@ -109,21 +111,20 @@
 		>
 			<Card.Root class="flex h-full flex-col gap-0 py-0 transition-shadow group-hover:shadow-sm">
 				{#if tournament.cover_image}
-					<figure
-						class="relative aspect-video w-full shrink-0 overflow-hidden rounded-t-(--radius) bg-muted"
-					>
-						<img
-							class="absolute inset-0 h-full w-full object-contain"
-							src={tournament.cover_image}
-							alt={m.tournament_cover_alt({ name: tournament.name })}
-							loading="lazy"
-						/>
-					</figure>
+					<TournamentCover
+						src={tournament.cover_image}
+						name={tournament.name}
+						loading="lazy"
+						class="rounded-t-(--radius)"
+					/>
 				{/if}
 				<Card.Header class="flex-1 p-4 sm:p-5">
-					<p class="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-						{m.tournament_label()}
-					</p>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<p class="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+							{m.tournament_label()}
+						</p>
+						<TournamentStatusBadge {tournament} />
+					</div>
 					<Card.Title>
 						{#if headingLevel === 3}
 							<h3 id={headingId}>{tournament.name}</h3>
@@ -133,8 +134,7 @@
 					</Card.Title>
 					{#if tournament.description}
 						<Card.Description class="line-clamp-3 leading-6">
-							<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
-							{@html tournament.description}
+							{plainText(tournament.description)}
 						</Card.Description>
 					{/if}
 				</Card.Header>

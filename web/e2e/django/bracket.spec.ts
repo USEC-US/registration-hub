@@ -166,7 +166,7 @@ test('multi-stage spectators switch unequal groups and playoffs in EN and VI at 
 		await expect(group).toHaveCount(0);
 		await expect(stage).toHaveValue(String(playoffs.id));
 		await expect(page.getByText('Playoffs', { exact: true })).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'Playoffs-M1', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'M1', exact: true })).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 	}
 });

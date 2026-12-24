@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { searchInstitutions } from '#lib/api/institutions.ts';
 import type { InstitutionChoice } from '#lib/api/types.ts';
@@ -153,4 +153,75 @@ it('renders an account field error', async () => {
 
 	await expect.element(page.getByText('Choose an institution.')).toBeVisible();
 	await expect.element(page.getByLabelText('Institution')).toHaveAttribute('aria-invalid', 'true');
+});
+
+it.each(['university of science', 'hcmus'])(
+	'picks the exact match "%s" when the player leaves the field',
+	async (text) => {
+		let choice: InstitutionChoice | undefined;
+		vi.mocked(searchInstitutions).mockResolvedValue([
+			institution,
+			{ ...institution, id: 8, label: 'University of Science and Arts', shortName: '', code: '' }
+		]);
+		await render(InstitutionCombobox, {
+			get choice() {
+				return choice;
+			},
+			set choice(value) {
+				choice = value;
+			}
+		});
+
+		const input = page.getByLabelText('Institution');
+		await input.fill(text);
+		// Leaves before the debounced search has run.
+		await userEvent.keyboard('{Tab}');
+
+		await expect.element(input).toHaveValue('University of Science');
+		expect(choice).toEqual({ institution_id: 7 });
+	}
+);
+
+it('matches an accented name typed without accents', async () => {
+	vi.mocked(searchInstitutions).mockResolvedValue([
+		{ ...institution, label: 'Đại học Khoa học Tự nhiên' }
+	]);
+	await render(InstitutionCombobox);
+	const input = page.getByLabelText('Institution');
+	await input.fill('dai hoc khoa hoc tu nhien');
+	await userEvent.keyboard('{Tab}');
+	await expect.element(input).toHaveValue('Đại học Khoa học Tự nhiên');
+});
+
+it('asks the player to confirm typed text that matches nothing exactly', async () => {
+	let choice: InstitutionChoice | undefined;
+	vi.mocked(searchInstitutions).mockResolvedValue([institution]);
+	const { container } = await render(InstitutionCombobox, {
+		get choice() {
+			return choice;
+		},
+		set choice(value) {
+			choice = value;
+		}
+	});
+
+	const input = page.getByLabelText('Institution');
+	const element = input.element() as HTMLInputElement;
+	expect(element.checkValidity()).toBe(true);
+	container.append(document.createElement('input'));
+	await input.fill('science');
+	await expect.element(page.getByRole('option', { name: /University of Science/ })).toBeVisible();
+	await userEvent.keyboard('{Tab}');
+
+	await expect.element(page.getByText(/Choose your institution from the list/)).toBeVisible();
+	expect(choice).toBeUndefined();
+	// The form cannot continue and silently drop the text.
+	expect(element.checkValidity()).toBe(false);
+
+	await page.getByRole('button', { name: 'Use "science"' }).click();
+	expect(choice).toEqual({ institution_label: 'science' });
+	expect(element.checkValidity()).toBe(true);
+	await expect
+		.element(page.getByText(/Choose your institution from the list/))
+		.not.toBeInTheDocument();
 });

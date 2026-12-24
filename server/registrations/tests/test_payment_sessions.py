@@ -7,7 +7,11 @@ from rest_framework.test import APITestCase
 
 from accounts.tests.factories import create_account
 from registrations.models import PaymentAttempt, PaymentSettings, Registration
-from registrations.services import reject_registration, start_review
+from registrations.services import (
+    reject_registration,
+    start_review,
+    withdraw_registration,
+)
 
 from . import test_guest_submission
 from .images import payment_image
@@ -224,12 +228,49 @@ class PaymentSessionTests(APITestCase):
             actor=actor, registration_id=registration.pk, note="Missing student ID"
         )
         data = self.private_session(registration).data["registration"]
-        self.assertEqual(data["rejection_reason"], "Missing student ID")
+        self.assertEqual(data["decision_reason"], "Missing student ID")
 
         # Reasons saved before players could see them were written for staff only.
         registration.status_events.update(note_visible_to_player=False)
         data = self.private_session(registration).data["registration"]
-        self.assertEqual(data["rejection_reason"], "")
+        self.assertEqual(data["decision_reason"], "")
+
+    def test_withdrawn_entry_shows_the_reason_and_takes_no_payment(self):
+        registration = self.create_saved()
+        registration.status = Registration.Status.APPROVED
+        registration.save()
+        actor = create_account(
+            email="reviewer@example.com",
+            password="strong-password",
+            is_staff=True,
+            is_superuser=True,
+        )
+        withdraw_registration(
+            actor=actor, registration_id=registration.pk, note="Team dropped out"
+        )
+
+        data = self.private_session(registration).data
+        self.assertEqual(data["registration"]["status"], "WITHDRAWN")
+        self.assertEqual(data["registration"]["decision_reason"], "Team dropped out")
+        self.assertFalse(data["can_upload_proof"])
+        self.assertIsNone(data["instructions"]["qr_payload"])
+        self.assertEqual(
+            data["saved_submission"]["contact_phone_snapshot"], "0901234567"
+        )
+        proof = self.client.post(
+            f"/api/registrations/{registration.pk}/payment-proof/",
+            {"proof_file": payment_image()},
+            format="multipart",
+            HTTP_X_REGISTRATION_ACCESS=self.secret,
+        )
+        self.assertEqual(proof.status_code, 400)
+        self.client.force_authenticate(user=self.owner)
+        Registration.objects.filter(pk=registration.pk).update(submitted_by=self.owner)
+        for name in ("payment-reference", "payment-instructions"):
+            response = self.client.post(
+                f"/api/registrations/{registration.pk}/{name}/", {}, format="json"
+            )
+            self.assertEqual(response.status_code, 400, name)
 
     def test_staff_notes_on_other_decisions_stay_private(self):
         registration = self.create_saved()
@@ -243,7 +284,7 @@ class PaymentSessionTests(APITestCase):
             actor=actor, registration_id=registration.pk, note="Looks suspicious"
         )
         response = self.private_session(registration)
-        self.assertEqual(response.data["registration"]["rejection_reason"], "")
+        self.assertEqual(response.data["registration"]["decision_reason"], "")
         self.assertNotIn("Looks suspicious", str(response.data))
 
     def test_public_division_has_payment_availability_and_hold(self):

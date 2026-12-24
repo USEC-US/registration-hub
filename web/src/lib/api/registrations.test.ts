@@ -48,7 +48,7 @@ const registration: RegistrationRead = {
 	payment_due_at: '2026-09-15T02:00:00Z',
 	expired: false,
 	members: [],
-	rejection_reason: '',
+	decision_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-09-15T01:00:00Z' }],
 	payment_attempts: []
 };

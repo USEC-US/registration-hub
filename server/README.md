@@ -56,7 +56,12 @@ view, and the relevant tournament permissions. Only superusers can change the
 receiving bank account. The command does not grant deletion or account management. For narrower access, adjust the Organizers group's
 permissions after bootstrapping; rerunning the command restores its default grants.
 
-In **Registrations**, start review, then approve or reject with a reason. Paid
+In **Registrations**, start review, then approve or reject with a reason. To undo
+an approval or remove a team that drops out, open the entry and use **Withdraw**,
+which also needs a reason and frees the slot. If someone registered another
+player's gamer tag, **Release a gamer tag** lets the real owner register; the review
+panel then warns when two active entries share a tag. A team in a published bracket must be
+withdrawn in the competition first. Paid
 approval verifies a submitted image proof and requires both registration-change
 and payment-attempt-change permissions. Bulk approval shows the effect on each
 selected registration before confirmation; bulk rejection requires a reason.
@@ -65,7 +70,7 @@ for actor and state changes, its status-event inline for reasons, and the
 payment-attempt detail for reviewer, time, and note. Bank refresh entries appear
 in each affected bank's **History**. Tournament, division, and payment-setting
 edits use Django's built-in admin history. Players see the reason when their
-registration is rejected, so never put credentials, private contact details or
+registration is rejected or withdrawn, so never put credentials, private contact details or
 internal remarks in it.
 
 Seeded tournament slugs:

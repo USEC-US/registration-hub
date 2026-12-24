@@ -13,7 +13,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
@@ -231,6 +231,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
                 request_digest=digest,
                 proof_file=proof_file,
                 reference=reference,
+                client_address=BaseThrottle().get_ident(request),
                 **{
                     key: value
                     for key, value in serializer.validated_data.items()
@@ -265,7 +266,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
             registration = lock_registration(registration.pk)
             if is_expired(registration, now=timezone.now()) or (
                 registration.payment_due_at is not None
-                and registration.status == Registration.Status.REJECTED
+                and registration.status not in Registration.active_statuses()
             ):
                 raise _as_drf_validation_error(
                     DjangoValidationError(
@@ -292,7 +293,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
             registration = lock_registration(registration.pk)
             if is_expired(registration, now=timezone.now()) or (
                 registration.payment_due_at is not None
-                and registration.status == Registration.Status.REJECTED
+                and registration.status not in Registration.active_statuses()
             ):
                 raise _as_drf_validation_error(
                     DjangoValidationError(

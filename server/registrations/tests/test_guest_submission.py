@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from django.db import close_old_connections
 from django.test import TransactionTestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import Institution
@@ -262,6 +263,95 @@ class GuestSubmissionTests(APITestCase):
         )
         self.assertEqual(registration.status_events.count(), 3)
         self.assertEqual(self.post(payload).status_code, 201)
+
+    def test_withdrawing_an_approved_entry_frees_its_slot_and_gamer_tag(self):
+        from registrations.services import withdraw_registration
+
+        Registration.objects.all().delete()
+        self.tournament_game.registration_capacity = 1
+        self.tournament_game.save()
+        registration = Registration.objects.get(pk=self.post().data["id"])
+        registration.status = Registration.Status.APPROVED
+        registration.save()
+        self.assertEqual(self.post().status_code, 400)
+
+        self.owner.is_superuser = True
+        withdraw_registration(
+            actor=self.owner, registration_id=registration.pk, note="Dropped out"
+        )
+        self.assertEqual(self.post().status_code, 201)
+
+    def test_released_gamer_tag_no_longer_blocks_the_real_player(self):
+        from registrations.services import release_gamer_tag
+
+        squatter = self.payload()
+        squatter["members"][0]["institution_label"] = ""
+        first = Registration.objects.get(pk=self.post(squatter).data["id"])
+        self.assertEqual(self.post().status_code, 400)
+
+        self.owner.is_superuser = True
+        release_gamer_tag(
+            actor=self.owner, registration_id=first.pk, member=first.members.get()
+        )
+        self.assertEqual(self.post().status_code, 201)
+        # The new holder is protected again.
+        self.assertEqual(self.post().status_code, 400)
+
+    def submit_unpaid(self, index, **headers):
+        payload = self.payload()
+        payload["members"][0]["gamer_tag_snapshot"] = f"unpaid-{index}"
+        return self.client.post(
+            "/api/registrations/submit/", payload, format="json", **headers
+        )
+
+    def test_one_address_cannot_hold_many_unpaid_slots(self):
+        held = [self.submit_unpaid(index) for index in range(5)]
+        self.assertEqual([response.status_code for response in held], [201] * 5)
+        refused = self.submit_unpaid(5)
+        self.assertEqual(refused.status_code, 400)
+        self.assertIn("Too many unpaid registrations", str(refused.data))
+        self.assertEqual(
+            self.submit_unpaid(6, REMOTE_ADDR="203.0.113.9").status_code, 201
+        )
+
+        # A submitted proof frees the place, and so does an expired hold.
+        PaymentAttempt.objects.create(
+            registration_id=held[0].data["id"],
+            method=PaymentAttempt.Method.MANUAL_PROOF,
+            amount=self.tournament_game.fee_amount,
+            currency="VND",
+        )
+        self.assertEqual(self.submit_unpaid(7).status_code, 201)
+        self.assertEqual(self.submit_unpaid(8).status_code, 400)
+        Registration.objects.filter(pk=held[1].data["id"]).update(
+            payment_due_at=timezone.now()
+        )
+        self.assertEqual(self.submit_unpaid(9).status_code, 201)
+
+    def test_unpaid_limit_covers_a_whole_ipv6_network(self):
+        # One home line can use every address in its /64.
+        for index in range(5):
+            response = self.submit_unpaid(index, REMOTE_ADDR=f"2001:db8:1:2::{index}")
+            self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            self.submit_unpaid(5, REMOTE_ADDR="2001:db8:1:2:a::1").status_code, 400
+        )
+        self.assertEqual(
+            self.submit_unpaid(6, REMOTE_ADDR="2001:db8:1:3::1").status_code, 201
+        )
+
+    def test_unpaid_limit_keeps_ipv4_mapped_addresses_apart(self):
+        for index in range(6):
+            response = self.submit_unpaid(
+                index, REMOTE_ADDR=f"::ffff:203.0.113.{index}"
+            )
+            self.assertEqual(response.status_code, 201)
+
+    def test_free_divisions_have_no_unpaid_limit(self):
+        self.tournament_game.fee_amount = 0
+        self.tournament_game.save()
+        for index in range(6):
+            self.assertEqual(self.submit_unpaid(index).status_code, 201)
 
     def test_schoolless_player_cannot_repeat_same_gamer_tag_with_a_school(self):
         payload = self.payload()

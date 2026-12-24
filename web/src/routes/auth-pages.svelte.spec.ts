@@ -353,6 +353,7 @@ describe('account creation page', () => {
 		await page.getByLabelText('First name').fill('Minh');
 		await page.getByLabelText('Last name').fill('Nguyen');
 		await page.getByLabelText('Institution').fill('New Academy');
+		await page.getByRole('button', { name: 'Use "New Academy"' }).click();
 		await page.getByRole('button', { name: 'Create account' }).click();
 
 		await vi.waitFor(() => expect(registerAccount).toHaveBeenCalledOnce());

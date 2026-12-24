@@ -90,7 +90,8 @@ const game: PublicTournamentGame = {
 	registration_state: 'open',
 	is_registration_open: true,
 	payment_hold_minutes: 60,
-	payment_available: true
+	payment_available: true,
+	bracket_published: true
 };
 const tournament: PublicTournament = {
 	id: 1,
@@ -143,7 +144,7 @@ const registration: RegistrationRead = {
 			display_order: 2
 		}
 	],
-	rejection_reason: '',
+	decision_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-07-19T00:00:00Z' }],
 	payment_attempts: []
 };
