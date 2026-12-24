@@ -5,7 +5,9 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from accounts.tests.factories import create_account
 from registrations.models import PaymentAttempt, PaymentSettings, Registration
+from registrations.services import reject_registration, start_review
 
 from . import test_guest_submission
 from .images import payment_image
@@ -207,6 +209,42 @@ class PaymentSessionTests(APITestCase):
         self.assertIsNone(response.data["payment_due_at"])
         self.assertIsNone(response.data["instructions"])
         self.assertTrue(response.data["can_upload_proof"])
+
+    def test_player_sees_only_rejection_reasons_written_for_them(self):
+        registration = self.create_saved()
+        registration.status = Registration.Status.UNDER_REVIEW
+        registration.save()
+        actor = create_account(
+            email="reviewer@example.com",
+            password="strong-password",
+            is_staff=True,
+            is_superuser=True,
+        )
+        reject_registration(
+            actor=actor, registration_id=registration.pk, note="Missing student ID"
+        )
+        data = self.private_session(registration).data["registration"]
+        self.assertEqual(data["rejection_reason"], "Missing student ID")
+
+        # Reasons saved before players could see them were written for staff only.
+        registration.status_events.update(note_visible_to_player=False)
+        data = self.private_session(registration).data["registration"]
+        self.assertEqual(data["rejection_reason"], "")
+
+    def test_staff_notes_on_other_decisions_stay_private(self):
+        registration = self.create_saved()
+        actor = create_account(
+            email="reviewer@example.com",
+            password="strong-password",
+            is_staff=True,
+            is_superuser=True,
+        )
+        start_review(
+            actor=actor, registration_id=registration.pk, note="Looks suspicious"
+        )
+        response = self.private_session(registration)
+        self.assertEqual(response.data["registration"]["rejection_reason"], "")
+        self.assertNotIn("Looks suspicious", str(response.data))
 
     def test_public_division_has_payment_availability_and_hold(self):
         from tournaments.serializers import PublicTournamentGameSerializer

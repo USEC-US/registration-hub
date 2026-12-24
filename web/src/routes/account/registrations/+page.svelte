@@ -200,6 +200,11 @@
 			<p class="text-sm">
 				{paymentStatusMessage(registration)}
 			</p>
+			{#if registration.rejection_reason}
+				<p class="text-sm whitespace-pre-line">
+					{m.registration_rejection_reason({ reason: registration.rejection_reason })}
+				</p>
+			{/if}
 		{/each}
 	</section>
 {/if}

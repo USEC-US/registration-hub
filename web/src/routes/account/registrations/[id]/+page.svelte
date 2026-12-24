@@ -252,6 +252,11 @@
 		<p class="mt-4">
 			{paymentStatusMessage(registration)}
 		</p>
+		{#if registration.rejection_reason}
+			<p class="mt-2 whitespace-pre-line">
+				{m.registration_rejection_reason({ reason: registration.rejection_reason })}
+			</p>
+		{/if}
 		<a
 			class="mt-4 inline-block underline"
 			href={resolve(localizeInternalHref(`/registrations/${registration.id}/payment`))}

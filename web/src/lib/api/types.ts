@@ -459,6 +459,7 @@ export interface RegistrationRead {
 	team_name: string;
 	team_tag: string;
 	status: RegistrationStatus;
+	rejection_reason: string;
 	fee_amount_snapshot: string;
 	fee_currency_snapshot: string;
 	submitted_at: string;

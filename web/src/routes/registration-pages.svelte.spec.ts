@@ -131,6 +131,7 @@ const registration: RegistrationRead = {
 			display_order: 2
 		}
 	],
+	rejection_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-07-19T00:00:00Z' }],
 	payment_attempts: []
 };
@@ -183,6 +184,23 @@ describe('account registration pages', () => {
 		expect(container.querySelector('a[href="/en/account/registrations/33"]')).not.toBeNull();
 		expect(container.textContent).toContain('Payment not received');
 		await expect.element(page.getByText(/50,000/)).toBeInTheDocument();
+	});
+
+	it.each([
+		['list', RegistrationsPage],
+		['detail', RegistrationDetailPage]
+	])('shows the rejection reason on the %s page', async (_name, component) => {
+		const rejected: RegistrationRead = {
+			...registration,
+			status: 'REJECTED',
+			rejection_reason: 'Missing student ID'
+		};
+		vi.mocked(listRegistrations).mockResolvedValue([rejected]);
+		vi.mocked(getRegistration).mockResolvedValue(rejected);
+		await render(component);
+
+		await expect.element(page.getByText(/The organizers rejected this registration/)).toBeVisible();
+		await expect.element(page.getByText('Reason: Missing student ID')).toBeVisible();
 	});
 
 	it('renders registration detail and refreshes it after payment submission', async () => {

@@ -136,6 +136,7 @@ const registration: RegistrationRead = {
 			display_order: 2
 		}
 	],
+	rejection_reason: '',
 	status_events: [{ to_status: 'SUBMITTED', created_at: '2026-07-19T00:00:00Z' }],
 	payment_attempts: []
 };
@@ -309,6 +310,29 @@ describe('private payment panel', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'hcmusec@gmail.com' }))
 			.toHaveAttribute('href', 'mailto:hcmusec@gmail.com');
+	});
+	it('tells a rejected player why, without confirming the submission', async () => {
+		vi.mocked(getTournament).mockResolvedValue(tournament);
+		await render(PaymentPanel, {
+			session: {
+				...privateSession,
+				registration: {
+					...registration,
+					status: 'REJECTED',
+					rejection_reason: 'Missing student ID'
+				},
+				payment_state: 'PENDING',
+				can_upload_proof: false,
+				instructions: null
+			},
+			authority: { credential: 'ab'.repeat(32) },
+			onupdated: vi.fn()
+		});
+		await expect.element(page.getByText(/The organizers rejected this registration/)).toBeVisible();
+		await expect.element(page.getByText('Reason: Missing student ID')).toBeVisible();
+		await expect
+			.element(page.getByRole('heading', { name: 'Registration submitted' }))
+			.not.toBeInTheDocument();
 	});
 	it('hides the payment deadline after proof has been submitted', async () => {
 		await render(PaymentPanel, {

@@ -23,6 +23,12 @@ describe('payment status message', () => {
 		).toBe(
 			'The organizers will review your registration and payment proof together within 24 hours.'
 		);
+		expect(paymentStatusMessage({ ...registration, status: 'REJECTED' })).toBe(
+			'The organizers rejected this registration. Do not transfer money for it.'
+		);
+		expect(paymentStatusMessage({ ...registration, status: 'SUBMITTED', expired: true })).toBe(
+			'The payment deadline has passed, so this registration has expired. Do not transfer money for it.'
+		);
 		overwriteGetLocale(() => 'vi');
 		expect(paymentStatusMessage(registration)).toBe(
 			'Bản đăng ký giải đấu USEC Summer 2026 - bộ môn Valorant của đội Blue Team đã được xác nhận! Cảm ơn đã quan tâm theo dỗi với các giải đấu của USEC!'

@@ -67,7 +67,14 @@ def payment_proof_preview(obj):
 class RegistrationStatusEventInline(ImmutableInline, TabularInline):
     model = RegistrationStatusEvent
     collapsible = True
-    readonly_fields = ("from_status", "to_status", "actor", "note", "created_at")
+    readonly_fields = (
+        "from_status",
+        "to_status",
+        "actor",
+        "note",
+        "note_visible_to_player",
+        "created_at",
+    )
 
 
 class GuardedReadOnlyAdmin(ModelAdmin):
@@ -638,7 +645,10 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
 
 class RejectionReasonForm(forms.Form):
     reason = forms.CharField(
-        label="Rejection reason", widget=UnfoldAdminTextareaWidget, strip=True
+        label="Rejection reason",
+        help_text="The player will see this reason.",
+        widget=UnfoldAdminTextareaWidget,
+        strip=True,
     )
 
 

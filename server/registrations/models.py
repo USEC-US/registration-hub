@@ -178,6 +178,8 @@ class RegistrationStatusEvent(models.Model):
         related_name="registration_status_events",
     )
     note = models.TextField(blank=True)
+    # Off by default: earlier notes were written for staff only.
+    note_visible_to_player = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

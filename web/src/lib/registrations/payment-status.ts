@@ -10,7 +10,8 @@ export function paymentStatusMessage({
 }: Pick<RegistrationRead, 'payment_state' | 'expired' | 'status' | 'team_name'> & {
 	tournament_game: Pick<RegistrationRead['tournament_game'], 'tournament_name' | 'game_name'>;
 }): string {
-	if (expired || status === 'EXPIRED' || status === 'REJECTED') return m.payment_expired();
+	if (status === 'REJECTED') return m.registration_rejected_notice();
+	if (expired || status === 'EXPIRED') return m.registration_expired_notice();
 	if (status === 'APPROVED')
 		return m.registration_approved_confirmation({
 			tournament: tournament_game.tournament_name,
