@@ -32,6 +32,7 @@ jobs:
           filters: |
             server:
               - 'server/**'
+              - 'web/src/lib/forms/api-errors.ts' # checked by test_error_translations.py
               - 'mise.toml'
               - '.github/workflows/ci.yml'
             web:
