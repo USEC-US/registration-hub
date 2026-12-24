@@ -80,6 +80,14 @@ bank sync an hour later. Expiry logs nothing when no registration was due.
 Set `ENABLE_SCHEDULER=false` to turn both off. If Uvicorn dies, the container exits
 and Docker restarts it.
 
+## Logs
+
+`docker compose logs api` shows requests and the full traceback of any server error.
+Set `LOG_LEVEL` in `.env` to change how much is logged (default `INFO`), then run
+`docker compose up -d`. Keep it at `ERROR` or lower, because `CRITICAL` hides
+tracebacks. Upgrading replaces the container and deletes its old logs, so save any you
+still need first.
+
 ## Backups
 
 The `backup` service writes two files to `BACKUP_DIR` when it starts and every 24
