@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { ApiRequestError } from '#lib/api/client.ts';
 	import { getAccessToken } from '#lib/auth/session.ts';
 	import { getPaymentSession, type RegistrationAccessOptions } from '#lib/api/registrations.ts';
@@ -13,6 +15,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Alert from '#lib/components/ui/alert/index.ts';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+	import { localizeInternalHref } from '#lib/navigation.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import WalletCards from '@lucide/svelte/icons/wallet-cards';
 
@@ -71,12 +74,30 @@
 </script>
 
 <svelte:head>
-	<title>{m.payment_page()} | {m.app_title()}</title><meta
+	<title>{m.payment_page()} · {m.app_title()}</title><meta
 		name="robots"
 		content="noindex,nofollow"
 	/>
 </svelte:head>
 <div class="mx-auto flex max-w-6xl flex-col gap-7 sm:gap-8">
+	{#if session}
+		<nav class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+			<a
+				class="py-1 underline underline-offset-4 hover:text-foreground"
+				href={resolve(localizeInternalHref(`/tournaments/${session.tournament_slug}`))}
+			>
+				{m.registration_back_to_tournament()}
+			</a>
+			{#if authority?.accessToken}
+				<a
+					class="py-1 underline underline-offset-4 hover:text-foreground"
+					href={resolve(localizeInternalHref('/account/registrations'))}
+				>
+					{m.nav_my_registrations()}
+				</a>
+			{/if}
+		</nav>
+	{/if}
 	<header class="flex items-start gap-4">
 		<div
 			class="hidden size-14 shrink-0 items-center justify-center rounded-2xl border bg-muted/50 sm:flex"
@@ -137,9 +158,16 @@
 	{:else}
 		<Alert.Root>
 			<Alert.Description>{m.payment_recovery()}</Alert.Description>
-			<a class="mt-3 underline underline-offset-4" href="https://facebook.com/hcmusec">
-				{m.registration_contact_organizers()}
-			</a>
+			<div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+				<Button
+					href={`${resolve(localizeInternalHref('/auth/sign-in'))}?redirect=${encodeURIComponent(page.url.pathname)}`}
+				>
+					{m.nav_sign_in()}
+				</Button>
+				<a class="py-1 underline underline-offset-4" href="https://facebook.com/hcmusec">
+					{m.registration_contact_organizers()}
+				</a>
+			</div>
 		</Alert.Root>
 	{/if}
 </div>

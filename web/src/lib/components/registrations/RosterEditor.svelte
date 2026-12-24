@@ -195,7 +195,7 @@
 					aria-hidden="true"
 				/>{m.roster_identity_private()}
 			</p>
-			{#if studentsOnly}<Badge variant="secondary">
+			{#if studentsOnly}<Badge variant="secondary" class="h-auto shrink whitespace-normal">
 					{m.roster_student_id_required_badge()}
 				</Badge>{/if}
 		</div>

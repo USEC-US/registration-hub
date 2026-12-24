@@ -34,7 +34,7 @@ describe('payment status message', () => {
 		);
 		overwriteGetLocale(() => 'vi');
 		expect(paymentStatusMessage(registration)).toBe(
-			'Bản đăng ký giải đấu USEC Summer 2026 - bộ môn Valorant của đội Blue Team đã được xác nhận! Cảm ơn đã quan tâm theo dỗi với các giải đấu của USEC!'
+			'Bản đăng ký giải đấu USEC Summer 2026 - bộ môn Valorant của đội Blue Team đã được xác nhận! Cảm ơn đã quan tâm theo dõi các giải đấu của USEC!'
 		);
 	});
 });

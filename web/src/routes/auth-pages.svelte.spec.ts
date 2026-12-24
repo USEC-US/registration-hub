@@ -169,6 +169,29 @@ describe('sign-in page', () => {
 			.toHaveAttribute('href', 'https://facebook.com/hcmusec');
 	});
 
+	it('sends people who are already signed in to where they were going', async () => {
+		authStateMock.status = 'signed-in';
+		authStateMock.currentUser = user;
+		mockPage.url = new URL('https://usec.test/auth/sign-in?redirect=%2Fvi%2Faccount%2Fprofile');
+		await render(SignInPage);
+
+		await vi.waitFor(() => expect(goto).toHaveBeenCalledExactlyOnceWith('/vi/account/profile'));
+	});
+
+	it('moves focus to the error after a failed sign-in', async () => {
+		authStateMock.signIn.mockRejectedValue(new Error('Request failed.'));
+		await render(SignInPage);
+		await page.getByLabelText('Email').fill('player@example.com');
+		await page.getByLabelText('Password').fill('wrong-password');
+		await page.getByRole('button', { name: 'Sign in' }).click();
+
+		await expect.element(page.getByText(m.auth_sign_in_failed())).toBeVisible();
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toContain(m.auth_sign_in_failed())
+		);
+		expect(document.activeElement).not.toBe(document.body);
+	});
+
 	it('delegates sign-in to auth state before a locale-safe fallback navigation', async () => {
 		authStateMock.signIn.mockResolvedValue(user);
 		const { container } = await render(SignInPage);
@@ -350,7 +373,7 @@ describe('account creation page', () => {
 
 		await page.getByLabelText('Email').fill('player@example.com');
 		await page.getByLabelText('Password').fill('strong-password');
-		await page.getByLabelText('First name').fill('Minh');
+		await page.getByLabelText('First and middle name').fill('Minh');
 		await page.getByLabelText('Last name').fill('Nguyen');
 		await page.getByLabelText('Institution').fill('New Academy');
 		await page.getByRole('button', { name: 'Use "New Academy"' }).click();
@@ -430,6 +453,15 @@ describe('account creation page', () => {
 		expect(goto).not.toHaveBeenCalled();
 	});
 
+	it('asks for the last name first, like the profile and the roster', async () => {
+		const { container } = await render(RegisterPage);
+		expect(
+			[...container.querySelectorAll('input[name$="_name"]')].map((input) =>
+				input.getAttribute('name')
+			)
+		).toEqual(['last_name', 'first_name']);
+	});
+
 	it('submits a custom institution choice with required account names', async () => {
 		vi.mocked(registerAccount).mockResolvedValue(user);
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
@@ -442,7 +474,7 @@ describe('account creation page', () => {
 		expect(lastName).toBeRequired();
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
-		await page.getByLabelText('First name').fill(user.first_name);
+		await page.getByLabelText('First and middle name').fill(user.first_name);
 		await page.getByLabelText('Last name').fill(user.last_name);
 		await page.getByLabelText('Institution').fill('New Academy');
 		await page.getByRole('button', { name: 'Use "New Academy"' }).click();
@@ -472,7 +504,7 @@ describe('account creation page', () => {
 		await render(RegisterPage);
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
-		await page.getByLabelText('First name').fill(user.first_name);
+		await page.getByLabelText('First and middle name').fill(user.first_name);
 		await page.getByLabelText('Last name').fill(user.last_name);
 		await page.getByLabelText('Institution').fill('New Academy');
 		await page.getByRole('button', { name: 'Use "New Academy"' }).click();
@@ -491,7 +523,7 @@ describe('account creation page', () => {
 		await render(RegisterPage);
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
-		await page.getByLabelText('First name').fill(user.first_name);
+		await page.getByLabelText('First and middle name').fill(user.first_name);
 		await page.getByLabelText('Last name').fill(user.last_name);
 		await page.getByLabelText('Institution').fill('New Academy');
 		await page.getByRole('button', { name: 'Use "New Academy"' }).click();
@@ -513,7 +545,7 @@ describe('account creation page', () => {
 
 		await page.getByLabelText('Email').fill(user.email);
 		await page.getByLabelText('Password').fill('strong-password');
-		await page.getByLabelText('First name').fill(user.first_name);
+		await page.getByLabelText('First and middle name').fill(user.first_name);
 		await page.getByLabelText('Last name').fill(user.last_name);
 		await page.getByLabelText('Institution').fill('New Academy');
 		await page.getByRole('button', { name: 'Use "New Academy"' }).click();
@@ -549,7 +581,7 @@ describe('profile page', () => {
 		expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
 		expect(container.querySelector('button[type="submit"]')).toHaveAttribute('data-slot', 'button');
 		expect(container.querySelector('input[name="email"]')).toBeNull();
-		await page.getByLabelText('First name').fill(' Minh ');
+		await page.getByLabelText('First and middle name').fill(' Minh ');
 		await page.getByLabelText('Last name').fill(' Nguyen ');
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
 		await page.getByLabelText('Institution').fill('HCMUS - VNU');
@@ -568,7 +600,7 @@ describe('profile page', () => {
 			...user,
 			institution: { ...institution, label: 'HCMUS - VNU' }
 		});
-		await expect.element(page.getByLabelText('First name')).toHaveValue(user.first_name);
+		await expect.element(page.getByLabelText('First and middle name')).toHaveValue(user.first_name);
 		await expect.element(page.getByLabelText('Last name')).toHaveValue(user.last_name);
 		await expect.element(page.getByText('Profile saved.')).toBeInTheDocument();
 	});
@@ -599,7 +631,7 @@ describe('profile page', () => {
 			})
 		);
 		expect(authStateMock.currentUser).toEqual(newerUser);
-		await expect.element(page.getByLabelText('First name')).toHaveValue(user.first_name);
+		await expect.element(page.getByLabelText('First and middle name')).toHaveValue(user.first_name);
 		expect(document.body.textContent).not.toContain('Profile saved.');
 	});
 

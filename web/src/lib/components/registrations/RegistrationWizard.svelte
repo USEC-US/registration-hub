@@ -10,6 +10,7 @@
 		RegistrationMemberInput
 	} from '#lib/api/types.ts';
 	import { getAccessToken } from '#lib/auth/session.ts';
+	import { getTournament } from '#lib/api/tournaments.ts';
 	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import {
 		getRegistrationStorage,
@@ -60,6 +61,7 @@
 		game: structuredClone($state.snapshot(data.game))
 	}));
 	const divisionId = instanceData.game.id;
+	let capacityRemaining = $state(instanceData.game.capacity_remaining);
 	let active = true;
 	let stage = $state<DraftStage>('details');
 	let teamName = $state(''),
@@ -320,6 +322,15 @@
 			if (timer) clearTimeout(timer);
 		};
 	});
+	async function refreshCapacity() {
+		try {
+			const { tournament_games } = await getTournament(instanceData.tournament.slug);
+			const game = tournament_games.find(({ id }) => id === divisionId);
+			if (active && game) capacityRemaining = game.capacity_remaining;
+		} catch {
+			// The error message already explains the refusal; the count is only a hint.
+		}
+	}
 	async function report(result: RegistrationSubmissionResult) {
 		// Even a late success belongs to its original division. Never erase a newer
 		// token or an old quote merely because an unrelated saved entry resumed.
@@ -353,6 +364,7 @@
 					entry.credential === result.credential && entry.attemptState !== 'submitted'
 			) ?? null;
 		if (result.status === 'editable') {
+			void refreshCapacity();
 			const errors = formErrorsFrom(result.error, m.registration_submit_failed());
 			fieldErrors = errors.fieldErrors;
 			const target = Object.keys(fieldErrors).some((k) => k.startsWith('members'))
@@ -476,7 +488,7 @@
 <div class="mx-auto flex max-w-6xl flex-col gap-7 sm:gap-8">
 	<header class="flex flex-col gap-5">
 		<a
-			class="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+			class="inline-flex w-fit items-center gap-2 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
 			href={resolve(localizeInternalHref(`/tournaments/${instanceData.tournament.slug}`))}
 		>
 			<ArrowLeft class="size-4" aria-hidden="true" />{m.registration_back_to_tournament()}
@@ -543,7 +555,16 @@
 					</Button>
 				</div>
 			</Alert.Root>
-		{:else if !available}<p role="status">{unavailableMessage}</p>
+		{:else if !available}<Alert.Root role="status">
+				<Alert.Title>{unavailableMessage}</Alert.Title>
+				<Button
+					class="mt-3 w-fit"
+					variant="outline"
+					href={resolve(localizeInternalHref(`/tournaments/${instanceData.tournament.slug}`))}
+				>
+					{m.registration_back_to_tournament()}
+				</Button>
+			</Alert.Root>
 		{:else}
 			<RegistrationSteps
 				{stage}
@@ -660,10 +681,13 @@
 							</Card.Description>
 						</Card.Header>
 						<Card.Content class="flex flex-col gap-5">
-							<div class="flex items-center gap-2">
+							<div class="flex flex-wrap items-center gap-2">
 								<Badge variant="secondary">
 									{instanceData.game.game_name}
-								</Badge>{#if instanceData.tournament.students_only}<Badge variant="outline">
+								</Badge>{#if instanceData.tournament.students_only}<Badge
+										variant="outline"
+										class="h-auto shrink whitespace-normal"
+									>
 										{m.roster_student_id_required_badge()}
 									</Badge>{/if}
 							</div>
@@ -680,7 +704,7 @@
 								<div class="flex items-center justify-between gap-3">
 									<dt class="text-xs text-muted-foreground">{m.game_capacity()}</dt>
 									<dd class="font-mono-data font-medium">
-										{instanceData.game.capacity_remaining ?? m.game_capacity_unlimited()}
+										{capacityRemaining ?? m.game_capacity_unlimited()}
 									</dd>
 								</div>
 								<div class="flex items-center justify-between gap-3">

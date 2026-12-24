@@ -27,6 +27,7 @@ import type {
 	RegistrationPaymentSession
 } from '#lib/api/types.ts';
 import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import { getTournament } from '#lib/api/tournaments.ts';
 import { replaceInternalLocation } from '#lib/auth/navigation.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { DEFAULT_DISPLAY_TIME_ZONE } from '#lib/time/tournament-time.ts';
@@ -48,6 +49,9 @@ vi.mock('#lib/states/auth-state.svelte.ts', () => ({
 	authState: { initialize: vi.fn().mockResolvedValue(null), currentUser: null }
 }));
 vi.mock('$app/state', () => ({ page: mockPage }));
+vi.mock('#lib/api/tournaments.ts', () => ({
+	getTournament: vi.fn().mockRejectedValue(new Error('offline'))
+}));
 vi.mock('#lib/api/registrations.ts', () => ({
 	reservePaymentInstructions: vi.fn().mockResolvedValue({
 		token: 'payment-token',
@@ -361,6 +365,55 @@ it('requires Turnstile only at review and keeps fields after authoritative roste
 	await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
 	await expect.element(page.getByText('Roster invalid.').first()).toBeVisible();
 	await expect.element(page.getByLabelText('Gamer tag').nth(0)).toHaveValue('player0');
+});
+it('updates the places left when the division fills up mid-form', async () => {
+	vi.mocked(getTournament).mockResolvedValue({
+		...tournament,
+		tournament_games: [{ ...game, capacity_remaining: 0 }]
+	});
+	vi.mocked(submitSavedRegistration).mockRejectedValue(
+		new ApiRequestError(400, 'Invalid', {}, ['Registration capacity has been reached.'])
+	);
+	await mountGame({ capacity_remaining: 7 });
+	const summary = page.getByRole('complementary');
+	await expect.element(summary.getByText('7', { exact: true })).toBeVisible();
+	await fillDetails();
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	for (let i = 0; i < 2; i++) {
+		await page.getByLabelText('Gamer tag').nth(i).fill(`player${i}`);
+		await chooseInstitution(i);
+	}
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
+	await expect.element(summary.getByText('0', { exact: true })).toBeVisible();
+	await expect.element(page.getByLabelText('Team name')).toHaveValue('Blue Team');
+});
+it('offers a way back when a division is full', async () => {
+	await mountGame({ registration_state: 'full', capacity_remaining: 0 });
+	const notice = page.getByRole('status').filter({ hasText: 'This division is full.' });
+	await expect
+		.element(notice.getByRole('link', { name: 'Back to tournament' }))
+		.toHaveAttribute('href', '/en/tournaments/usec-summer-2026');
+});
+it('stops at the first step when the phone number cannot be real', async () => {
+	await mountGame();
+	await fillDetails();
+	const phone = page.getByLabelText('Phone', { exact: true });
+	await phone.fill('not a phone lol');
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await expect.element(phone).toHaveFocus();
+	await phone.fill('+84 (90) 123-4567');
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await expect.element(page.getByLabelText('Gamer tag').first()).toBeVisible();
+});
+it('lets browsers fill in the phone number and email', async () => {
+	await mountGame();
+	await expect
+		.element(page.getByLabelText('Phone', { exact: true }))
+		.toHaveAttribute('autocomplete', 'tel');
+	await expect
+		.element(page.getByRole('textbox', { name: /Email/ }))
+		.toHaveAttribute('autocomplete', 'email');
 });
 it('resumes a lost response with its saved credential before permitting another submission', async () => {
 	vi.mocked(submitSavedRegistration).mockRejectedValue(new Error('Lost response'));
