@@ -4,6 +4,8 @@
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
+	import TournamentStatusBadge from '#lib/components/tournaments/TournamentStatusBadge.svelte';
+	import { plainText } from '#lib/plain-text.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatTournamentDate } from '#lib/time/tournament-time.ts';
@@ -11,9 +13,8 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const spotlight = $derived(
-		data.tournaments.find((tournament) => tournament.is_featured) ?? data.tournaments[0]
-	);
+	// The API lists open and featured tournaments first, and finished ones last.
+	const spotlight = $derived(data.tournaments[0]);
 	const spotlightHref = $derived(
 		spotlight ? resolve(localizeInternalHref(`/tournaments/${spotlight.slug}`)) : undefined
 	);
@@ -97,9 +98,12 @@
 						{/if}
 					</div>
 					<div class="p-5 sm:p-7">
-						{#if spotlight.is_featured}
-							<Badge variant="secondary">{m.tournament_featured_label()}</Badge>
-						{/if}
+						<div class="flex flex-wrap gap-2">
+							{#if spotlight.is_featured}
+								<Badge variant="secondary">{m.tournament_featured_label()}</Badge>
+							{/if}
+							<TournamentStatusBadge tournament={spotlight} />
+						</div>
 						<h3
 							id="home-tournament-title"
 							class="mt-3 text-2xl leading-tight font-bold wrap-break-word sm:text-3xl"
@@ -108,8 +112,7 @@
 						</h3>
 						{#if spotlight.description}
 							<p class="mt-3 line-clamp-2 text-sm leading-6 wrap-break-word text-muted-foreground">
-								<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
-								{@html spotlight.description}
+								{plainText(spotlight.description)}
 							</p>
 						{/if}
 						<dl class="mt-5 flex flex-col gap-3 text-sm text-muted-foreground">

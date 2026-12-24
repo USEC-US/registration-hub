@@ -121,6 +121,12 @@ class TournamentAdminForm(forms.ModelForm):
     class Meta:
         model = Tournament
         fields = "__all__"
+        help_texts = {
+            "cover_image": (
+                "Use a wide 16:9 image, such as 1600 × 900 pixels. Other shapes "
+                "leave empty space beside the image."
+            )
+        }
 
     def clean_cover_image(self):
         uploaded = self.cleaned_data.get("cover_image")

@@ -90,7 +90,8 @@ const game: PublicTournamentGame = {
 	registration_state: 'open',
 	is_registration_open: true,
 	payment_hold_minutes: 60,
-	payment_available: true
+	payment_available: true,
+	bracket_published: true
 };
 const tournament: PublicTournament = {
 	id: 1,

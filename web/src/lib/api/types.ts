@@ -55,6 +55,7 @@ export interface PublicTournamentGame {
 	is_registration_open: boolean;
 	payment_hold_minutes: number;
 	payment_available: boolean;
+	bracket_published: boolean;
 }
 
 export interface PublicTournament {

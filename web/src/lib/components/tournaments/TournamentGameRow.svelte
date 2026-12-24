@@ -11,6 +11,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatTournamentDateTime } from '#lib/time/tournament-time.ts';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
 
 	interface Props {
@@ -115,29 +116,30 @@
 
 		<Card.Footer class="border-t px-4 py-4 lg:row-span-2 lg:border-t-0 lg:border-l">
 			<div class="flex w-full flex-col gap-3 lg:min-w-36">
-				<a
-					class="flex items-center justify-between gap-4 text-sm font-semibold text-primary"
-					href={resolve(
-						localizeInternalHref(`/tournaments/${tournament.slug}/games/${game.id}/bracket`)
-					)}
-				>
-					{m.action_view_bracket()}
-					<span class="bracket-node" aria-hidden="true"></span>
-				</a>
 				{#if game.is_registration_open}
-					<a
-						class="flex items-center justify-between gap-4 border-t pt-3 text-sm font-semibold text-primary"
+					<Button
+						size="lg"
 						href={resolve(
 							localizeInternalHref(`/tournaments/${tournament.slug}/games/${game.id}/register`)
 						)}
 					>
 						{m.action_register()}
-						<span class="bracket-node" aria-hidden="true"></span>
-					</a>
+					</Button>
 				{:else}
-					<span class="border-t pt-3 text-sm font-semibold text-muted-foreground">
+					<span class="text-sm font-semibold text-muted-foreground">
 						{stateLabel(game.registration_state)}
 					</span>
+				{/if}
+				{#if game.bracket_published}
+					<Button
+						variant="outline"
+						size="lg"
+						href={resolve(
+							localizeInternalHref(`/tournaments/${tournament.slug}/games/${game.id}/bracket`)
+						)}
+					>
+						{m.action_view_bracket()}
+					</Button>
 				{/if}
 			</div>
 		</Card.Footer>

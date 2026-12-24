@@ -1,6 +1,8 @@
 <script lang="ts">
+	import TournamentCover from '#lib/components/tournaments/TournamentCover.svelte';
 	import TournamentGameRow from '#lib/components/tournaments/TournamentGameRow.svelte';
 	import { Separator } from '#lib/components/ui/separator/index.ts';
+	import { plainText } from '#lib/plain-text.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatTournamentDateTime } from '#lib/time/tournament-time.ts';
@@ -13,7 +15,7 @@
 	<title>{data.tournament.name} · {m.app_title()}</title>
 	<meta
 		name="description"
-		content={data.tournament.description || m.tournament_detail_meta_description()}
+		content={plainText(data.tournament.description) || m.tournament_detail_meta_description()}
 	/>
 </svelte:head>
 
@@ -23,14 +25,11 @@
 <article>
 	<header class="overflow-hidden border border-(--line)">
 		{#if data.tournament.cover_image}
-			<figure class="relative aspect-video w-full overflow-hidden bg-(--surface-muted)">
-				<img
-					class="absolute inset-0 h-full w-full object-contain"
-					src={data.tournament.cover_image}
-					alt={m.tournament_cover_alt({ name: data.tournament.name })}
-					loading="eager"
-				/>
-			</figure>
+			<TournamentCover
+				src={data.tournament.cover_image}
+				name={data.tournament.name}
+				class="max-h-80"
+			/>
 		{/if}
 		<div class="grid lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.45fr)]">
 			<div class="p-5 sm:p-7 lg:p-9">
@@ -41,10 +40,10 @@
 					{data.tournament.name}
 				</h3>
 				{#if data.tournament.description}
-					<p class="mt-5 max-w-3xl text-base leading-7 text-(--text-muted)">
+					<div class="rich-text mt-5 max-w-3xl text-base leading-7 text-(--text-muted)">
 						<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->
 						{@html data.tournament.description}
-					</p>
+					</div>
 				{/if}
 			</div>
 
