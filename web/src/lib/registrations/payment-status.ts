@@ -31,3 +31,18 @@ export function paymentStatusMessage({
 			return m.payment_unpaid();
 	}
 }
+
+/** Label for the link to the payment page, or null when nothing is left to do there. */
+export function paymentLinkLabel({
+	payment_required,
+	payment_state,
+	expired,
+	status
+}: Pick<RegistrationRead, 'payment_required' | 'payment_state' | 'expired' | 'status'>):
+	string | null {
+	// Closed entries still need the page: it offers contact details and a new draft.
+	if (expired || status === 'EXPIRED' || status === 'REJECTED') return m.registration_next_steps();
+	return payment_required && ['UNPAID', 'REJECTED'].includes(payment_state)
+		? m.payment_page()
+		: null;
+}

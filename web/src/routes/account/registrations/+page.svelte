@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { paymentStatusMessage } from '#lib/registrations/payment-status.ts';
+	import { paymentLinkLabel, paymentStatusMessage } from '#lib/registrations/payment-status.ts';
 	import { dateLocale, NUMERIC_DATE_OPTIONS } from '#lib/time/date-format.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -141,70 +141,77 @@
 {:else}
 	<section class="mt-8 flex flex-col gap-4" aria-label={m.registrations_heading()}>
 		{#each registrations as registration, index (registration.id)}
-			<a
-				class="group focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-ring"
-				href={resolve(localizeInternalHref(`/account/registrations/${registration.id}`))}
+			{@const paymentLink = paymentLinkLabel(registration)}
+			<Card.Root
+				class="relative grid gap-0 py-0 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(13rem,0.42fr)]"
 			>
-				<Card.Root class="grid gap-0 py-0 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(13rem,0.42fr)]">
-					<Card.Header class="grid content-center bg-muted p-4 lg:row-span-2 lg:border-r">
-						<span class="font-mono-data text-2xl font-semibold text-primary">
-							{String(index + 1).padStart(2, '0')}
+				<Card.Header class="grid content-center bg-muted p-4 lg:row-span-2 lg:border-r">
+					<span class="font-mono-data text-2xl font-semibold text-primary">
+						{String(index + 1).padStart(2, '0')}
+					</span>
+				</Card.Header>
+				<Card.Content class="p-5">
+					<div class="flex flex-wrap items-center gap-3">
+						<Badge
+							variant={registration.status === 'REJECTED' ? 'destructive' : 'outline'}
+							class={statusClass(registration.status)}
+						>
+							{statusLabel(registration.status)}
+						</Badge>
+						<span class="text-xs text-muted-foreground">
+							{registration.tournament_game.game_name}
 						</span>
-					</Card.Header>
-					<Card.Content class="p-5">
-						<div class="flex flex-wrap items-center gap-3">
-							<Badge
-								variant={registration.status === 'REJECTED' ? 'destructive' : 'outline'}
-								class={statusClass(registration.status)}
+					</div>
+					<Card.Title class="mt-3">
+						<h2>
+							<!-- Stretched over the card, so the payment link can sit inside it. -->
+							<a
+								class="outline-none after:absolute after:inset-0 focus-visible:after:outline focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+								href={resolve(localizeInternalHref(`/account/registrations/${registration.id}`))}
 							>
-								{statusLabel(registration.status)}
-							</Badge>
-							<span class="text-xs text-muted-foreground">
-								{registration.tournament_game.game_name}
-							</span>
+								{registration.tournament_game.tournament_name}
+								<span class="sr-only">{registration.tournament_game.game_name}</span>
+							</a>
+						</h2>
+					</Card.Title>
+					{#if registration.team_name}
+						<Card.Description class="mt-2">
+							{#if registration.team_tag}[{registration.team_tag}]
+							{/if}{registration.team_name}
+						</Card.Description>
+					{/if}
+					<p class="mt-4 text-sm">{paymentStatusMessage(registration)}</p>
+					{#if registration.rejection_reason}
+						<p class="mt-1 text-sm whitespace-pre-line">
+							{m.registration_rejection_reason({ reason: registration.rejection_reason })}
+						</p>
+					{/if}
+					{#if paymentLink}
+						<a
+							class="relative z-10 mt-2 inline-block py-1 text-sm underline"
+							href={resolve(localizeInternalHref(`/registrations/${registration.id}/payment`))}
+						>
+							{paymentLink}
+						</a>
+					{/if}
+				</Card.Content>
+				<Card.Footer class="block p-0 lg:row-span-2 lg:border-l">
+					<dl class="grid grid-cols-2 gap-px bg-border text-sm lg:grid-cols-1">
+						<div class="bg-card p-4">
+							<dt class="text-xs text-muted-foreground">{m.registration_submitted_label()}</dt>
+							<dd class="font-mono-data mt-1 text-xs font-semibold">
+								<time datetime={registration.submitted_at}>
+									{formatDate(registration.submitted_at)}
+								</time>
+							</dd>
 						</div>
-						<Card.Title class="mt-3">
-							<h2>{registration.tournament_game.tournament_name}</h2>
-						</Card.Title>
-						{#if registration.team_name}
-							<Card.Description class="mt-2">
-								{#if registration.team_tag}[{registration.team_tag}]
-								{/if}{registration.team_name}
-							</Card.Description>
-						{/if}
-					</Card.Content>
-					<Card.Footer class="block p-0 lg:row-span-2 lg:border-l">
-						<dl class="grid grid-cols-2 gap-px bg-border text-sm lg:grid-cols-1">
-							<div class="bg-card p-4">
-								<dt class="text-xs text-muted-foreground">{m.registration_submitted_label()}</dt>
-								<dd class="font-mono-data mt-1 text-xs font-semibold">
-									<time datetime={registration.submitted_at}>
-										{formatDate(registration.submitted_at)}
-									</time>
-								</dd>
-							</div>
-							<div class="bg-card p-4">
-								<dt class="text-xs text-muted-foreground">{m.game_fee()}</dt>
-								<dd class="font-mono-data mt-1 text-xs font-semibold">{formatFee(registration)}</dd>
-							</div>
-						</dl>
-					</Card.Footer>
-				</Card.Root>
-			</a>
-			<a
-				class="text-sm underline"
-				href={resolve(localizeInternalHref(`/registrations/${registration.id}/payment`))}
-			>
-				{m.payment_page()}
-			</a>
-			<p class="text-sm">
-				{paymentStatusMessage(registration)}
-			</p>
-			{#if registration.rejection_reason}
-				<p class="text-sm whitespace-pre-line">
-					{m.registration_rejection_reason({ reason: registration.rejection_reason })}
-				</p>
-			{/if}
+						<div class="bg-card p-4">
+							<dt class="text-xs text-muted-foreground">{m.game_fee()}</dt>
+							<dd class="font-mono-data mt-1 text-xs font-semibold">{formatFee(registration)}</dd>
+						</div>
+					</dl>
+				</Card.Footer>
+			</Card.Root>
 		{/each}
 	</section>
 {/if}

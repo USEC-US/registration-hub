@@ -291,6 +291,7 @@
 	"stages_roster_invalid": "Kiểm tra số lượng tuyển thủ, đội trưởng, thông tin cá nhân, ngày sinh và các thông tin sinh viên bắt buộc. Tuyển thủ dư được giữ đến khi bạn xóa.",
 	"stages_add_main": "Thêm tuyển thủ chính",
 	"status_EXPIRED": "Hết hạn",
+	"registration_next_steps": "Xem bước tiếp theo",
 	"payment_page": "Thanh toán lệ phí đăng ký",
 	"payment_recovery": "Không có quyền truy cập đã lưu cho đăng ký này. Hãy đăng nhập bằng tài khoản gửi đăng ký hoặc liên hệ ban tổ chức. Khách có thể thử lại trên trình duyệt ban đầu.",
 	"payment_deadline": "Hạn thanh toán",

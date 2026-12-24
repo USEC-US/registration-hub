@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { paymentStatusMessage } from '#lib/registrations/payment-status.ts';
+	import { paymentLinkLabel, paymentStatusMessage } from '#lib/registrations/payment-status.ts';
 	import { dateLocale, NUMERIC_DATE_OPTIONS } from '#lib/time/date-format.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -152,9 +152,10 @@
 		<Skeleton class="h-64 w-full" />
 	</section>
 {:else if registration && accessToken}
+	{@const paymentLink = paymentLinkLabel(registration)}
 	<article>
 		<Card.Root class="grid gap-0 py-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.55fr)]">
-			<Card.Header class="p-5 sm:p-7 lg:row-span-2 lg:p-9">
+			<Card.Header class="p-5 sm:p-7 lg:p-9">
 				<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 					{registration.tournament_game.tournament_name}
 				</p>
@@ -169,8 +170,29 @@
 						id: registration.id
 					})}
 				</Card.Description>
+				<div class="mt-6 flex flex-col items-start gap-2">
+					<p>{paymentStatusMessage(registration)}</p>
+					{#if registration.rejection_reason}
+						<p class="whitespace-pre-line">
+							{m.registration_rejection_reason({ reason: registration.rejection_reason })}
+						</p>
+					{/if}
+					{#if registration.payment_reference}
+						<p class="font-mono-data">
+							{m.field_payment_reference()}: {registration.payment_reference}
+						</p>
+					{/if}
+					{#if paymentLink}
+						<a
+							class="py-1 underline"
+							href={resolve(localizeInternalHref(`/registrations/${registration.id}/payment`))}
+						>
+							{paymentLink}
+						</a>
+					{/if}
+				</div>
 			</Card.Header>
-			<Card.Content class="p-0">
+			<Card.Content class="bg-muted p-0">
 				<dl class="grid gap-px bg-border text-sm">
 					<div class="bg-muted p-5">
 						<dt class="text-xs text-(--text-muted)">{m.registration_status_label()}</dt>
@@ -244,25 +266,6 @@
 			</Card.Root>
 		</div>
 
-		{#if registration.payment_reference}
-			<p class="font-mono-data mt-8 text-sm">
-				{m.field_payment_reference()}: {registration.payment_reference}
-			</p>
-		{/if}
-		<p class="mt-4">
-			{paymentStatusMessage(registration)}
-		</p>
-		{#if registration.rejection_reason}
-			<p class="mt-2 whitespace-pre-line">
-				{m.registration_rejection_reason({ reason: registration.rejection_reason })}
-			</p>
-		{/if}
-		<a
-			class="mt-4 inline-block underline"
-			href={resolve(localizeInternalHref(`/registrations/${registration.id}/payment`))}
-		>
-			{m.payment_page()}
-		</a>
 		{#if registration.payment_required && !registration.payment_due_at && !registration.expired && registration.status !== 'REJECTED' && ['UNPAID', 'REJECTED'].includes(registration.payment_state)}
 			<div class="mt-8">
 				<PaymentAttemptForm
