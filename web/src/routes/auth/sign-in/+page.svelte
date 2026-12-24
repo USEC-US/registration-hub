@@ -127,15 +127,23 @@
 			</FormField.Group>
 		</Card.Content>
 		<Card.Footer class="flex flex-wrap justify-between gap-4 border-t">
-			<p class="text-sm text-muted-foreground">
-				{m.auth_need_account()}
-				<a
-					class="font-semibold text-primary"
-					href={resolve(localizeInternalHref('/auth/register'))}
-				>
-					{m.action_create_account()}
-				</a>
-			</p>
+			<div class="grid gap-2 text-sm text-muted-foreground">
+				<p>
+					{m.auth_need_account()}
+					<a
+						class="font-semibold text-primary"
+						href={resolve(localizeInternalHref('/auth/register'))}
+					>
+						{m.action_create_account()}
+					</a>
+				</p>
+				<p>
+					{m.auth_forgot_password()}
+					<a class="font-semibold text-primary" href="https://facebook.com/hcmusec">
+						{m.auth_contact_usec()}
+					</a>
+				</p>
+			</div>
 			<Button class="min-h-11" type="submit" disabled={!ready || submitting}>
 				{#if submitting}<Spinner aria-hidden="true" />{/if}
 				{submitting ? m.auth_signing_in() : m.nav_sign_in()}

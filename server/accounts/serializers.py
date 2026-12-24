@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .models import Institution
 from .services.institutions import resolve_institution
@@ -142,6 +143,17 @@ class AccountRegistrationSerializer(
             "turnstile_token",
         )
         read_only_fields = ("id",)
+        extra_kwargs = {
+            "email": {
+                "validators": [
+                    UniqueValidator(
+                        queryset=get_user_model().objects.all(),
+                        message="user with this email already exists.",
+                        lookup="iexact",
+                    )
+                ]
+            }
+        }
 
     def create(self, validated_data):
         password = validated_data.pop("password")

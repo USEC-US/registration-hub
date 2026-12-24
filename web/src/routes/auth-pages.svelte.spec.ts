@@ -161,6 +161,14 @@ describe.each([
 });
 
 describe('sign-in page', () => {
+	it('tells people who forgot their password whom to contact', async () => {
+		await render(SignInPage);
+
+		await expect
+			.element(page.getByRole('link', { name: 'Contact USEC' }))
+			.toHaveAttribute('href', 'https://facebook.com/hcmusec');
+	});
+
 	it('delegates sign-in to auth state before a locale-safe fallback navigation', async () => {
 		authStateMock.signIn.mockResolvedValue(user);
 		const { container } = await render(SignInPage);

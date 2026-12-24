@@ -35,8 +35,6 @@ class BootstrapOrganizersCommandTests(TestCase):
         "registrations.view_paymentintent",
         "registrations.change_paymentattempt",
         "registrations.view_registrationstatusevent",
-        "registrations.add_paymentsettings",
-        "registrations.change_paymentsettings",
         "registrations.view_paymentsettings",
     }
 

@@ -41,7 +41,8 @@ the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
        swag.subdomain.conf > /path/to/swag/nginx/proxy-confs/YOUR-NAME.subdomain.conf
    ```
 
-5. In Django Admin, fill in **Payment settings** and check the receiving account.
+5. In Django Admin, sign in as the superuser, fill in **Payment settings** and check
+   the receiving account. Organizers can view these settings but not change them.
 6. Back up the finished setup. The automatic backup at first start ran before any of
    it existed, and the next one is 24 hours away:
 
@@ -155,6 +156,8 @@ docker compose exec backup registration-hub backup
 # set the new REGISTRATION_IMAGE in .env
 docker compose pull
 docker compose up -d
+docker compose exec api registration-hub manage bootstrap_organizers
 ```
 
-Migrations run when `api` starts.
+Migrations run when `api` starts. The last command brings organizer permissions up to
+date, including removing ones they should no longer have.

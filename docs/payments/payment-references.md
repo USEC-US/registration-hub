@@ -40,7 +40,7 @@ The actual staged registration route checks `sessionStorage['usec-payment-intent
 
 The old browser token remains on validation failures and uncertain responses. It is removed only after the explicitly chosen fresh attempt succeeds (including confirmed same-instance lost-response recovery), and only if its value still matches. The old database quote remains untouched. Saved entries can be recovered without declaring unpaid: read-only resume is allowed, but a missing submission cannot be replayed until the participant explicitly chooses an unpaid start. Reload loses the in-memory association between an earlier quote and a fresh attempt, so a successful read-only resume conservatively retains the old token; it never clears a quote merely because another saved registration exists. An explicitly chosen replay that directly succeeds can clear its matching token. If that replay itself loses its response, later read-only recovery likewise conservatively retains the old quote. Participants who already transferred should recover their saved submitted entry if available or contact organizers with their proof.
 
-Apply the additive migrations and run `bootstrap_organizers` before using the updated UI, including the payment-settings permissions. Legacy multipart initial proof intake remains supported where valid; omitting the new credential does not create an untimed paid reservation.
+Apply the additive migrations and run `bootstrap_organizers` before using the updated UI, including the view-only payment-settings permission for organizers. Legacy multipart initial proof intake remains supported where valid; omitting the new credential does not create an untimed paid reservation.
 
 ## Current private sessions and local QR
 

@@ -8,7 +8,7 @@ Deploy the additive migrations with the new backend before serving the staged fr
 .venv/bin/python manage.py check
 ```
 
-In Django admin, an authorized operator configures the site-wide **Payment settings** singleton: bank name, six-digit BIN, account number, manually entered holder name, enabled flag, and hold duration. Holder names are unverified; account lookup and SePay remain deferred. Verify the intended destination independently before enabling intake. Disabled/missing settings block new paid submissions; free submissions remain available. Do not use development fixture destinations for real payments.
+In Django admin, a superuser configures the site-wide **Payment settings** singleton: bank name, six-digit BIN, account number, manually entered holder name, enabled flag, and hold duration. Holder names are unverified; account lookup and SePay remain deferred. Verify the intended destination independently before enabling intake. Disabled/missing settings block new paid submissions; free submissions remain available. Do not use development fixture destinations for real payments.
 
 The default hold is 60 minutes, configurable from 15 to 1440 minutes. Each paid submission snapshots its duration, bank destination, amount/currency, transfer content, and deadline. Initial deadlines are capped at division registration close. Refreshing does not extend them. Updating bank settings affects future submissions only; coordinate reconciliation for transfers to historical destinations.
 

@@ -2,6 +2,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 from .managers import UserManager
 
@@ -78,6 +79,15 @@ class User(AbstractUser):
         "first_name",
         "last_name",
     ]
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                name="unique_user_email_any_case",
+                violation_error_message="A user with this email already exists.",
+            ),
+        ]
 
     def clean(self):
         super().clean()

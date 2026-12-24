@@ -9,6 +9,7 @@ protections for those direct requests.
 
 ## Sensitive POST Endpoints
 
+- `POST /admin/login/`
 - `POST /api/auth/token/`
 - `POST /api/auth/register/`
 - `POST /api/registrations/submit/`
@@ -35,5 +36,7 @@ explicit.
 ## Application limits and remaining deployment work
 
 Private resume/payment-session reads have a 120/hour per-client-IP Django throttle; private proof uploads have a separate 30/hour throttle. Legacy reference issuance is also throttled at 30/hour. These use the configured Django cache, so deployment must not assume process-local counters provide a shared multi-worker limit. Redis-backed shared counters remain deferred until a production cache is provisioned. Keep the edge/origin limits above; application throttles do not replace them.
+
+Failed password sign-ins are limited in [backends.py](../../server/accounts/backends.py), for players and Django Admin together. Within 15 minutes, further attempts are refused, even with the right password, after 10 failures for one account from one IP, 50 for one account from any IP, or 100 from one IP. The first limit is the lowest so that one attacker cannot lock the owner out from elsewhere. To lift a block early, restart the `api` container, which clears all counters.
 
 Do not log `X-Registration-Access`, authorization headers, or private session bodies. Preserve `private, no-store` on success and error responses. Forward the dedicated access header to Django without placing it in a URL.

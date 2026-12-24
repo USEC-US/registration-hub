@@ -172,14 +172,13 @@ class PaymentSettingsAdmin(ModelAdmin):
             request, obj
         )
 
+    # Every fee goes to this account, so a stolen organizer login must not reach it.
     def has_change_permission(self, request, obj=None):
-        return is_organizer_staff(request.user) and super().has_change_permission(
-            request, obj
-        )
+        return request.user.is_superuser and super().has_change_permission(request, obj)
 
     def has_add_permission(self, request):
         return (
-            is_organizer_staff(request.user)
+            request.user.is_superuser
             and super().has_add_permission(request)
             and not PaymentSettings.objects.exists()
         )
