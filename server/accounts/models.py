@@ -1,5 +1,4 @@
 from django.contrib.auth.models import AbstractUser
-from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -88,15 +87,6 @@ class User(AbstractUser):
                 violation_error_message="A user with this email already exists.",
             ),
         ]
-
-    def clean(self):
-        super().clean()
-        if self.is_staff and not self.student_id:
-            raise ValidationError({"student_id": "Staff users require a student ID."})
-        if not self.is_staff and self.student_id:
-            raise ValidationError(
-                {"student_id": "Only staff users may have a student ID."}
-            )
 
     def __str__(self) -> str:
         return self.email

@@ -11,3 +11,4 @@ class ConfigConfig(AppConfig):
 
         # Unfold installs its site in its own ready(), which runs before this app's.
         admin.site.index_template = "admin/organizer_index.html"
+        admin.site.login_template = "admin/organizer_login.html"

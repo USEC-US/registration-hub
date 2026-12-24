@@ -88,6 +88,12 @@ export default defineConfig({
 				changeOrigin: true,
 				secure: false
 			},
+			// `localhost`, not 127.0.0.1: Django builds the redirect URI from this host, and
+			// Authentik and the session cookie both need it to be `localhost`.
+			'/api/auth/oidc': {
+				target: 'http://localhost:8000',
+				changeOrigin: true
+			},
 			'/static': {
 				target: 'http://127.0.0.1:8000',
 				changeOrigin: true

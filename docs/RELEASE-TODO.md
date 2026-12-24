@@ -81,13 +81,13 @@ permission blockers.
 
 ## Stage 3: Authentik SSO (OIDC) cutover (2–3 days)
 
-- [ ] **Link accounts via immutable OIDC subject:** Add a unique `oidc_sub`
-  field to `accounts.User` ([server/accounts/models.py](../server/accounts/models.py))
-  so existing `institution`, `student_id`, registrations, and audit history stay
-  intact.
-- [ ] **Align staff `student_id` validation:** Decide whether Authentik maps a
-  `student_id` claim for club staff or whether `User.clean()` should relax the
-  staff `student_id` requirement.
+- [x] **Link accounts via immutable OIDC subject:** `django-allauth` stores the
+  subject. Existing accounts are connected by signing in to both, never by email.
+- [x] **Align staff `student_id` validation:** `student_id` is now optional for
+  everyone.
+- [x] **Django Admin sign-in:** Organizers sign in with Authentik, and the
+  `USEC Organizers` group controls access. See
+  [production deployment](deployment/production.md#sign-in-with-authentik).
 - [ ] **Wire OIDC for frontend and Django Admin:** Configure Authentik
   Authorization Code + PKCE login/logout for SvelteKit and `/admin/`, mapping
   Authentik groups to Django staff/organizer permissions.
