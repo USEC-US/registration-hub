@@ -214,6 +214,38 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.data)
 
+    def test_register_rejects_the_same_email_in_another_case(self):
+        create_account(email="player@example.com", password="strong-password-123")
+
+        response = self.client.post(
+            "/api/auth/register/",
+            {**self.registration_payload(), "email": "Player@Example.com"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.data)
+
+    @ignore_warnings(category=InsecureKeyLengthWarning)
+    def test_email_case_does_not_matter_at_sign_up_or_sign_in(self):
+        created = self.client.post(
+            "/api/auth/register/",
+            {**self.registration_payload(), "email": "Player@Example.com"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["email"], "player@example.com")
+
+        response = self.client.post(
+            "/api/auth/token/",
+            {
+                "email": "PLAYER@example.com",
+                "password": self.registration_payload()["password"],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
     @ignore_warnings(category=InsecureKeyLengthWarning)
     def test_token_endpoint_accepts_email_password(self):
         create_account(
