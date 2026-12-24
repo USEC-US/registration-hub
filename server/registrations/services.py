@@ -3,8 +3,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from ipaddress import ip_address, ip_network
 
 from django.contrib.admin.models import CHANGE, LogEntry
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
@@ -38,6 +40,21 @@ from .reservations import (
     lock_registration,
     payment_state,
 )
+
+# Unpaid entries hold a slot until their deadline. Players on a campus network can
+# share one address, so this must leave room for several teams paying at once.
+UNPAID_ENTRIES_PER_ADDRESS = 5
+
+
+def _network_of(address: str) -> str:
+    """One IPv6 connection can use every address in its /64, so count that as one."""
+    try:
+        parsed = ip_address(address)
+    except ValueError:
+        return address
+    if parsed.version == 4 or parsed.ipv4_mapped:
+        return address
+    return str(ip_network((int(parsed), 64), strict=False))
 
 
 @dataclass(frozen=True)
@@ -74,6 +91,7 @@ def submit_registration(
     payment_intent_token=None,
     access_credential: str | None = None,
     request_digest: str | None = None,
+    client_address: str = "",
 ) -> Registration:
     from .access import hash_credential, lock_submission_credential, replay_registration
 
@@ -144,6 +162,22 @@ def submit_registration(
                 and active.count() >= tournament_game.registration_capacity
             ):
                 raise ValidationError("Registration capacity has been reached.")
+            holds_key = (
+                f"unpaid-entries:{tournament_game.pk}:{_network_of(client_address)}"
+            )
+            held_ids = cache.get(holds_key, [])
+            if (
+                tournament_game.fee_amount > 0
+                and client_address
+                and active.filter(pk__in=held_ids)
+                .exclude(payment_attempts__status__in=("PENDING", "VERIFIED"))
+                .count()
+                >= UNPAID_ENTRIES_PER_ADDRESS
+            ):
+                raise ValidationError(
+                    "Too many unpaid registrations from this network. Pay for one of "
+                    "them, or try again later."
+                )
             _validate_roster(
                 tournament_game=tournament_game, team_name=team_name, members=members
             )
@@ -348,6 +382,13 @@ def submit_registration(
                 actor=submitted_by,
             )
             announce(f"registration:{registration.pk}")
+            if payment_settings and client_address:
+                # The division lock covers this read and write.
+                cache.set(
+                    holds_key,
+                    [*held_ids, registration.pk],
+                    payment_settings.payment_hold_minutes * 60,
+                )
             if credential_hash:
                 # Keep a savepoint around the durable unique constraint. No file has
                 # been persisted yet, and the surrounding transaction owns all rows.
