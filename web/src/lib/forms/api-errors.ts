@@ -26,13 +26,16 @@ const TRANSLATIONS: Record<string, () => string> = {
 	'Receiving-bank settings are not configured.': m.stages_payment_unavailable,
 	'Too many unpaid registrations from this network. Pay for one of them, or try again later.':
 		m.error_too_many_unpaid,
-	'A player already has an active registration in this division.': m.error_duplicate_player,
+	'Enter a phone number with 8 to 15 digits.': m.error_phone,
+	'Enter a Facebook link or name.': m.error_facebook,
 	'Select an available institution.': m.error_institution_unavailable,
 	'Enter 2–5 letters (A–Z) or digits (0–9).': m.team_tag_hint,
 	'Date of birth cannot be in the future.': m.error_birth_date,
+	'Enter a real date of birth.': m.error_birth_date,
 	'Payment reservation has expired.': m.registration_expired_notice,
 	'This registration cannot accept another payment proof.': m.error_proof_not_accepted,
 	// These follow "Player N: ".
+	'this gamer tag already has an active registration in this division.': m.error_duplicate_player,
 	'first and last name are required.': m.error_name_required,
 	'enter a valid date of birth that is not in the future.': m.error_birth_date,
 	'student ID is required for student-only tournaments.': m.error_student_id_required,
@@ -44,6 +47,10 @@ const PATTERNS: [RegExp, (...groups: string[]) => string][] = [
 	[
 		/^\[(\d+)\]\.\w+: (.+)$/,
 		(index, text) => m.error_member({ number: Number(index) + 1, message: translate(text) })
+	],
+	[
+		/^gamer tag "(.+)" is already used by player (\d+)\.$/,
+		(tag, number) => m.error_repeated_tag({ tag, number })
 	],
 	[/(?:no more than|not exceed) (\d+) characters\.$/, (count) => m.error_max_length({ count })],
 	[/at least (\d+) characters\.$/, (count) => m.error_min_length({ count })],

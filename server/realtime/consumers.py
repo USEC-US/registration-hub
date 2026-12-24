@@ -7,6 +7,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from realtime.listener import ensure_listener
 from realtime.topics import ALL_GROUP, group_name, parse_topic
 from registrations.permissions import authorize_registration
+from tournaments.models import TournamentGame
 
 MAX_TOPICS = 20
 MAX_MESSAGE_BYTES = 4096
@@ -35,6 +36,13 @@ def _may_read_registration(topic, access_token, registration_access):
     return True, expires_at
 
 
+@database_sync_to_async
+def _is_public_division(topic):
+    return TournamentGame.objects.filter(
+        pk=int(topic.split(":")[1]), tournament__is_published=True
+    ).exists()
+
+
 class RealtimeConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
         self.topics: set[str] = set()
@@ -48,6 +56,12 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_discard(ALL_GROUP, self.channel_name)
         for topic in self.topics:
             await self.channel_layer.group_discard(group_name(topic), self.channel_name)
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if not text_data:
+            await self.close(code=MALFORMED)
+            return
+        await super().receive(text_data=text_data, **kwargs)
 
     async def receive_json(self, content, **kwargs):
         kind = content.get("type") if isinstance(content, dict) else None
@@ -80,7 +94,7 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
                 topic, content.get("access_token"), content.get("registration_access")
             )
         else:
-            allowed = True
+            allowed = await _is_public_division(topic)
         if allowed:
             self.topics.add(topic)
             if expires_at is not None:

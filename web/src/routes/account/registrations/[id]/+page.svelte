@@ -163,8 +163,8 @@
 				</p>
 				<Card.Title class="mt-3">
 					<h1>
-						{#if registration.team_tag}[{registration.team_tag}]
-						{/if}{registration.team_name || registration.tournament_game.game_name}
+						{registration.team_tag ? `[${registration.team_tag}] ` : ''}{registration.team_name ||
+							registration.tournament_game.game_name}
 					</h1>
 				</Card.Title>
 				<Card.Description class="mt-4 text-base">
@@ -264,7 +264,7 @@
 					</Card.Title>
 					<Card.Action><LiveIndicator {live} /></Card.Action>
 				</Card.Header>
-				<Card.Content><StatusTimeline events={registration.status_events} /></Card.Content>
+				<Card.Content><StatusTimeline {registration} /></Card.Content>
 			</Card.Root>
 		</div>
 

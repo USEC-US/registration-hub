@@ -178,8 +178,7 @@
 					</Card.Title>
 					{#if registration.team_name}
 						<Card.Description class="mt-2">
-							{#if registration.team_tag}[{registration.team_tag}]
-							{/if}{registration.team_name}
+							{registration.team_tag ? `[${registration.team_tag}] ` : ''}{registration.team_name}
 						</Card.Description>
 					{/if}
 					<p class="mt-4 text-sm">{paymentStatusMessage(registration)}</p>

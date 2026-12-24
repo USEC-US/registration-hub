@@ -13,6 +13,7 @@ from unfold.contrib.forms.widgets import WysiwygWidget
 from config.images import sanitize_image_upload
 from config.organizers import is_organizer_staff
 from registrations.models import PaymentIntent, Registration, RegistrationMember
+from registrations.reservations import active_registrations
 
 from .models import Game, Tournament, TournamentGame
 from .overview import division_overview
@@ -83,6 +84,29 @@ class GameAdmin(OrganizerStaffAdmin):
     prepopulated_fields = {"slug": ("name",)}
 
 
+class DivisionForm(forms.ModelForm):
+    def clean_registration_capacity(self):
+        capacity = self.cleaned_data["registration_capacity"]
+        # An already overfull division must stay editable.
+        if (
+            capacity is None
+            or not self.instance.pk
+            or "registration_capacity" not in self.changed_data
+        ):
+            return capacity
+        held = (
+            active_registrations(now=timezone.now())
+            .filter(tournament_game=self.instance.pk)
+            .count()
+        )
+        if capacity < held:
+            raise ValidationError(
+                f"{held} entries already hold a slot. "
+                f"Enter {held} or more, or leave it empty for no limit."
+            )
+        return capacity
+
+
 class TournamentGameFormSet(BaseInlineFormSet):
     def clean(self):
         super().clean()
@@ -101,6 +125,7 @@ class TournamentGameFormSet(BaseInlineFormSet):
 
 class TournamentGameInline(StackedInline):
     model = TournamentGame
+    form = DivisionForm
     formset = TournamentGameFormSet
     extra = 1
     min_num = 0
@@ -219,7 +244,7 @@ class TournamentAdmin(OrganizerStaffAdmin):
         )
 
 
-class TournamentGameAdminForm(forms.ModelForm):
+class TournamentGameAdminForm(DivisionForm):
     def _post_clean(self):
         super()._post_clean()
         if not self.errors:

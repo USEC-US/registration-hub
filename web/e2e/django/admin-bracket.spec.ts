@@ -12,6 +12,9 @@ async function currentStageId(page: Page) {
 	return new URL(href!, page.url()).searchParams.get('stage')!;
 }
 
+/** Entrant choices read "Name [TAG] · #registration". */
+const entrantLabel = (name: string) => new RegExp(`^\\s*${name}( \\[| ·)`);
+
 test('double brackets place the lower bracket below the upper bracket and finals on the right', async ({
 	page
 }) => {
@@ -256,8 +259,10 @@ test('organizers publish a double bracket, play a reset, and correct its activat
 	await page.getByLabel('Games per match:', { exact: true }).fill('1');
 	await page.getByRole('button', { name: 'Save setup' }).click();
 	await page.getByRole('link', { name: /Continue\s*:\s*Choose entrants/ }).click();
+	await page.getByRole('button', { name: 'Select all 4', exact: true }).click();
 	for (let index = 1; index <= 4; index++)
-		await page.getByLabel(`DE Team ${index}`, { exact: true }).check();
+		await expect(page.getByLabel(entrantLabel(`DE Team ${index}`))).toBeChecked();
+	await expect(page.getByRole('button', { name: 'Clear all', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Save entrants' }).click();
 	await page.getByRole('link', { name: /Continue\s*:\s*Seed the bracket/ }).click();
 	await expect(page.getByLabel('Seed 1:')).toBeVisible();
@@ -402,7 +407,7 @@ test('organizers publish groups, resolve ties and correct results while spectato
 		await page.getByLabel(`Tiebreaker ${i}:`, { exact: true }).selectOption('');
 	await page.getByRole('button', { name: 'Save setup', exact: true }).click();
 	await page.getByRole('link', { name: /Continue\s*:\s*Choose entrants/ }).click();
-	for (let i = 1; i <= 3; i++) await page.getByLabel(`RR Team ${i}`, { exact: true }).check();
+	for (let i = 1; i <= 3; i++) await page.getByLabel(entrantLabel(`RR Team ${i}`)).check();
 	await page.getByRole('button', { name: 'Save entrants', exact: true }).click();
 	await page.getByRole('link', { name: /Continue\s*:\s*Seed the bracket/ }).click();
 	await page.getByRole('button', { name: 'Save and preview bracket', exact: true }).click();
@@ -556,7 +561,7 @@ test('multi-stage organizers lock groups, publish a saved draw and retire played
 	const playoffStageId = options.find((item) => item.text?.includes('Playoffs'))!.id;
 	await page.goto(`${workspace}?tab=setup&stage=${groupStageId}`);
 	await page.getByRole('link', { name: /Continue\s*:\s*Choose entrants/ }).click();
-	for (let i = 1; i <= 8; i++) await page.getByLabel(`MS Team ${i}`, { exact: true }).check();
+	for (let i = 1; i <= 8; i++) await page.getByLabel(entrantLabel(`MS Team ${i}`)).check();
 	await page.getByRole('button', { name: 'Save entrants', exact: true }).click();
 	await page.goto(`${workspace}?tab=setup&stage=${groupStageId}`);
 	await page.getByRole('link', { name: 'Edit stage', exact: true }).first().click();
@@ -751,7 +756,7 @@ for (const scenario of [
 		await page.goto(`${workspace}?tab=setup&stage=${sourceId}`);
 		await page.getByRole('link', { name: /Continue\s*:\s*Choose entrants/ }).click();
 		for (let index = 1; index <= scenario.count; index++)
-			await page.getByLabel(`Swiss Team ${index}`, { exact: true }).check();
+			await page.getByLabel(entrantLabel(`Swiss Team ${index}`)).check();
 		await page.getByRole('button', { name: 'Save entrants', exact: true }).click();
 		await page.goto(`${workspace}?tab=setup&stage=${sourceId}`);
 		await page.getByRole('link', { name: /Continue\s*:\s*Seed the bracket/ }).click();

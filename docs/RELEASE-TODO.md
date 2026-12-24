@@ -1,6 +1,6 @@
 # Release Readiness TODO
 
-Updated: 2026-12-22.
+Updated: 2026-12-24.
 
 This checklist tracks the remaining work to take the project from the completed
 feature/security baseline (Phases 1–6 and PR #22 security hardening) to
@@ -43,9 +43,9 @@ open items from Phases 7–10 in [TODO.md](TODO.md).
 - [x] **Automate backups:** The production `backup` service saves PostgreSQL and
   the `registration-media` volume daily. A full backup, wipe, and restore passed
   locally on seeded data.
-- [ ] **Finish backups on the server:** Run the
-  [restore drill](deployment/production.md#restore-drill) there and copy backups to
-  another machine, before accepting real registrations.
+- [x] **Finish backups on the server:** The
+  [restore drill](deployment/production.md#restore-drill) passed on 2026-12-23, and
+  backups are copied to another machine.
 - [x] **Run full-stack browser suite:** Execute all Django-backed Playwright
   tests in [web/e2e/django](../web/e2e/django) alongside backend and frontend CI
   checks.

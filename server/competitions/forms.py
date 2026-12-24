@@ -541,12 +541,18 @@ class SwissRematchForm(RevisionForm):
     )
 
 
+def _choice_label(name, tag, registration_id):
+    # Names can repeat within a division, so the registration number is always shown.
+    tag = f" [{tag}]" if tag and tag != name else ""
+    return f"{name}{tag} · #{registration_id}"
+
+
 class EntrantChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, registration):
         try:
-            return _entrant_label(registration)[0]
+            return _choice_label(*_entrant_label(registration), registration.pk)
         except forms.ValidationError:
-            return "Unnamed entrant"
+            return f"Unnamed entrant · #{registration.pk}"
 
 
 class EntrantSelectionForm(RevisionForm):
@@ -584,7 +590,15 @@ class DrawForm(RevisionForm):
                 competition=competition, is_selected=True
             ).order_by("pk")
         )
-        choices = [(entrant.pk, str(entrant)) for entrant in self.entrants]
+        choices = [
+            (
+                item.pk,
+                _choice_label(
+                    item.display_name, item.display_tag, item.registration_id
+                ),
+            )
+            for item in self.entrants
+        ]
         draw = competition.stages.filter(sequence=1).first()
         draw = (
             draw.draws.exclude(state=StageDraw.State.SUPERSEDED).first()

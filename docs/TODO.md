@@ -119,7 +119,7 @@
 - [x] Generate VietQR locally with exact amounts, destination snapshots, and explicit long-transfer-text fallback.
   - [x] Configure the site-wide receiving bank and payment hold in Django admin.
   - [x] Add a local bank catalogue, searchable receiving-bank selection, and a guarded refresh action; see [bank catalogue operations](payments/bank-catalogue.md).
-  - [ ] Verify account-holder names automatically; account lookup and SePay remain deferred. Manually entered holder names are explicitly unverified.
+  - [ ] Verify account-holder names automatically; account lookup and SePay remain deferred. Holder names are entered by hand and not verified; the payment page no longer says so.
 
 ## 4. Organizer registration operations
 

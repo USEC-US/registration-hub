@@ -235,7 +235,7 @@ describe('private payment panel', () => {
 		await expect
 			.element(
 				page.getByText(
-					'This QR contains only the bank and amount. Paste the full transfer content below into your banking app.'
+					'This QR contains only the bank and amount. Copy the full transfer content and paste it into your banking app.'
 				)
 			)
 			.toBeVisible();
@@ -464,7 +464,66 @@ it('shows a readable fee and copies plain digits for the bank app', async () => 
 	await expect.element(page.getByText('₫50,000')).toBeVisible();
 	await page.getByRole('button', { name: 'Copy Fee', exact: true }).click();
 	expect(write).toHaveBeenCalledExactlyOnceWith('50000');
+	// The confirmation sits on the pressed button, so it is on screen on a phone too.
+	await expect
+		.element(page.getByRole('button', { name: 'Copy Fee', exact: true }))
+		.toHaveTextContent('Copied');
+	await expect
+		.element(page.getByRole('button', { name: 'Copy Account number', exact: true }))
+		.toHaveTextContent('Copy');
 	write.mockRestore();
+});
+it('links an account payment page to its tournament and registrations', async () => {
+	vi.mocked(getAccessToken).mockReturnValue('token');
+	vi.mocked(getPaymentSession).mockReset().mockResolvedValue(privateSession);
+	mockPage.url = new URL('https://usec.test/registrations/33/payment');
+	await render(PaymentPage);
+	await expect
+		.element(page.getByRole('link', { name: 'Back to tournament' }))
+		.toHaveAttribute('href', '/en/tournaments/usec-summer-2026');
+	await expect
+		.element(page.getByRole('link', { name: 'My registrations' }))
+		.toHaveAttribute('href', '/en/account/registrations');
+});
+it('offers sign-in when this browser has no access to the registration', async () => {
+	mockPage.url = new URL('https://usec.test/en/registrations/33/payment');
+	await render(PaymentPage);
+	await expect
+		.element(page.getByRole('link', { name: 'Sign in' }))
+		.toHaveAttribute('href', '/en/auth/sign-in?redirect=%2Fen%2Fregistrations%2F33%2Fpayment');
+	await expect
+		.element(page.getByRole('link', { name: 'My registrations' }))
+		.not.toBeInTheDocument();
+});
+it('shows when payment proof was uploaded in the history', async () => {
+	await render(PaymentPanel, {
+		session: {
+			...privateSession,
+			registration: {
+				...registration,
+				status_events: [
+					{ to_status: 'SUBMITTED', created_at: '2026-07-19T00:00:00Z' },
+					{ to_status: 'UNDER_REVIEW', created_at: '2026-07-19T00:30:00Z' }
+				],
+				payment_attempts: [
+					{
+						id: 4,
+						status: 'PENDING',
+						amount: '50000.00',
+						currency: 'VND',
+						created_at: '2026-07-19T00:10:00Z'
+					}
+				]
+			}
+		},
+		authority: { credential: 'ab'.repeat(32) },
+		onupdated: vi.fn()
+	});
+	const entries = page
+		.getByRole('list', { name: 'Registration status timeline' })
+		.getByRole('listitem');
+	await expect.element(entries.nth(1)).toMatchTextContent('Payment proof uploaded');
+	await expect.element(entries.nth(2)).toMatchTextContent('Under review');
 });
 it('shows copy failure without losing the full saved transfer content', async () => {
 	const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));

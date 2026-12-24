@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { assignInternalLocation } from '#lib/auth/navigation.ts';
 	import { match, resolve } from '$app/paths';
@@ -28,6 +28,26 @@
 	let submitting = $state(false);
 	let fieldErrors = $state<Record<string, string[]>>({});
 	let formErrors = $state<string[]>([]);
+	let errorRegion = $state<HTMLDivElement>();
+	let leaving = false;
+
+	async function leave(): Promise<void> {
+		if (leaving) return;
+		leaving = true;
+		const destination = resolve(sanitizeInternalRedirect(page.url.searchParams.get('redirect')));
+		// `goto` rejects for paths outside the app's routes; load those as full pages.
+		if (await match(destination)) await goto(destination);
+		else assignInternalLocation(destination);
+	}
+
+	$effect(() => {
+		if (authState.status === 'signed-in') void leave();
+	});
+
+	async function showErrors(): Promise<void> {
+		await tick();
+		errorRegion?.focus();
+	}
 
 	async function handleSubmit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
@@ -47,15 +67,14 @@
 			const user = await request;
 			if (!user) {
 				formErrors = [m.auth_sign_in_failed()];
+				void showErrors();
 				return;
 			}
 
-			const destination = resolve(sanitizeInternalRedirect(page.url.searchParams.get('redirect')));
-			// `goto` rejects for paths outside the app's routes; load those as full pages.
-			if (await match(destination)) await goto(destination);
-			else assignInternalLocation(destination);
+			await leave();
 		} catch (cause) {
 			({ fieldErrors, formErrors } = formErrorsFrom(cause, m.auth_sign_in_failed()));
+			void showErrors();
 		} finally {
 			submitting = false;
 		}
@@ -101,7 +120,9 @@
 
 	<form method="post" aria-busy={submitting} onsubmit={handleSubmit}>
 		<Card.Content class="grid gap-5 p-5 sm:p-6">
-			<ErrorSummary errors={formErrors} />
+			<div bind:this={errorRegion} tabindex="-1" class="outline-none empty:hidden">
+				<ErrorSummary errors={formErrors} />
+			</div>
 			<FormField.Group class="gap-5">
 				<Field
 					label={m.field_email()}

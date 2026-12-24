@@ -36,9 +36,9 @@
 				<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
 					{m.tournament_label()}
 				</p>
-				<h3 class="mt-3 font-heading text-2xl leading-tight font-semibold sm:text-5xl">
+				<h2 class="mt-3 font-heading text-2xl leading-tight font-semibold sm:text-5xl">
 					{data.tournament.name}
-				</h3>
+				</h2>
 				{#if data.tournament.description}
 					<div class="rich-text mt-5 max-w-3xl text-base leading-7 text-(--text-muted)">
 						<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by the API (nh3) -->

@@ -338,8 +338,9 @@ describe('public tournament pages', () => {
 		});
 
 		await expect
-			.element(page.getByRole('heading', { level: 3, name: tournament.name }))
+			.element(page.getByRole('heading', { level: 2, name: tournament.name }))
 			.toBeInTheDocument();
+		await expect.element(page.getByText('valorant', { exact: true })).not.toBeInTheDocument();
 		await expect.element(page.getByText(tournament.description)).toBeInTheDocument();
 		await expect
 			.element(page.getByRole('heading', { level: 2, name: m.configured_games_heading() }))

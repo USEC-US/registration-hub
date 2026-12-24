@@ -153,8 +153,10 @@
 					label={m.registration_phone()}
 					name="contact_phone_snapshot"
 					type="tel"
+					autocomplete="tel"
 					required
 					maxlength={32}
+					pattern={'\\+?[\\d\\s\\(\\)\\.\\-]{8,}'}
 					error={fieldErrors.contact_phone_snapshot?.[0]}
 					bind:value={phone}
 				/>
@@ -162,6 +164,7 @@
 					label={m.registration_email()}
 					name="contact_email_snapshot"
 					type="email"
+					autocomplete="email"
 					maxlength={254}
 					error={fieldErrors.contact_email_snapshot?.[0]}
 					bind:value={email}

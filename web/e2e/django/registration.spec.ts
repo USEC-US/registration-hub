@@ -43,7 +43,7 @@ async function fillRoster(page: Page, tags: string[]) {
 		await page.getByRole('button', { name: 'Add substitute', exact: true }).click();
 	for (const [index, tag] of tags.entries()) {
 		const row = page.locator('[data-roster-row]').nth(index);
-		await row.getByLabel('First and Middle name', { exact: true }).fill(`Player ${index + 1}`);
+		await row.getByLabel('First and middle name', { exact: true }).fill(`Player ${index + 1}`);
 		await row.getByLabel('Last name', { exact: true }).fill('Example');
 		await row.getByLabel('Date of birth', { exact: true }).fill('01/01/2005');
 		await expect(row.getByLabel('Student ID', { exact: true })).toHaveJSProperty('required', true);

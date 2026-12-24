@@ -102,6 +102,22 @@ document.querySelectorAll('.cw-form').forEach((form) => {
     if (groupSizePolicy?.value === 'AUTOMATIC') groupRows?.querySelectorAll('select[name^="group_size_"]').forEach((input) => { input.disabled = true; });
     checkGroups();
   }
+  const entrants = [...form.querySelectorAll('input[type="checkbox"][name="registrations"]')];
+  if (entrants.length > 1) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'cw-button';
+    const allChosen = () => entrants.every((input) => input.checked);
+    const relabel = () => { toggle.textContent = allChosen() ? 'Clear all' : `Select all ${entrants.length}`; };
+    toggle.addEventListener('click', () => {
+      const checked = !allChosen();
+      entrants.forEach((input) => { input.checked = checked; });
+      relabel();
+    });
+    entrants.forEach((input) => input.addEventListener('change', relabel));
+    relabel();
+    form.querySelector('[data-field-name="registrations"] legend').after(toggle);
+  }
   outcome?.addEventListener('change', update);
   randomize?.addEventListener('change', update);
   let wasSwiss = format && ['SWISS_FIXED', 'SWISS_THRESHOLD'].includes(format.value);

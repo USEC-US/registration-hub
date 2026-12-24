@@ -72,6 +72,33 @@ def tft_lobby_sizes(stage, count: int) -> list[int]:
         ) from error
 
 
+TFT_WORKING_COUNTS = (
+    "Lobbies hold 6 to 8 players, so TFT works with 6 to 8, 12 to 16, "
+    "or 18 or more players."
+)
+
+
+def tft_count_warning(competition) -> str:
+    """Flag a player count that would otherwise only fail when seeding."""
+    if not competition.stages.filter(
+        sequence=1, format=Stage.Format.TFT, published_at__isnull=True
+    ).exists():
+        return ""
+    count = competition.entrants.filter(
+        is_selected=True, status=CompetitionEntrant.Status.ACTIVE
+    ).count()
+    if not count:
+        return ""
+    try:
+        lobby_sizes(count)
+    except TftFieldError:
+        return (
+            f"{count} players cannot be split into lobbies of 6 to 8. "
+            f"{TFT_WORKING_COUNTS}"
+        )
+    return ""
+
+
 def tft_outgoing_count(stage, incoming: int | None) -> int | None:
     if stage.tft_advancement_mode == Stage.TftAdvancementMode.PER_LOBBY:
         if incoming is None or stage.advancement_count is None:

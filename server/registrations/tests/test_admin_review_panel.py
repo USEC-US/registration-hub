@@ -246,7 +246,7 @@ class RegistrationReviewPanelTests(TestCase):
         self.other_entry("lan #1", status=Registration.Status.REJECTED)
         self.assertNotContains(self.client.get(self.change_url), warning)
 
-        other = self.other_entry(" LAN  #1 ")
+        other = self.other_entry(" LAN\u200b  #1 ")
         page = self.client.get(self.change_url)
         self.assertContains(page, warning, count=1)
         self.assertContains(
@@ -384,7 +384,7 @@ class RegistrationReviewPanelTests(TestCase):
         self.assertEqual(
             columns,
             [
-                "team_name",
+                "entry_name",
                 "tournament_game",
                 "responsible_name",
                 "contact_phone_snapshot",
@@ -401,6 +401,6 @@ class RegistrationReviewPanelTests(TestCase):
 
         self.assertRegex(
             response.content.decode(),
-            rf'<a href="{re.escape(self.change_url)}"[^>]*>Team Alpha</a>',
+            rf'<a href="{re.escape(self.change_url)}"[^>]*><span[^>]*>Team Alpha</span></a>',
         )
         self.assertContains(response, 'id="registration-row-links"')

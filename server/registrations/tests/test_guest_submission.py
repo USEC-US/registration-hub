@@ -264,6 +264,74 @@ class GuestSubmissionTests(APITestCase):
         self.assertEqual(registration.status_events.count(), 3)
         self.assertEqual(self.post(payload).status_code, 201)
 
+    def test_disguised_copies_of_a_gamer_tag_are_duplicates(self):
+        self.assertEqual(self.post().status_code, 201)
+        payload = self.payload()
+        for name, tag in {
+            "zero-width space": "new\u200b-player",
+            "full-width": "ｎｅｗ-player",
+            "Hangul filler": "new-player\u3164",
+            "variation selector": "new-player\ufe0f",
+        }.items():
+            with self.subTest(name):
+                payload["members"][0]["gamer_tag_snapshot"] = tag
+                response = self.post(payload)
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertIn("already has an active registration", str(response.data))
+
+    def test_repeated_tag_in_one_roster_names_both_players(self):
+        payload = self.team_payload()
+        payload["members"][2]["gamer_tag_snapshot"] = " PLAYER-1 "
+        response = self.post(payload)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            [str(text) for text in response.data["members"]],
+            ['Player 3: gamer tag "PLAYER-1" is already used by player 1.'],
+        )
+
+    def test_impossible_details_are_refused(self):
+        cases = {
+            "contact_phone_snapshot": ("not a phone lol", "12345", "1" * 20),
+            "contact_facebook_snapshot": (
+                "javascript:alert(1)",
+                " JavaScript:alert(1)",
+                "ftp://facebook.com/me",
+            ),
+        }
+        for field, values in cases.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    response = self.post({**self.payload(), field: value})
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn(field, response.data)
+        for field, value in (
+            ("date_of_birth_snapshot", "1800-01-01"),
+            ("gamer_tag_snapshot", "\u200b\u3164"),
+        ):
+            with self.subTest(field=field):
+                payload = self.payload()
+                payload["members"][0][field] = value
+                response = self.post(payload)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, str(response.data))
+
+    def test_usual_ways_to_write_contact_details_are_accepted(self):
+        self.tournament_game.fee_amount = 0
+        self.tournament_game.save()
+        for index, (phone, facebook) in enumerate(
+            (
+                ("+84 901 234 567", "https://www.facebook.com/nguyen.an"),
+                ("(090) 123-4567", "facebook.com/nguyen.an"),
+                ("090.123.4567", "Nguyễn An"),
+            )
+        ):
+            with self.subTest(phone=phone):
+                payload = self.payload()
+                payload["contact_phone_snapshot"] = phone
+                payload["contact_facebook_snapshot"] = facebook
+                payload["members"][0]["gamer_tag_snapshot"] = f"player-{index}"
+                self.assertEqual(self.post(payload).status_code, 201)
+
     def test_withdrawing_an_approved_entry_frees_its_slot_and_gamer_tag(self):
         from registrations.services import withdraw_registration
 

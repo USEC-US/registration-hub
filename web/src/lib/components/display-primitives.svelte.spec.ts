@@ -59,7 +59,9 @@ it('keeps timeline list and time semantics while using badges for status labels'
 		{ to_status: 'SUBMITTED', created_at: '2026-07-21T01:00:00Z' },
 		{ to_status: 'UNDER_REVIEW', created_at: '2026-07-22T02:30:00Z' }
 	];
-	const { container } = await render(StatusTimeline, { props: { events } });
+	const { container } = await render(StatusTimeline, {
+		props: { registration: { status_events: events } }
+	});
 
 	expect(container.querySelector('ol')).not.toBeNull();
 	expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);

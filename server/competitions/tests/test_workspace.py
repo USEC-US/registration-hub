@@ -853,7 +853,8 @@ class CompetitionWorkspaceTests(TestCase):
         self.division.main_roster_size = 5
         self.division.save(update_fields=("main_roster_size",))
         self.registrations[0].team_name = "USEC Phoenix"
-        self.registrations[0].save(update_fields=("team_name",))
+        self.registrations[0].team_tag = "USEC"
+        self.registrations[0].save(update_fields=("team_name", "team_tag"))
         self.registrations[1].team_tag = "LOTUS"
         self.registrations[1].save(update_fields=("team_tag",))
         competition = create_competition(
@@ -864,8 +865,33 @@ class CompetitionWorkspaceTests(TestCase):
             value.value: label
             for value, label in response.context["form"].fields["registrations"].choices
         }
-        self.assertEqual(choices[self.registrations[0].pk], "USEC Phoenix")
-        self.assertEqual(choices[self.registrations[1].pk], "LOTUS")
+        first, second = self.registrations[0].pk, self.registrations[1].pk
+        self.assertEqual(choices[first], f"USEC Phoenix [USEC] · #{first}")
+        self.assertEqual(choices[second], f"LOTUS · #{second}")
+
+    def test_same_named_players_can_be_told_apart_when_choosing_and_seeding(self):
+        for registration in self.registrations:
+            registration.members.update(gamer_tag_snapshot="Twin")
+        competition = create_competition(
+            actor=self.organizer, tournament_game_id=self.division.pk
+        )
+        form = self.client.get(self._url("entrants_detail", competition)).context[
+            "form"
+        ]
+        expected = {f"Twin · #{item.pk}" for item in self.registrations}
+        self.assertEqual(
+            {label for _, label in form.fields["registrations"].choices}, expected
+        )
+        select_entrants(
+            actor=self.organizer,
+            competition_id=competition.pk,
+            expected_revision=competition.revision,
+            registration_ids=[item.pk for item in self.registrations],
+        )
+        form = self.client.get(self._url("draw_detail", competition)).context["form"]
+        self.assertEqual(
+            {label for _, label in form.fields["seed_1"].choices}, expected
+        )
 
     def test_gets_do_not_mutate_and_result_post_requires_csrf(self):
         competition, draw = self._draft(published=True)

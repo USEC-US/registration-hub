@@ -25,6 +25,7 @@
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import * as Alert from '#lib/components/ui/alert/index.ts';
 	import { Separator } from '#lib/components/ui/separator/index.ts';
+	import Check from '@lucide/svelte/icons/check';
 	import Clock3 from '@lucide/svelte/icons/clock-3';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Download from '@lucide/svelte/icons/download';
@@ -49,7 +50,8 @@
 	let busy = $state(false),
 		uploading = $state(false),
 		errors = $state<string[]>([]),
-		copyStatus = $state(''),
+		copiedLabel = $state(''),
+		copyFailed = $state(false),
 		file = $state<File | undefined>(),
 		selectionError = $state(''),
 		token = $state('');
@@ -176,12 +178,14 @@
 				});
 		}
 	});
-	async function copy(text: string) {
+	async function copy(label: string, text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
-			copyStatus = m.payment_copied();
+			copiedLabel = label;
+			copyFailed = false;
 		} catch {
-			copyStatus = m.payment_copy_failed();
+			copiedLabel = '';
+			copyFailed = true;
 		}
 	}
 	async function upload(event: SubmitEvent) {
@@ -315,16 +319,26 @@
 	}
 </script>
 
+{#snippet copyButton(label: string, text: string)}
+	<Button
+		class="shrink-0"
+		size="sm"
+		variant="outline"
+		aria-label={`${m.payment_copy()} ${label}`}
+		onclick={() => copy(label, text)}
+	>
+		{#if copiedLabel === label}
+			<Check data-icon="inline-start" aria-hidden="true" />{m.payment_copied()}
+		{:else}
+			<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
+		{/if}
+	</Button>
+{/snippet}
+
 <div class="flex min-w-0 flex-col gap-6">
 	<Card.Root class="rounded-xl py-6" aria-labelledby="payment-panel-heading">
 		<Card.Header>
 			<div class="flex items-start gap-3">
-				<span
-					class="font-mono-data flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
-					aria-hidden="true"
-				>
-					04
-				</span>
 				<div class="flex min-w-0 flex-col gap-1">
 					<Card.Title>
 						<h2 id="payment-panel-heading">
@@ -336,8 +350,7 @@
 					<Card.Description class="wrap-break-word">
 						{m.registration_reference({
 							id: session.registration.id
-						})}{#if session.registration.team_name}
-							- {session.registration.team_name}{/if}
+						})}{session.registration.team_name ? ` · ${session.registration.team_name}` : ''}
 					</Card.Description>
 				</div>
 			</div>
@@ -436,14 +449,7 @@
 												<dt class="text-xs text-muted-foreground">{label}</dt>
 												<dd class="mt-1 font-medium break-all whitespace-pre-wrap">{value}</dd>
 											</div>
-											<Button
-												size="sm"
-												variant="outline"
-												aria-label={`${m.payment_copy()} ${label}`}
-												onclick={() => copy(copied)}
-											>
-												<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
-											</Button>
+											{@render copyButton(label, copied)}
 										</div>
 									{/each}
 								</dl>
@@ -456,16 +462,16 @@
 											{instructions.transfer_content}
 										</p>
 									</div>
-									<Button
-										class="w-fit"
-										size="sm"
-										variant="outline"
-										aria-label={`${m.payment_copy()} ${m.field_transfer_content()}`}
-										onclick={() => copy(instructions.transfer_content)}
-									>
-										<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
-									</Button>
+									<div>
+										{@render copyButton(m.field_transfer_content(), instructions.transfer_content)}
+									</div>
 								</div>
+								{#if copyFailed}
+									<p role="status" class="text-sm font-medium">{m.payment_copy_failed()}</p>
+								{/if}
+								<p aria-live="polite" class="sr-only">
+									{copiedLabel ? `${m.payment_copied()} ${copiedLabel}` : ''}
+								</p>
 								{#if !instructions.qr_contains_transfer_content}
 									<Alert.Root>
 										<Alert.Description>{m.payment_qr_fallback()}</Alert.Description>
@@ -529,7 +535,6 @@
 				</section>
 			{/if}
 
-			{#if copyStatus}<p role="status" class="text-sm text-muted-foreground">{copyStatus}</p>{/if}
 			{#if terminal && retryAvailable}
 				<Separator />
 				<div class="flex flex-col items-start gap-3">
@@ -550,6 +555,6 @@
 			<Card.Title><h2 id="payment-status-heading">{m.status_timeline_label()}</h2></Card.Title>
 			<Card.Action><LiveIndicator {live} /></Card.Action>
 		</Card.Header>
-		<Card.Content><StatusTimeline events={session.registration.status_events} /></Card.Content>
+		<Card.Content><StatusTimeline registration={session.registration} /></Card.Content>
 	</Card.Root>
 </div>

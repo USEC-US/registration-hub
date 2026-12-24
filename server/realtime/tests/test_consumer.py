@@ -53,7 +53,31 @@ def world():
         credential_hash=hashlib.sha256(CREDENTIAL.encode("ascii")).hexdigest(),
         request_digest="0" * 64,
     )
-    return {"owner": owner, "other": other, "registration": registration}
+    return {
+        "owner": owner,
+        "other": other,
+        "registration": registration,
+        "tournament": tournament,
+        "topic": f"division:{division.pk}",
+    }
+
+
+@pytest.fixture
+def divisions(world):
+    """More published divisions than one socket may follow."""
+    first = world["registration"].tournament_game
+    rows = TournamentGame.objects.bulk_create(
+        TournamentGame(
+            tournament=world["tournament"],
+            game=Game.objects.create(name=f"Game {n}", slug=f"game-{n}"),
+            main_roster_size=1,
+            registration_opens_at=first.registration_opens_at,
+            registration_closes_at=first.registration_closes_at,
+            fee_amount=Decimal(0),
+        )
+        for n in range(21)
+    )
+    return [f"division:{row.pk}" for row in rows]
 
 
 def run(coro_fn):
@@ -95,24 +119,40 @@ async def assert_no_change(communicator, timeout=0.3):
         assert (await communicator.receive_json_from()) == {"type": "resync"}
 
 
-def test_public_subscribe_and_change():
+def test_public_subscribe_and_change(world):
     async def body():
+        topic = world["topic"]
         communicator = await connect()
-        assert await subscribe(communicator, "division:9") == {
+        assert await subscribe(communicator, topic) == {
             "type": "subscribed",
-            "topic": "division:9",
+            "topic": topic,
         }
         await get_channel_layer().group_send(
-            group_name("division:9"),
-            {"type": "realtime.changed", "topic": "division:9", "revision": 2},
+            group_name(topic),
+            {"type": "realtime.changed", "topic": topic, "revision": 2},
         )
         assert await communicator.receive_json_from() == {
             "type": "changed",
-            "topic": "division:9",
+            "topic": topic,
             "revision": 2,
         }
         await communicator.disconnect()
 
+    run(body)
+
+
+def test_unpublished_and_unknown_divisions_are_denied(world):
+    async def body():
+        communicator = await connect()
+        for topic in (world["topic"], "division:999999"):
+            assert await subscribe(communicator, topic) == {
+                "type": "denied",
+                "topic": topic,
+            }
+        await communicator.disconnect()
+
+    world["tournament"].is_published = False
+    world["tournament"].save()
     run(body)
 
 
@@ -188,16 +228,14 @@ def test_private_denials_are_indistinguishable(world):
     run(body)
 
 
-def test_topic_cap():
+def test_topic_cap(divisions):
     async def body():
         communicator = await connect()
-        for n in range(1, 21):
-            assert (await subscribe(communicator, f"division:{n}"))[
-                "type"
-            ] == "subscribed"
-        assert await subscribe(communicator, "division:21") == {
+        for topic in divisions[:20]:
+            assert (await subscribe(communicator, topic))["type"] == "subscribed"
+        assert await subscribe(communicator, divisions[20]) == {
             "type": "denied",
-            "topic": "division:21",
+            "topic": divisions[20],
         }
         await communicator.disconnect()
 
@@ -227,15 +265,16 @@ def test_malformed_messages_close_4400(frame):
     run(body)
 
 
-def test_unsubscribe_stops_delivery():
+def test_unsubscribe_stops_delivery(world):
     async def body():
+        topic = world["topic"]
         communicator = await connect()
-        await subscribe(communicator, "division:5")
-        await communicator.send_json_to({"type": "unsubscribe", "topic": "division:5"})
+        await subscribe(communicator, topic)
+        await communicator.send_json_to({"type": "unsubscribe", "topic": topic})
         await asyncio.sleep(0.1)
         await get_channel_layer().group_send(
-            group_name("division:5"),
-            {"type": "realtime.changed", "topic": "division:5"},
+            group_name(topic),
+            {"type": "realtime.changed", "topic": topic},
         )
         await assert_no_change(communicator)
         await communicator.disconnect()
@@ -243,9 +282,34 @@ def test_unsubscribe_stops_delivery():
     run(body)
 
 
+def test_binary_frame_closes_4400():
+    async def body():
+        communicator = await connect()
+        await communicator.send_to(bytes_data=b"\x00\x01")
+        while True:
+            output = await communicator.receive_output(timeout=3)
+            if output["type"] == "websocket.close":
+                assert output["code"] == 4400
+                return
+
+    run(body)
+
+
 def test_rejects_missing_or_untrusted_origin():
     async def body():
-        for headers in ([], [(b"origin", b"https://evil.example")]):
+        for headers in (
+            [],
+            *(
+                [(b"origin", origin)]
+                for origin in (
+                    b"https://evil.example",
+                    b"http://127.0.0.1:4175.evil.example",
+                    b"http://localhost:9999",
+                    b"http://user@localhost",
+                    b"http://[",
+                )
+            ),
+        ):
             communicator = WebsocketCommunicator(
                 application, "/api/ws/", headers=headers
             )

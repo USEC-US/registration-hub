@@ -67,25 +67,18 @@ describe('AppShell secondary navigation', () => {
 		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_tournaments() })).toBeVisible();
-		const rules = page.getByText('Rules');
-		await expect.element(rules).toBeVisible();
-		await expect.element(rules).toHaveAttribute('aria-disabled', 'true');
+		await expect.element(page.getByText('Rules')).not.toBeInTheDocument();
 	});
 
 	it('lets public navigation cells grow with configurable minimum widths', async () => {
 		await renderShell();
 
 		const tournaments = page.getByRole('link', { name: m.nav_tournaments() });
-		const rules = page.getByText('Rules');
 		await expect.element(tournaments).toHaveClass('flex-1');
-		await expect.element(rules).toHaveClass('flex-1');
 		expect(tournaments.elements()[0].parentElement).toHaveClass('flex-wrap');
 		expect(
 			(tournaments.elements()[0] as HTMLElement).style.getPropertyValue('--nav-cell-min')
 		).toBe('9rem');
-		expect((rules.elements()[0] as HTMLElement).style.getPropertyValue('--nav-cell-min')).toBe(
-			'7rem'
-		);
 	});
 
 	it('marks tournament navigation active on prefixed tournament routes', async () => {

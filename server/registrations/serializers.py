@@ -1,3 +1,5 @@
+import re
+
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -10,7 +12,7 @@ from .models import (
     RegistrationStatusEvent,
 )
 from .reservations import is_expired, payment_state
-from .services import RegistrationMemberInput
+from .services import RegistrationMemberInput, normalize_gamer_tag
 
 
 class TournamentGameSummarySerializer(serializers.ModelSerializer):
@@ -158,6 +160,13 @@ class RegistrationMemberSubmissionSerializer(StrictFieldsSerializer):
     def validate_date_of_birth_snapshot(self, value):
         if value > timezone.localdate():
             raise serializers.ValidationError("Date of birth cannot be in the future.")
+        if value.year < timezone.localdate().year - 100:
+            raise serializers.ValidationError("Enter a real date of birth.")
+        return value
+
+    def validate_gamer_tag_snapshot(self, value):
+        if not normalize_gamer_tag(value):
+            raise serializers.ValidationError("This field may not be blank.")
         return value
 
     is_captain = serializers.BooleanField()
@@ -191,6 +200,24 @@ class RegistrationSubmissionSerializer(StrictFieldsSerializer):
     turnstile_token = serializers.CharField(
         write_only=True, required=False, allow_blank=True
     )
+
+    def validate_contact_phone_snapshot(self, value):
+        digits = sum(c.isdecimal() for c in value)
+        if not re.fullmatch(r"\+?[\d\s().-]+", value) or not 8 <= digits <= 15:
+            raise serializers.ValidationError(
+                "Enter a phone number with 8 to 15 digits."
+            )
+        return value
+
+    def validate_contact_facebook_snapshot(self, value):
+        # Names are fine too, so only refuse links that are not web links.
+        if re.match(
+            r"(?!https?://)([a-z][a-z0-9+.-]*://|(javascript|data|vbscript):)",
+            value,
+            re.IGNORECASE,
+        ):
+            raise serializers.ValidationError("Enter a Facebook link or name.")
+        return value
 
     def to_member_inputs(self) -> list[RegistrationMemberInput]:
         return [

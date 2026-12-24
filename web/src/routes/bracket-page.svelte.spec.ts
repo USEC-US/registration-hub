@@ -297,6 +297,30 @@ describe('public bracket page', () => {
 		await expect.element(page.getByText('No champion', { exact: true })).toBeVisible();
 	});
 
+	it('shows the latest updates first and the rest on request', async () => {
+		const many = data();
+		many.changes = {
+			...changes,
+			results: Array.from({ length: 12 }, (_, index) => ({
+				...changes.results[0],
+				revision: 20 - index
+			}))
+		};
+		const { container } = await render(BracketPage, { data: many } as never);
+		const shown = () => container.querySelectorAll('li[id^="change-"]').length;
+		expect(shown()).toBe(8);
+		await page.getByRole('button', { name: 'Show all 12 updates' }).click();
+		await vi.waitFor(() => expect(shown()).toBe(12));
+	});
+
+	it('links to each double elimination section', async () => {
+		await render(BracketPage, { data: data(doubleElimination('PENDING')) } as never);
+		const links = page.getByRole('navigation', { name: 'Bracket sections' }).getByRole('link');
+		await expect.element(links.nth(0)).toHaveAttribute('href', '#section-upper');
+		await expect.element(links.nth(1)).toHaveAttribute('href', '#section-lower');
+		await expect.element(links.nth(2)).toHaveAttribute('href', '#section-finals');
+	});
+
 	it('uses short match codes and keeps the full slot name in a tooltip', async () => {
 		const value = doubleElimination('CONDITIONAL');
 		const stage = value.stages[0];
@@ -967,7 +991,7 @@ describe('public Swiss qualification', () => {
 			expect(scroll).toHaveAttribute('tabindex', '0');
 			expect(scroll.clientWidth).toBeLessThanOrEqual(390);
 			expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
-			const main = container.querySelector('main')!;
+			const main = container.firstElementChild!;
 			expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
 
 			expect(standings.textContent).toContain(locale === 'en' ? 'Opponent points' : 'Điểm đối thủ');
