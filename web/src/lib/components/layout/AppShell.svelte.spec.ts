@@ -91,12 +91,11 @@ describe('AppShell secondary navigation', () => {
 		await expect.element(tournaments).toHaveAttribute('aria-current', 'page');
 	});
 
-	it('renders sign-in, register, and the current language in a radio dropdown without a session', async () => {
+	it('renders sign-in and the current language in a radio dropdown without a session', async () => {
 		authStateMock.status = 'signed-out';
 		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_sign_in() })).toBeVisible();
-		await expect.element(page.getByRole('link', { name: 'Register' })).toBeVisible();
 		const localeTrigger = page.getByRole('button', { name: m.locale_switcher_label() });
 		await expect.element(localeTrigger).toHaveTextContent(m.locale_name_en());
 		await localeTrigger.click();
@@ -138,7 +137,6 @@ describe('AppShell secondary navigation', () => {
 		await expect.element(page.getByRole('link', { name: m.nav_my_registrations() })).toBeVisible();
 		expect(authStateMock.initialize).toHaveBeenCalledOnce();
 		expect(container.querySelector('a[href="/auth/sign-in"]')).toBeNull();
-		expect(container.querySelector('a[href="/auth/register"]')).toBeNull();
 	});
 
 	it('shows a logout link for signed-in users', async () => {
@@ -188,7 +186,6 @@ describe('AppShell secondary navigation', () => {
 		await renderShell();
 
 		await expect.element(page.getByRole('link', { name: m.nav_sign_in() })).toBeVisible();
-		await expect.element(page.getByRole('link', { name: m.nav_register() })).toBeVisible();
 	});
 
 	it('keeps account controls unavailable from shared unavailable state', async () => {
@@ -196,6 +193,5 @@ describe('AppShell secondary navigation', () => {
 		const { container } = await renderShell();
 
 		expect(container.querySelector('a[href="/auth/sign-in"]')).toBeNull();
-		expect(container.querySelector('a[href="/auth/register"]')).toBeNull();
 	});
 });

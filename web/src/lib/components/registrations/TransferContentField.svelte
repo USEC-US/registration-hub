@@ -10,7 +10,7 @@
 	let {
 		gameId,
 		registrationId,
-		accessToken,
+		userId,
 		participant = '',
 		amount,
 		currency,
@@ -20,7 +20,7 @@
 	}: {
 		gameId?: number;
 		registrationId?: number;
-		accessToken?: string;
+		userId?: number;
 		participant?: string;
 		amount: string;
 		currency: string;
@@ -67,8 +67,8 @@
 		error = '';
 		legacySession = false;
 		try {
-			if (registrationId && accessToken) {
-				const instructions = await getPaymentInstructions(accessToken, registrationId);
+			if (registrationId && userId) {
+				const instructions = await getPaymentInstructions(userId, registrationId);
 				savedContent = instructions.transfer_content;
 				limit = instructions.transfer_content_limit;
 			} else if (gameId) {

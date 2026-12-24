@@ -137,7 +137,6 @@ describe('saved registration submission recovery', () => {
 		const result = await submitRegistrationAttempt({
 			storage,
 			actorId: 0,
-			accessToken: 'account-token',
 			payload,
 			turnstileToken: 'challenge',
 			credentialFactory: () => credential,
@@ -147,29 +146,6 @@ describe('saved registration submission recovery', () => {
 		expect(listAccess(storage, 9)).toEqual([]);
 		expect(submit).not.toHaveBeenCalled();
 	});
-
-	it.each([
-		[7, null, 'account-session-required'],
-		[null, 'account-token', 'actor-required']
-	] as const)(
-		'rejects an inconsistent initial actor %s and session before persistence',
-		async (actorId, accessToken, status) => {
-			const storage = new MemoryStorage();
-			const submit = vi.fn();
-			const result = await submitRegistrationAttempt({
-				storage,
-				actorId,
-				accessToken,
-				payload,
-				turnstileToken: 'challenge',
-				credentialFactory: () => credential,
-				submit
-			});
-			expect(result).toMatchObject({ status, credential });
-			expect(listAccess(storage, 9)).toEqual([]);
-			expect(submit).not.toHaveBeenCalled();
-		}
-	);
 
 	it('stores exact attempted fields before submitting and replaces personal data after success', async () => {
 		const storage = new MemoryStorage();
@@ -182,7 +158,6 @@ describe('saved registration submission recovery', () => {
 		const result = await submitRegistrationAttempt({
 			storage,
 			actorId: 7,
-			accessToken: 'account-token',
 			payload,
 			turnstileToken: 'challenge',
 			credentialFactory: () => credential,
@@ -202,7 +177,6 @@ describe('saved registration submission recovery', () => {
 		const first = await submitRegistrationAttempt({
 			storage,
 			actorId: 7,
-			accessToken: 'account-token',
 			payload,
 			turnstileToken: 'challenge',
 			credentialFactory: () => credential,
@@ -215,7 +189,6 @@ describe('saved registration submission recovery', () => {
 			storage,
 			entry: unresolved(),
 			currentActorId: null,
-			accessToken: null,
 			turnstileToken: null,
 			resume: async () => session,
 			submit
@@ -233,14 +206,13 @@ describe('saved registration submission recovery', () => {
 			storage,
 			entry,
 			currentActorId: 7,
-			accessToken: 'account-token',
 			turnstileToken: 'fresh-challenge',
 			resume,
 			submit
 		});
 
 		expect(result).toMatchObject({ status: 'submitted', credential });
-		expect(submit).toHaveBeenCalledWith('account-token', payload, 'fresh-challenge', credential);
+		expect(submit).toHaveBeenCalledWith(7, payload, 'fresh-challenge', credential);
 	});
 
 	it('requires the original account before replay and preserves the unresolved record', async () => {
@@ -251,7 +223,6 @@ describe('saved registration submission recovery', () => {
 			storage,
 			entry,
 			currentActorId: null,
-			accessToken: null,
 			turnstileToken: 'fresh',
 			resume: async () => {
 				throw new ApiRequestError(404, 'Not found');
@@ -268,7 +239,6 @@ describe('saved registration submission recovery', () => {
 		const result = await submitRegistrationAttempt({
 			storage,
 			actorId: null,
-			accessToken: null,
 			payload,
 			turnstileToken: 'challenge',
 			credentialFactory: () => credential,
@@ -295,7 +265,6 @@ describe('saved registration submission recovery', () => {
 				storage,
 				entry,
 				currentActorId: 7,
-				accessToken: 'account-token',
 				turnstileToken: 'fresh',
 				resume: async () => {
 					throw new ApiRequestError(404, 'Not found');
@@ -317,7 +286,6 @@ describe('saved registration submission recovery', () => {
 			storage,
 			entry,
 			currentActorId: 7,
-			accessToken: 'account-token',
 			turnstileToken: null,
 			resume: async () => {
 				throw new ApiRequestError(404, 'Not found');
@@ -338,7 +306,6 @@ describe('saved registration submission recovery', () => {
 		const result = await submitRegistrationAttempt({
 			storage,
 			actorId: null,
-			accessToken: null,
 			payload,
 			turnstileToken: 'challenge',
 			credentialFactory: () => credential,

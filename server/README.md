@@ -45,6 +45,9 @@ Test accounts:
 | Organizer | `organizer@email.com` | `organizer@123` |
 | Admin | `admin@email.com` | `admin@123` |
 
+The website has no password sign-in. Sign in to `/admin/` as the organizer or admin and the
+website uses the same session; use an Authentik account to test as a player.
+
 The organizer is a least-privilege staff member in the `Organizers` group. The admin is a separate superuser so organizer permission boundaries remain testable.
 
 ## Organizer review and history

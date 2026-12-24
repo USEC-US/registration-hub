@@ -1,13 +1,19 @@
 import unicodedata
 
 from allauth.account.authentication import get_authentication_records
+from allauth.account.utils import get_next_redirect_url
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.providers.openid_connect.views import login as oidc_login
 from allauth.socialaccount.providers.openid_connect.views import logout as oidc_logout
+from django.conf import settings
 from django.contrib import admin
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, logout
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
+from django.http import HttpResponse
+from django.shortcuts import redirect
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_POST
 from requests import RequestException
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -43,20 +49,47 @@ def authentik_login(request, provider_id):
         return oidc_login(request, provider_id)
     except RequestException as error:
         # allauth handles this in the callback but not here, where it would be a 500.
-        get_adapter().on_authentication_error(request, None, exception=error)
+        state = {
+            key: request.POST.get(key) or request.GET.get(key)
+            for key in ("next", "process")
+        }
+        get_adapter().on_authentication_error(
+            request, None, exception=error, extra_context={"state": state}
+        )
         raise
 
 
-def admin_logout(request):
+@ensure_csrf_cookie
+def csrf_cookie(request):
+    """Give the website the token it needs to start signing in."""
+    return HttpResponse(status=204)
+
+
+def _authentik_logout(request):
     """Continue to Authentik, whose own session could sign the next person in."""
-    if request.method == "POST":
-        for record in get_authentication_records(request, request.user):
-            if record["method"] == "socialaccount":
-                try:
-                    return oidc_logout(request, record["provider"])
-                except RequestException:
-                    # Authentik is down. Still end the session here.
-                    break
+    for record in get_authentication_records(request, request.user):
+        if record["method"] == "socialaccount":
+            try:
+                return oidc_logout(request, record["provider"])
+            except RequestException:
+                # Authentik is down. The caller still ends the session here.
+                return None
+    return None
+
+
+@require_POST
+def website_logout(request):
+    next_url = get_next_redirect_url(request) or settings.WEBSITE_URL
+    response = _authentik_logout(request)
+    if response is None:
+        logout(request)
+        response = redirect(next_url)
+    return response
+
+
+def admin_logout(request):
+    if request.method == "POST" and (response := _authentik_logout(request)):
+        return response
     return admin.site.logout(request)
 
 

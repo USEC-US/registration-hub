@@ -1,90 +1,6 @@
-import { browser, dev } from '$app/env';
+import { dev } from '$app/env';
 import { PUBLIC_API_BASE_URL } from '$app/env/public';
-import {
-	getAccessToken,
-	getRefreshToken,
-	getSessionRevision,
-	isSessionAccessToken,
-	rotateSession
-} from '#lib/auth/session.ts';
-
-const refreshes = new Map<string, Promise<string | null>>();
-const REFRESH_LOCK_NAME = 'usec.auth.refresh';
-
-async function withRefreshLock<T>(run: () => Promise<T>): Promise<T> {
-	if (typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function') {
-		return navigator.locks.request(REFRESH_LOCK_NAME, run);
-	}
-	return run();
-}
-
-export async function renewSessionAccessToken(
-	options: {
-		baseUrl?: string;
-		fetcher?: typeof fetch;
-		staleAccessToken?: string | null;
-	} = {}
-): Promise<string | null> {
-	const { baseUrl = getDefaultApiBaseUrl(), fetcher = fetch, staleAccessToken = null } = options;
-	const initialRefresh = getRefreshToken();
-	if (!initialRefresh) return null;
-	const initialRevision = getSessionRevision();
-	const key = JSON.stringify([baseUrl, initialRevision, initialRefresh]);
-	let pending = refreshes.get(key);
-	if (!pending) {
-		pending = withRefreshLock(async () => {
-			const currentRevision = getSessionRevision();
-			const currentRefresh = getRefreshToken();
-			const currentAccess = getAccessToken();
-			if (!currentRefresh || currentRevision !== initialRevision) return null;
-			if (
-				currentRefresh !== initialRefresh ||
-				(staleAccessToken && currentAccess && currentAccess !== staleAccessToken)
-			) {
-				return currentAccess;
-			}
-			const response = await fetcher(`${baseUrl}/auth/token/refresh/`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ refresh: currentRefresh })
-			});
-			const payload = await response.json().catch(() => null);
-			if (!response.ok) {
-				if (response.status === 401) {
-					const latestRevision = getSessionRevision();
-					const latestRefresh = getRefreshToken();
-					if (
-						latestRevision === currentRevision &&
-						latestRefresh &&
-						latestRefresh !== currentRefresh
-					) {
-						return getAccessToken();
-					}
-				}
-				throw normalizeErrors(response.status, payload);
-			}
-			if (
-				!payload ||
-				typeof payload.access !== 'string' ||
-				!payload.access ||
-				(payload.refresh !== undefined && typeof payload.refresh !== 'string')
-			) {
-				throw new ApiRequestError(502, 'Invalid token refresh response.');
-			}
-			return rotateSession(
-				{ access: payload.access, refresh: payload.refresh ?? currentRefresh },
-				currentRevision,
-				currentRefresh
-			)
-				? payload.access
-				: null;
-		}).finally(() => {
-			refreshes.delete(key);
-		});
-		refreshes.set(key, pending);
-	}
-	return pending;
-}
+import { getCsrfToken } from '#lib/auth/session.ts';
 
 export function getDefaultApiBaseUrl(): string {
 	if (PUBLIC_API_BASE_URL) {
@@ -103,7 +19,8 @@ export function getDefaultApiBaseUrl(): string {
 }
 
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
-	accessToken?: string | null;
+	/** Act as this signed-in user, or refuse if someone else is. Without it, act as a guest. */
+	userId?: number | 'any' | null;
 	baseUrl?: string;
 	body?: FormData | object | null;
 	fetcher?: typeof fetch;
@@ -182,27 +99,13 @@ function normalizeErrors(status: number, payload: unknown): ApiRequestError {
 
 export async function requestJson<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
 	const {
-		accessToken,
+		userId,
 		baseUrl = getDefaultApiBaseUrl(),
 		body,
 		fetcher = fetch,
 		headers,
 		...init
 	} = options;
-	const sessionRevision = browser ? getSessionRevision() : null;
-	const sessionRequest = browser && !!accessToken && isSessionAccessToken(accessToken);
-	if (browser && accessToken && !sessionRequest) {
-		throw new ApiRequestError(409, 'Your session changed. Please try again.');
-	}
-	const requestToken = sessionRequest ? getAccessToken() : accessToken;
-	const assertSameSession = () => {
-		if (
-			sessionRequest &&
-			(sessionRevision !== getSessionRevision() || !isSessionAccessToken(accessToken!))
-		) {
-			throw new ApiRequestError(409, 'Your session changed. Please try again.');
-		}
-	};
 	const requestHeaders = new Headers(headers);
 
 	let requestBody: BodyInit | undefined;
@@ -215,53 +118,22 @@ export async function requestJson<T>(path: string, options: ApiRequestOptions = 
 		requestBody = JSON.stringify(body);
 	}
 
-	if (requestToken) requestHeaders.set('authorization', `Bearer ${requestToken}`);
-
-	const send = () =>
-		fetcher(`${baseUrl}${path}`, {
-			...init,
-			body: requestBody,
-			headers: requestHeaders
-		});
-	let response = await send();
-	assertSameSession();
-	if (
-		response.status === 401 &&
-		sessionRequest &&
-		sessionRevision === getSessionRevision() &&
-		accessToken &&
-		isSessionAccessToken(accessToken) &&
-		!init.signal?.aborted
-	) {
-		const current = getAccessToken();
-		const refreshed =
-			current !== requestToken
-				? current
-				: await renewSessionAccessToken({
-						baseUrl,
-						fetcher,
-						staleAccessToken: requestToken
-					}).catch((error) => {
-						assertSameSession();
-						throw error;
-					});
-		assertSameSession();
-		if (
-			refreshed &&
-			sessionRevision === getSessionRevision() &&
-			isSessionAccessToken(accessToken) &&
-			!init.signal?.aborted
-		) {
-			requestHeaders.set('authorization', `Bearer ${refreshed}`);
-			response = await send();
+	if (userId != null) {
+		init.credentials = 'include';
+		requestHeaders.set('x-session-user', String(userId));
+		if (init.method && init.method !== 'GET') {
+			requestHeaders.set('x-csrftoken', getCsrfToken() ?? '');
 		}
 	}
-	assertSameSession();
 
+	const response = await fetcher(`${baseUrl}${path}`, {
+		...init,
+		body: requestBody,
+		headers: requestHeaders
+	});
 	if (response.status === 204) return undefined as T;
 
 	const payload = await response.json().catch(() => null);
-	assertSameSession();
 	if (!response.ok) throw normalizeErrors(response.status, payload);
 	return payload as T;
 }

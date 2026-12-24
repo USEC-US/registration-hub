@@ -4,11 +4,6 @@ export type RegistrationStatus =
 export type PaymentAttemptStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
 export type PaymentState = 'NOT_REQUIRED' | 'UNPAID' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 
-export interface TokenPair {
-	access: string;
-	refresh: string;
-}
-
 export interface CurrentUser {
 	id: number;
 	email: string;
@@ -31,13 +26,6 @@ export interface Institution {
 export type InstitutionChoice =
 	| { institution_id: number; institution_label?: never }
 	| { institution_id?: never; institution_label: string };
-
-export type RegisterAccountPayload = {
-	email: string;
-	password: string;
-	first_name: string;
-	last_name: string;
-} & InstitutionChoice;
 
 export interface PublicTournamentGame {
 	id: number;

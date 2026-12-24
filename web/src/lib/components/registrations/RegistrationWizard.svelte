@@ -9,7 +9,6 @@
 		SubmitterRole,
 		RegistrationMemberInput
 	} from '#lib/api/types.ts';
-	import { getAccessToken } from '#lib/auth/session.ts';
 	import { getTournament } from '#lib/api/tournaments.ts';
 	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import {
@@ -78,7 +77,7 @@
 		submitting = $state(false),
 		warning = $state(false),
 		saved = $state(false);
-	let accessToken = $state<string | null>(null);
+	let userId = $state<number | null>(null);
 	const legacyKey = `usec-payment-intent:${divisionId}`;
 	let legacyToken = $state<string | null>(null);
 	let legacyUnpaid = $state(false);
@@ -297,17 +296,8 @@
 		restore = readDraft(context.storage, divisionId, Date.now());
 		refreshStorage();
 		savingEnabled = !restore;
-		try {
-			accessToken = getAccessToken();
-		} catch {
-			warning = true;
-		}
 		void (async () => {
-			try {
-				if (accessToken) await authState.initialize();
-			} catch {
-				warning = true;
-			}
+			userId = (await authState.initialize())?.id ?? null;
 			if (active) loading = false;
 		})();
 		const hide = () => flush();
@@ -384,25 +374,24 @@
 		await tick();
 		if (active) focusRegion?.focus();
 	}
+	/** Whether the person this page shows is still the one who would be registering. */
+	async function sessionUnchanged(): Promise<boolean> {
+		const shown = userId;
+		userId = (await authState.initialize())?.id ?? null;
+		return userId === shown && authState.status !== 'unavailable';
+	}
 	async function recover(entry: SavedRegistrationAccess) {
 		if (entry.attemptState === 'submitted' || !context || submitting) return;
 		pending = entry;
 		submitting = true;
 		try {
-			try {
-				accessToken = getAccessToken();
-				if (accessToken) await authState.initialize();
-			} catch {
-				warning = true;
-				accessToken = null;
-			}
+			await sessionUnchanged();
 			if (!active) return;
 			const request = recoverRegistrationAttempt({
 				storage: context.storage,
 				entry,
 				allowReplay: !legacyBlocked,
-				currentActorId: authState.currentUser?.id ?? null,
-				accessToken,
+				currentActorId: userId,
 				turnstileToken: turnstileToken || null
 			});
 			turnstileWidget?.reset();
@@ -452,18 +441,17 @@
 		}
 		submitting = true;
 		try {
-			try {
-				accessToken = getAccessToken();
-				if (accessToken) await authState.initialize();
-			} catch {
-				warning = true;
-				accessToken = null;
-			}
+			const unchanged = await sessionUnchanged();
 			if (!active) return;
+			if (!unchanged) {
+				formErrors = [m.error_session_changed()];
+				await tick();
+				if (active) focusRegion?.focus();
+				return;
+			}
 			const request = submitRegistrationAttempt({
 				storage: context.storage,
-				actorId: authState.currentUser?.id ?? null,
-				accessToken,
+				actorId: userId,
 				payload: $state.snapshot(payload),
 				turnstileToken
 			});
@@ -727,21 +715,14 @@
 						</Card.Footer>
 					</Card.Root>
 
-					{#if !accessToken}<Alert.Root role="note" class="rounded-xl p-5">
+					{#if !userId}<Alert.Root role="note" class="rounded-xl p-5">
 							<UserRound aria-hidden="true" /><Alert.Title>
 								{m.registration_account_benefits_title()}
 							</Alert.Title><Alert.Description>
 								{m.registration_account_benefits_description()}
 							</Alert.Description>
-							<div
-								class="col-span-full mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
-							>
+							<div class="col-span-full mt-3 grid">
 								<Button
-									href={`${resolve(localizeInternalHref('/auth/register'))}?redirect=${returnTo}`}
-								>
-									{m.action_create_account()}
-								</Button><Button
-									variant="outline"
 									href={`${resolve(localizeInternalHref('/auth/sign-in'))}?redirect=${returnTo}`}
 								>
 									{m.nav_sign_in()}

@@ -104,6 +104,19 @@ class AuthentikSignInTests(TestCase):
                 CALLBACK_URL, {"code": "code", "state": self.authorize["state"][0]}
             )
 
+    def assert_sent_back(self, response, error, path="/auth/sign-in", **query):
+        """Players return to the website, which explains the code."""
+        location = urlsplit(response["Location"])
+        self.assertEqual(
+            f"{location.scheme}://{location.netloc}", "http://localhost:5173"
+        )
+        self.assertEqual(location.path, path)
+        self.assertEqual(
+            {key: value for key, [value] in parse_qs(location.query).items()},
+            {"error": error, **query},
+        )
+        self.assertNotIn("_auth_user_id", self.client.session)
+
     def assert_refused(self, response, message):
         self.assertRedirects(
             response, reverse("admin:login"), fetch_redirect_response=False
@@ -246,7 +259,7 @@ class AuthentikSignInTests(TestCase):
         with patch.object(
             requests.Session, "request", side_effect=self.authentik.request
         ):
-            start = self.client.post(LOGIN_URL)
+            start = self.client.post(LOGIN_URL, {"next": "/admin/"})
         state = parse_qs(urlsplit(start["Location"]).query)["state"][0]
 
         self.assert_refused(
@@ -255,16 +268,23 @@ class AuthentikSignInTests(TestCase):
         )
 
     def test_a_forged_callback_is_refused(self):
-        self.assert_refused(
+        self.assert_sent_back(
             self.client.get(CALLBACK_URL, {"code": "code", "state": "forged"}),
-            "Could not sign in",
+            "failed",
         )
 
     def test_an_unreachable_authentik_shows_an_error(self):
         with patch.object(
             requests.Session, "request", side_effect=requests.ConnectionError
         ):
-            self.assert_refused(self.client.post(LOGIN_URL), "Could not sign in")
+            self.assert_refused(
+                self.client.post(LOGIN_URL, {"next": "/admin/"}), "Could not sign in"
+            )
+            self.assert_sent_back(
+                self.client.post(LOGIN_URL, {"next": "/account/profile"}),
+                "failed",
+                redirect="/account/profile",
+            )
 
     def test_other_sites_are_not_redirect_targets(self):
         response = self.sign_in(next_url="https://evil.example/")
@@ -399,3 +419,46 @@ class AuthentikSignInTests(TestCase):
         self.client.handler.enforce_csrf_checks = True
         self.assertEqual(self.client.post(reverse("admin:logout")).status_code, 403)
         self.assertTrue(self.signed_in())
+
+    def test_players_are_sent_back_to_the_website_with_the_reason(self):
+        create_account(email="player@example.com")
+
+        self.assert_sent_back(
+            self.sign_in(next_url="http://localhost:5173/en/account/profile?a=1"),
+            "email_taken",
+            path="/en/auth/sign-in",
+            redirect="/en/account/profile?a=1",
+        )
+
+    def test_website_sign_in_returns_to_the_website(self):
+        response = self.sign_in(next_url="http://localhost:5173/account/profile")
+
+        self.assertEqual(response["Location"], "http://localhost:5173/account/profile")
+
+    def test_website_logout_goes_through_authentik(self):
+        self.sign_in()
+        with patch.object(
+            requests.Session, "request", side_effect=self.authentik.request
+        ):
+            response = self.client.post(
+                "/api/auth/session/logout/", {"next": "http://localhost:5173/en"}
+            )
+
+        self.assertFalse(self.signed_in())
+        self.assertTrue(response["Location"].startswith(f"{ISSUER}/end-session/"))
+        state = parse_qs(urlsplit(response["Location"]).query)["state"][0]
+        back = self.client.get(f"{LOGOUT_URL}callback/", {"state": state})
+        self.assertEqual(back["Location"], "http://localhost:5173/en")
+
+    def test_website_logout_without_authentik_stays_on_the_website(self):
+        for next_url, expected in (
+            ("http://localhost:5173/en", "http://localhost:5173/en"),
+            ("https://evil.example/", "http://localhost:5173"),
+        ):
+            with self.subTest(next_url=next_url):
+                self.client.force_login(create_account(email=f"{len(next_url)}@a.vn"))
+                response = self.client.post(
+                    "/api/auth/session/logout/", {"next": next_url}
+                )
+                self.assertEqual(response["Location"], expected)
+                self.assertFalse(self.signed_in())

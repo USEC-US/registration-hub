@@ -20,7 +20,6 @@ type ResumeClient = typeof resumeRegistration;
 export interface RegistrationSubmissionAttemptInput {
 	storage: Storage;
 	actorId: number | null;
-	accessToken: string | null;
 	payload: RegistrationSubmissionPayload;
 	turnstileToken: string;
 	credentialFactory?: () => string;
@@ -31,7 +30,6 @@ export interface RegistrationRecoveryAttemptInput {
 	storage: Storage;
 	entry: PendingSavedRegistrationAccess;
 	currentActorId: number | null;
-	accessToken: string | null;
 	turnstileToken: string | null;
 	// A migrated browser may recover a committed entry before deciding to start unpaid.
 	allowReplay?: boolean;
@@ -102,12 +100,6 @@ export async function submitRegistrationAttempt(
 	if (input.actorId !== null && (!Number.isInteger(input.actorId) || input.actorId <= 0)) {
 		return { status: 'invalid-actor', credential };
 	}
-	if (input.actorId !== null && !input.accessToken) {
-		return { status: 'account-session-required', credential };
-	}
-	if (input.actorId === null && input.accessToken) {
-		return { status: 'actor-required', credential };
-	}
 	const entry: PendingSavedRegistrationAccess = {
 		version: 1,
 		gameId: input.payload.tournament_game,
@@ -121,7 +113,7 @@ export async function submitRegistrationAttempt(
 
 	try {
 		const registration = await (input.submit ?? submitSavedRegistration)(
-			input.accessToken,
+			entry.actorId,
 			entry.submittedPayload,
 			input.turnstileToken,
 			credential
@@ -173,14 +165,11 @@ export async function recoverRegistrationAttempt(
 			credential
 		};
 	}
-	if (entry.actorId !== null && !input.accessToken) {
-		return { status: 'account-session-required', credential };
-	}
 	if (!input.turnstileToken) return { status: 'challenge-required', credential };
 
 	try {
 		const registration = await (input.submit ?? submitSavedRegistration)(
-			input.accessToken,
+			entry.actorId,
 			entry.submittedPayload,
 			input.turnstileToken,
 			credential

@@ -24,18 +24,11 @@
 	let formErrors = $state<string[]>([]);
 
 	onMount(async () => {
-		const accessToken = authState.requireAccessToken();
-		if (!accessToken) {
-			redirecting = true;
-			loading = false;
-			return;
-		}
-
 		const user = await authState.initialize();
 		if (!user) {
 			if (authState.status === 'signed-out') {
 				redirecting = true;
-				authState.requireAccessToken();
+				authState.navigateToSignIn();
 			} else {
 				formErrors = [m.profile_load_failed()];
 			}
@@ -53,11 +46,8 @@
 		event.preventDefault();
 		if (saving) return;
 
-		const session = authState.requireSessionSnapshot();
-		if (!session) {
-			redirecting = true;
-			return;
-		}
+		const userId = authState.currentUser?.id;
+		if (!userId) return;
 
 		saving = true;
 		saved = false;
@@ -66,20 +56,18 @@
 
 		try {
 			const institution = institutionChoice ?? { institution_label: '' };
-			const user = await updateCurrentUser(session.accessToken, {
+			const user = await updateCurrentUser(userId, {
 				first_name: firstName,
 				last_name: lastName,
 				...institution
 			});
-			if (!authState.updateCurrentUser(session, user)) return;
+			authState.updateCurrentUser(user);
 
 			firstName = user.first_name;
 			lastName = user.last_name;
 			institutionChoice = user.institution ? { institution_id: user.institution.id } : undefined;
 			saved = true;
 		} catch (cause) {
-			if (!authState.isSessionSnapshotCurrent(session)) return;
-
 			if (authState.handleAuthenticationError(cause)) {
 				redirecting = true;
 				return;

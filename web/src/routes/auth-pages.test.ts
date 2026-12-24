@@ -1,32 +1,31 @@
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { render } from 'svelte/server';
 import SignInPage from './auth/sign-in/+page.svelte';
-import RegisterPage from './auth/register/+page.svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { load } from './auth/register/+page';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { ssr } from './account/profile/+page';
 
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/en/auth/register') } }));
-
-it('keeps the localStorage-authenticated profile page client-only', () => {
-	expect(ssr).toBe(false);
-});
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/en/auth/sign-in') } }));
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
 
-// Inspect actual server-rendered markup: onMount has not run and no submit handler is attached.
-describe.each([
-	['sign-in', SignInPage],
-	['account registration', RegisterPage]
-] as const)('%s before hydration', (_name, Component) => {
-	it('keeps native credential submissions out of the URL', () => {
-		const { body } = render(Component);
-		expect(body).toMatch(/<input\b[^>]*type="password"/);
-		expect(body.match(/<form\b[^>]*>/)?.[0]).toMatch(/method="post"/);
-	});
-	it('does not enable the credential submit action before its handler is ready', () => {
-		const { body } = render(Component);
-		const submitButton = body.match(/<button\b(?=[^>]*type="submit")[^>]*>/)?.[0];
-		expect(submitButton).toBeDefined();
-		expect(submitButton).toMatch(/\bdisabled(?:[\s=>])/);
-	});
+it('keeps the profile page client-only', () => {
+	expect(ssr).toBe(false);
+});
+
+it('does not enable the sign-in button before its handler is ready', () => {
+	const { body } = render(SignInPage);
+
+	expect(body).toMatch(/<button\b(?=[^>]*data-slot="button")[^>]*\bdisabled(?:[\s=>])/);
+});
+
+it('sends old sign-up links to the sign-in page, keeping the way back', () => {
+	const url = new URL('http://localhost/en/auth/register?redirect=%2Fen%2Ftournaments');
+
+	expect(() => load({ url } as Parameters<typeof load>[0])).toThrow(
+		expect.objectContaining({
+			status: 307,
+			location: '/en/auth/sign-in?redirect=%2Fen%2Ftournaments'
+		})
+	);
 });

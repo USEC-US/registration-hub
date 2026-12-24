@@ -1,14 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	clearRegistrationBrowserData,
-	clearSession,
-	getAccessToken,
-	getRefreshToken,
-	getSessionRevision,
-	isSessionAccessToken,
-	rotateSession,
-	saveSession
-} from './session';
+import { clearRegistrationBrowserData, getCsrfToken } from './session';
 
 vi.mock('$app/env', () => ({ browser: true }));
 
@@ -36,22 +27,15 @@ describe('session storage', () => {
 		vi.stubGlobal('sessionStorage', makeStorage(sessionStore));
 	});
 
-	it('clearSession clears jwt tokens without wiping guest registration data', () => {
-		saveSession({ access: 'access-token', refresh: 'refresh-token' });
-		store.set(`usec-registration-access:v1:${'a'.repeat(64)}`, '{"version":1}');
-		store.set('usec-registration-draft:v1:10', '{"version":1}');
-		sessionStore.set('usec-payment-intent:10', 'intent-token');
+	it.each([
+		['', null],
+		['theme=dark', null],
+		['notcsrftoken=no', null],
+		['theme=dark; csrftoken=abc123; other=1', 'abc123']
+	])('reads the CSRF token from the cookies "%s"', (cookie, expected) => {
+		vi.stubGlobal('document', { cookie });
 
-		expect(getAccessToken()).toBe('access-token');
-		expect(getRefreshToken()).toBe('refresh-token');
-
-		clearSession();
-
-		expect(getAccessToken()).toBeNull();
-		expect(getRefreshToken()).toBeNull();
-		expect(store.has(`usec-registration-access:v1:${'a'.repeat(64)}`)).toBe(true);
-		expect(store.has('usec-registration-draft:v1:10')).toBe(true);
-		expect(sessionStore.has('usec-payment-intent:10')).toBe(true);
+		expect(getCsrfToken()).toBe(expected);
 	});
 
 	it('clearRegistrationBrowserData purges saved registration access, drafts, and payment intents', () => {
@@ -68,22 +52,5 @@ describe('session storage', () => {
 		expect(store.get('unrelated-key')).toBe('keep');
 		expect(sessionStore.has('usec-payment-intent:10')).toBe(false);
 		expect(sessionStore.get('other-session')).toBe('keep');
-	});
-
-	it('caps persisted rotation history length', () => {
-		saveSession({ access: 'token-0', refresh: 'refresh-0' });
-		const revision = getSessionRevision();
-		for (let i = 1; i <= 8; i += 1) {
-			expect(
-				rotateSession(
-					{ access: `token-${i}`, refresh: `refresh-${i}` },
-					revision,
-					`refresh-${i - 1}`
-				)
-			).toBe(true);
-		}
-		expect(isSessionAccessToken('token-8')).toBe(true);
-		expect(isSessionAccessToken('token-7')).toBe(true);
-		expect(isSessionAccessToken('token-0')).toBe(false);
 	});
 });

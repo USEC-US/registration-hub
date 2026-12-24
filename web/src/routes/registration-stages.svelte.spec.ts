@@ -21,12 +21,13 @@ import {
 	resumeRegistration
 } from '#lib/api/registrations.ts';
 import type {
+	CurrentUser,
 	PublicTournament,
 	PublicTournamentGame,
 	RegistrationRead,
 	RegistrationPaymentSession
 } from '#lib/api/types.ts';
-import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import { authState } from '#lib/states/auth-state.svelte.ts';
 import { getTournament } from '#lib/api/tournaments.ts';
 import { replaceInternalLocation } from '#lib/auth/navigation.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
@@ -46,7 +47,7 @@ const turnstileDependencies = vi.hoisted(() => ({ reset: vi.fn() }));
 vi.mock('$app/env/public', () => ({ PUBLIC_TURNSTILE_SITE_KEY: 'site-key' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
 vi.mock('#lib/states/auth-state.svelte.ts', () => ({
-	authState: { initialize: vi.fn().mockResolvedValue(null), currentUser: null }
+	authState: { initialize: vi.fn(), status: 'signed-out' }
 }));
 vi.mock('$app/state', () => ({ page: mockPage }));
 vi.mock('#lib/api/tournaments.ts', () => ({
@@ -70,11 +71,6 @@ vi.mock('#lib/api/registrations.ts', () => ({
 	submitRegistration: vi.fn(),
 	submitSavedRegistration: vi.fn(),
 	resumeRegistration: vi.fn()
-}));
-vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
-	getAccessToken: vi.fn(),
-	clearSession: vi.fn()
 }));
 vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
 vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
@@ -159,12 +155,12 @@ beforeEach(() => {
 	localStorage.clear();
 	vi.mocked(submitSavedRegistration).mockReset().mockResolvedValue(registration);
 	vi.mocked(resumeRegistration).mockReset();
-	vi.mocked(getAccessToken).mockReturnValue(null);
 	overwriteGetLocale(() => 'en');
 	mockPage.url = new URL('https://usec.test/tournaments/usec-summer-2026/games/10/register');
 	mockPage.params = { id: '33' };
 	vi.mocked(goto).mockReset().mockResolvedValue(undefined);
-	vi.mocked(getAccessToken).mockReset().mockReturnValue(null);
+	vi.mocked(authState.initialize).mockReset().mockResolvedValue(null);
+	authState.status = 'signed-out';
 	vi.mocked(listRegistrations).mockReset().mockResolvedValue([registration]);
 	vi.mocked(getRegistration).mockReset().mockResolvedValue(registration);
 	vi.mocked(submitRegistration).mockReset().mockResolvedValue(registration);
@@ -176,7 +172,6 @@ beforeEach(() => {
 		created_at: '2026-07-19T01:00:00Z'
 	});
 	vi.mocked(replaceInternalLocation).mockReset();
-	vi.mocked(clearSession).mockReset();
 	turnstileDependencies.reset.mockReset();
 	turnstileTokens['registration-submit'] = 'registration-submit-token';
 	turnstileTokens['payment-proof-submit'] = 'payment-proof-submit-token';
@@ -406,6 +401,33 @@ it('stops at the first step when the phone number cannot be real', async () => {
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect.element(page.getByLabelText('Gamer tag').first()).toBeVisible();
 });
+it.each([
+	['signed-out', 7, null],
+	['unavailable', 7, null],
+	['signed-in', null, 7],
+	['signed-in', 7, 8]
+] as const)(
+	'does not register someone other than the page shows (%s, from %s to %s)',
+	async (status, before, after) => {
+		const as = (id: number | null) => (id ? ({ id } as CurrentUser) : null);
+		vi.mocked(authState.initialize).mockResolvedValue(as(before));
+		await mountGame();
+		await fillDetails();
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		for (let i = 0; i < 2; i++) {
+			await page.getByLabelText('Gamer tag').nth(i).fill(`player${i}`);
+			await chooseInstitution(i);
+		}
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		vi.mocked(authState.initialize).mockResolvedValue(as(after));
+		authState.status = status;
+
+		await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
+
+		await expect.element(page.getByText(m.error_session_changed())).toBeVisible();
+		expect(submitSavedRegistration).not.toHaveBeenCalled();
+	}
+);
 it('lets browsers fill in the phone number and email', async () => {
 	await mountGame();
 	await expect

@@ -12,10 +12,7 @@ function formError(message: string): string {
 
 describe('server errors on the Vietnamese site', () => {
 	it.each([
-		[
-			'No active account found with the given credentials',
-			'Không thể đăng nhập. Hãy kiểm tra thông tin và thử lại.'
-		],
+		['No active account found with the given credentials', 'Không thể đăng nhập. Hãy thử lại.'],
 		['Registration capacity has been reached.', 'Nội dung này đã đủ số lượng đăng ký.'],
 		['Registration is not open.', 'Hiện không trong thời gian đăng ký.'],
 		[
