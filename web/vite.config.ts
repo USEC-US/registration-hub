@@ -79,17 +79,17 @@ export default defineConfig({
 	},
 	server: {
 		proxy: {
+			// Sign-in and sign-out need `localhost`, not 127.0.0.1: Django builds the redirect
+			// URIs from this host, and Authentik and the session cookie must match them.
 			'/media/payment-proofs': {
 				target: 'http://127.0.0.1:8000',
 				changeOrigin: true
 			},
 			'/admin': {
-				target: 'http://127.0.0.1:8000',
+				target: 'http://localhost:8000',
 				changeOrigin: true,
 				secure: false
 			},
-			// `localhost`, not 127.0.0.1: Django builds the redirect URI from this host, and
-			// Authentik and the session cookie both need it to be `localhost`.
 			'/api/auth/oidc': {
 				target: 'http://localhost:8000',
 				changeOrigin: true

@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.openid_connect",
+    "allauth.usersessions",  # lets Authentik end sessions here
     "unfold.contrib.filters",  # optional, if special filters are needed
     "unfold.contrib.forms",  # optional, if special form elements are needed
     "unfold.contrib.inlines",  # optional, if special inlines are needed
@@ -136,6 +137,8 @@ CORS_ALLOW_CREDENTIALS = True
 
 # Signing in at /admin/login/ directly has no "next" page to return to.
 LOGIN_REDIRECT_URL = "/admin/"
+# Where Authentik returns people after signing out of the admin.
+ACCOUNT_LOGOUT_REDIRECT_URL = "/admin/login/"
 
 # Sign-in with Authentik is off until OIDC_SERVER_URL is set. It is the provider's
 # issuer, such as https://auth.example.com/application/o/registration-hub/

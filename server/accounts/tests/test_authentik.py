@@ -1,9 +1,12 @@
 import json
+import time
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+import jwt
 import requests
 from allauth.socialaccount.models import SocialAccount
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -14,6 +17,16 @@ from accounts.tests.factories import create_account
 ISSUER = "https://auth.example.com/application/o/hub"
 LOGIN_URL = "/api/auth/oidc/authentik/login/"
 CALLBACK_URL = f"{LOGIN_URL}callback/"
+LOGOUT_URL = "/api/auth/oidc/authentik/logout/"
+SIGNING_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def signed(key=SIGNING_KEY, **claims):
+    now = int(time.time())
+    claims = {"iss": ISSUER, "aud": "client", "iat": now, "exp": now + 300, **claims}
+    return jwt.encode(claims, key, algorithm="RS256", headers={"kid": "key-1"})
+
+
 PROVIDERS = {
     "openid_connect": {
         "OAUTH_PKCE_ENABLED": True,
@@ -31,8 +44,9 @@ PROVIDERS = {
 
 
 class FakeAuthentik:
-    def __init__(self, claims):
+    def __init__(self, claims, sid="session-1"):
         self.claims = claims
+        self.sid = sid
         self.token_request = None
 
     def request(self, method, url, **kwargs):
@@ -43,11 +57,21 @@ class FakeAuthentik:
                 "token_endpoint": f"{ISSUER}/token/",
                 "userinfo_endpoint": f"{ISSUER}/userinfo/",
                 "jwks_uri": f"{ISSUER}/jwks/",
+                "end_session_endpoint": f"{ISSUER}/end-session/",
                 "token_endpoint_auth_methods_supported": ["client_secret_post"],
             }
         elif url.endswith("/token/"):
             self.token_request = kwargs["data"]
-            payload = {"access_token": "token", "token_type": "Bearer"}
+            payload = {
+                "access_token": "token",
+                "token_type": "Bearer",
+                "id_token": signed(sub=self.claims["sub"], sid=self.sid),
+            }
+        elif url.endswith("/jwks/"):
+            public_key = jwt.algorithms.RSAAlgorithm.to_jwk(
+                SIGNING_KEY.public_key(), as_dict=True
+            )
+            payload = {"keys": [{**public_key, "kid": "key-1", "alg": "RS256"}]}
         else:
             payload = self.claims
         response = requests.Response()
@@ -59,7 +83,7 @@ class FakeAuthentik:
 
 @override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS)
 class AuthentikSignInTests(TestCase):
-    def sign_in(self, *, query="", next_url="/admin/", **claims):
+    def sign_in(self, *, query="", next_url="/admin/", sid="session-1", **claims):
         """Run the whole browser flow against a fake Authentik."""
         claims = {
             "sub": "subject-1",
@@ -69,7 +93,7 @@ class AuthentikSignInTests(TestCase):
             "groups": [],
             **claims,
         }
-        self.authentik = FakeAuthentik(claims)
+        self.authentik = FakeAuthentik(claims, sid)
         with patch.object(
             requests.Session, "request", side_effect=self.authentik.request
         ):
@@ -263,3 +287,115 @@ class AuthentikSignInTests(TestCase):
     def test_without_configuration_only_password_sign_in_is_offered(self):
         self.assertNotContains(self.client.get("/admin/login/"), "USEC account")
         self.assertEqual(self.client.post(LOGIN_URL).status_code, 404)
+
+    def signed_in(self, client=None):
+        return "_auth_user_id" in (client or self.client).session
+
+    def back_channel(self, *, key=SIGNING_KEY, **claims):
+        """Authentik's server ends a session, without the user's browser."""
+        claims = {
+            "sub": "subject-1",
+            "jti": "logout-1",
+            "events": {"http://schemas.openid.net/event/backchannel-logout": {}},
+            **claims,
+        }
+        with patch.object(
+            requests.Session, "request", side_effect=self.authentik.request
+        ):
+            return Client(enforce_csrf_checks=True).post(
+                f"{LOGOUT_URL}backchannel/", {"logout_token": signed(key, **claims)}
+            )
+
+    def test_authentik_can_end_one_session(self):
+        self.sign_in(sid="session-1")
+        phone, self.client = self.client, Client()
+        self.sign_in(sid="session-2")
+
+        self.assertEqual(self.back_channel(sid="session-1").status_code, 200)
+
+        self.assertFalse(self.signed_in(phone))
+        self.assertTrue(self.signed_in())
+
+    def test_authentik_can_end_all_sessions(self):
+        self.sign_in(sid="session-1")
+        phone, self.client = self.client, Client()
+        self.sign_in(sid="session-2")
+
+        self.assertEqual(self.back_channel().status_code, 200)
+
+        self.assertFalse(self.signed_in(phone))
+        self.assertFalse(self.signed_in())
+
+    def test_a_password_session_survives_authentik_ending_sessions(self):
+        self.sign_in()
+        local = Client()
+        local.force_login(self.user())
+
+        self.back_channel()
+
+        self.assertFalse(self.signed_in())
+        self.assertTrue(self.signed_in(local))
+
+    def test_invalid_logout_tokens_end_nothing(self):
+        self.sign_in()
+        other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        for name, claims in {
+            "wrong key": {"key": other_key},
+            "other app": {"aud": "other"},
+            "expired": {"exp": int(time.time()) - 3600},
+            "not a logout token": {"events": {}},
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.back_channel(**claims).status_code, 400)
+                self.assertTrue(self.signed_in())
+
+    def test_admin_logout_also_signs_out_of_authentik(self):
+        self.sign_in(groups=["USEC Organizers"])
+        with patch.object(
+            requests.Session, "request", side_effect=self.authentik.request
+        ):
+            response = self.client.post(reverse("admin:logout"))
+
+        self.assertFalse(self.signed_in())
+        location = urlsplit(response["Location"])
+        self.assertEqual(
+            f"{location.scheme}://{location.netloc}{location.path}",
+            f"{ISSUER}/end-session/",
+        )
+        query = parse_qs(location.query)
+        self.assertIn("id_token_hint", query)
+        self.assertEqual(
+            query["post_logout_redirect_uri"],
+            [f"http://testserver{LOGOUT_URL}callback/"],
+        )
+        self.assertRedirects(
+            self.client.get(f"{LOGOUT_URL}callback/", {"state": query["state"][0]}),
+            "/admin/login/",
+        )
+
+    def test_admin_logout_works_while_authentik_is_down(self):
+        self.sign_in(groups=["USEC Organizers"])
+        with patch.object(
+            requests.Session, "request", side_effect=requests.ConnectionError
+        ):
+            response = self.client.post(reverse("admin:logout"))
+
+        self.assertLess(response.status_code, 400)
+        self.assertFalse(self.signed_in())
+
+    def test_password_logout_stays_local(self):
+        self.client.force_login(create_account(is_staff=True, is_superuser=True))
+
+        with patch.object(requests.Session, "request") as request:
+            self.client.post(reverse("admin:logout"))
+
+        request.assert_not_called()
+        self.assertFalse(self.signed_in())
+
+    def test_admin_logout_needs_post_and_a_csrf_token(self):
+        self.sign_in(groups=["USEC Organizers"])
+        self.assertEqual(self.client.get(reverse("admin:logout")).status_code, 405)
+
+        self.client.handler.enforce_csrf_checks = True
+        self.assertEqual(self.client.post(reverse("admin:logout")).status_code, 403)
+        self.assertTrue(self.signed_in())

@@ -18,6 +18,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from accounts.views import admin_logout
 from config.media import serve_tournament_media
 from registrations.views import PaymentProofView
 
@@ -28,6 +29,7 @@ urlpatterns = [
         name="payment-proof",
     ),
     path("media/tournaments/<path:path>", serve_tournament_media),
+    path("admin/logout/", admin_logout),
     path("admin/", admin.site.urls),
     path("api/", include("config.api_urls")),
 ]

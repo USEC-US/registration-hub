@@ -64,6 +64,18 @@ OAuth2/OpenID provider for each environment:
 - **Client type:** confidential.
 - **Redirect URI (strict):** `https://YOUR.HOSTNAME/api/auth/oidc/authentik/login/callback/`,
   or `http://localhost:8000/api/auth/oidc/authentik/login/callback/` for development.
+- **Post-logout redirect URI (strict):**
+  `https://YOUR.HOSTNAME/api/auth/oidc/authentik/logout/callback/`. Signing out of the
+  admin continues to Authentik.
+- **Logout URI:** `https://YOUR.HOSTNAME/api/auth/oidc/authentik/logout/backchannel/`, with
+  the logout method **Back-channel**. Ending a session in Authentik then ends it here too.
+  Authentik's server must be able to reach this address, so it does not work with
+  `localhost`.
+- **Invalidation flow:** `default-provider-invalidation-flow`. After signing out here, people
+  see a page where they can also sign out of Authentik. On a shared computer they must do
+  that, or the next person can sign straight back in. `default-invalidation-flow` always
+  signs out of Authentik and its other apps instead.
+- **Signing key:** an RSA key. Without one, back-channel logout is refused.
 - **Scopes:** `openid`, `profile` and `email`. The default `profile` scope sends the
   groups.
 - **Subject mode:** never change it after the first sign-in. Accounts are matched only by
@@ -74,7 +86,9 @@ in `.env`.
 
 Members of the Authentik group `USEC Organizers` become organizers when they sign in, and
 lose that access at the next sign-in after leaving the group. Staff sessions last 12
-hours. To remove access at once, clear **Active** on the user in Django Admin.
+hours. To remove access at once, remove the group and also end the person's sessions in
+Authentik. This does not end sessions started with a password; for those, clear
+**Active** on the user in Django Admin.
 
 The superuser from `createsuperuser` can use both sign-ins. Sign in with its password and
 choose **Connect USEC account** on the admin home page. The password keeps working for

@@ -1,7 +1,10 @@
 import unicodedata
 
+from allauth.account.authentication import get_authentication_records
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.providers.openid_connect.views import login as oidc_login
+from allauth.socialaccount.providers.openid_connect.views import logout as oidc_logout
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
@@ -42,6 +45,19 @@ def authentik_login(request, provider_id):
         # allauth handles this in the callback but not here, where it would be a 500.
         get_adapter().on_authentication_error(request, None, exception=error)
         raise
+
+
+def admin_logout(request):
+    """Continue to Authentik, whose own session could sign the next person in."""
+    if request.method == "POST":
+        for record in get_authentication_records(request, request.user):
+            if record["method"] == "socialaccount":
+                try:
+                    return oidc_logout(request, record["provider"])
+                except RequestException:
+                    # Authentik is down. Still end the session here.
+                    break
+    return admin.site.logout(request)
 
 
 class InstitutionSearchThrottle(_ScopedIpThrottle):
