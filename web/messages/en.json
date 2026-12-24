@@ -294,7 +294,7 @@
 	"stages_review": "Review registration",
 	"stages_continue": "Continue",
 	"stages_back": "Back",
-	"stages_hold": "Submitting starts a payment hold of up to {minutes} minutes, capped at registration close. Free entries need no payment.",
+	"stages_hold": "Submitting starts a payment hold of up to {minutes} minutes, capped at registration close.",
 	"stages_saved": "Progress is saved on this device for seven days. Drafts do not reserve a place.",
 	"stages_clear": "Clear saved progress",
 	"stages_restore": "Continue your saved draft?",

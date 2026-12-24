@@ -294,7 +294,7 @@
 	"stages_review": "Kiểm tra đăng ký",
 	"stages_continue": "Tiếp tục",
 	"stages_back": "Quay lại",
-	"stages_hold": "Gửi đăng ký bắt đầu thời hạn thanh toán tối đa {minutes} phút, không quá thời điểm đóng đăng ký. Nội dung miễn phí không cần thanh toán.",
+	"stages_hold": "Gửi đăng ký bắt đầu thời hạn thanh toán tối đa {minutes} phút, không quá thời điểm đóng đăng ký.",
 	"stages_saved": "Tiến độ được lưu trên thiết bị này trong bảy ngày. Bản nháp không giữ chỗ.",
 	"stages_clear": "Xóa tiến độ đã lưu",
 	"stages_restore": "Tiếp tục bản nháp đã lưu?",
