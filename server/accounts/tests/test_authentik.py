@@ -81,7 +81,11 @@ class FakeAuthentik:
         return response
 
 
-@override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS)
+@override_settings(
+    SOCIALACCOUNT_PROVIDERS=PROVIDERS,
+    WEBSITE_URL="http://localhost:5173",
+    CSRF_TRUSTED_ORIGINS=["http://localhost:5173"],
+)
 class AuthentikSignInTests(TestCase):
     def sign_in(self, *, query="", next_url="/admin/", sid="session-1", **claims):
         """Run the whole browser flow against a fake Authentik."""
