@@ -7,7 +7,7 @@
 	import { listRegistrations } from '#lib/api/registrations.ts';
 	import type { RegistrationRead, RegistrationStatus } from '#lib/api/types.ts';
 	import { replaceInternalLocation } from '#lib/auth/navigation.ts';
-	import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
 	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
 	import { formatMoney } from '#lib/money.ts';
@@ -29,10 +29,9 @@
 		return `${resolve(localizeInternalHref('/auth/sign-in'))}?redirect=${encodeURIComponent(currentHref)}`;
 	}
 
-	function navigateToSignIn(clearTokens: boolean): void {
+	function navigateToSignIn(): void {
 		if (redirecting) return;
 		redirecting = true;
-		if (clearTokens) clearSession();
 		replaceInternalLocation(signInHref());
 	}
 
@@ -79,18 +78,19 @@
 	}
 
 	onMount(async () => {
-		const accessToken = getAccessToken();
-		if (!accessToken) {
+		const user = await authState.initialize();
+		if (!user) {
 			loading = false;
-			navigateToSignIn(false);
+			if (authState.status === 'signed-out') navigateToSignIn();
+			else formErrors = [m.registrations_load_failed()];
 			return;
 		}
 
 		try {
-			registrations = await listRegistrations(accessToken);
+			registrations = await listRegistrations(user.id);
 		} catch (cause) {
 			if (isAuthenticationError(cause)) {
-				navigateToSignIn(true);
+				navigateToSignIn();
 				return;
 			}
 			({ formErrors } = formErrorsFrom(cause, m.registrations_load_failed()));

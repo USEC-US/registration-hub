@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { ApiRequestError } from '#lib/api/client.ts';
 	import { submitPaymentAttempt } from '#lib/api/registrations.ts';
-	import { getAccessToken } from '#lib/auth/session.ts';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
 	import TurnstileWidget from '#lib/components/forms/TurnstileWidget.svelte';
 	import PaymentProofField from './PaymentProofField.svelte';
@@ -16,7 +15,7 @@
 
 	interface Props {
 		registrationId: number;
-		accessToken: string;
+		userId: number;
 		initialAmount: string;
 		initialCurrency: string;
 		onSuccess: () => void | Promise<void>;
@@ -25,7 +24,7 @@
 
 	let {
 		registrationId,
-		accessToken,
+		userId,
 		initialAmount,
 		initialCurrency,
 		onSuccess,
@@ -74,12 +73,7 @@
 		formErrors = [];
 
 		try {
-			const request = submitPaymentAttempt(
-				getAccessToken() ?? accessToken,
-				registrationId,
-				formData,
-				turnstileToken
-			);
+			const request = submitPaymentAttempt(userId, registrationId, formData, turnstileToken);
 			turnstileWidget?.reset();
 			await request;
 			await onSuccess();
@@ -126,7 +120,7 @@
 				<TransferContentField
 					bind:ready={instructionsReady}
 					{registrationId}
-					{accessToken}
+					{userId}
 					{amount}
 					{currency}
 				/>

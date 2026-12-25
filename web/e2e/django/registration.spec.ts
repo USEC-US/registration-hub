@@ -111,19 +111,53 @@ function adminField(page: Page, label: string) {
 		.first();
 }
 
-test('credential forms use POST and stay disabled before hydration', async ({ browser }) => {
+test('the sign-in button stays disabled before hydration', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	try {
 		const page = await context.newPage();
-		for (const route of ['sign-in', 'register']) {
-			await page.goto(`http://127.0.0.1:4175/en/auth/${route}`);
-			const form = page.locator('main form');
-			await expect(form).toHaveAttribute('method', /^post$/i);
-			await expect(form.locator('button[type="submit"]')).toBeDisabled();
-		}
+		await page.goto('http://127.0.0.1:4175/en/auth/sign-in');
+		await expect(page.getByRole('button', { name: 'Sign in with USEC account' })).toBeDisabled();
 	} finally {
 		await context.close();
 	}
+});
+
+async function signIn(page: Page, email: string) {
+	// Stands in for Authentik. The page shares its cookies with this request.
+	const response = await page.request.get(`${api}/e2e/sign-in/?email=${encodeURIComponent(email)}`);
+	expect(response.ok()).toBeTruthy();
+}
+
+test('a guest form does not silently register an organizer who signs in to the admin', async ({
+	page,
+	request
+}) => {
+	await page.goto(await registrationUrl(request, 'solo-free'));
+	await fillContacts(page);
+	await fillRoster(page, ['StillGuest#ONE']);
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await organizerLogin(await page.context().newPage());
+	let submissions = 0;
+	page.on('request', (sent) => {
+		if (sent.url().endsWith('/api/registrations/submit/')) submissions++;
+	});
+	await page.getByRole('button', { name: 'Submit registration', exact: true }).click();
+	await expect(page.getByText('Your session changed. Try again.')).toBeVisible();
+	expect(submissions).toBe(0);
+});
+
+test('signing out ends the session and clears saved registrations', async ({ page }) => {
+	await signIn(page, 'journey-player@example.test');
+	await page.goto('/en/account/registrations');
+	await page.evaluate(() => localStorage.setItem('usec-registration-draft:v1:1', '{}'));
+	await page.getByRole('link', { name: 'Log out', exact: true }).click();
+	await expect(page).toHaveURL('/en');
+	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+	expect(await page.evaluate(() => localStorage.length)).toBe(0);
+	const me = await page.request.get(`${api}/api/account/me/`, {
+		headers: { 'X-Session-User': 'any' }
+	});
+	expect(me.status()).toBe(401);
 });
 
 test('guest captain submits a team with catalogue snapshots and private contacts', async ({
@@ -281,11 +315,8 @@ test('signed-in participant submits then accesses payment from the account page'
 	request
 }) => {
 	const path = await registrationUrl(request, 'solo-paid');
-	await page.goto(`/en/auth/sign-in?redirect=${encodeURIComponent(path)}`);
-	await page.getByLabel('Email', { exact: true }).fill('journey-player@example.test');
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(page).toHaveURL(path);
+	await signIn(page, 'journey-player@example.test');
+	await page.goto(path);
 	await fillContacts(page);
 	await fillRoster(page, ['SignedPlayer#ONE']);
 	const receipt = await submit(page);

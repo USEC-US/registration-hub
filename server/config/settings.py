@@ -132,8 +132,11 @@ CSRF_TRUSTED_ORIGINS = list(
     )
 )
 
-CORS_ALLOW_HEADERS = (*default_headers, "x-registration-access")
+CORS_ALLOW_HEADERS = (*default_headers, "x-registration-access", "x-session-user")
 CORS_ALLOW_CREDENTIALS = True
+
+# Where the website is, for links back to it.
+WEBSITE_URL = os.getenv("REDIRECT_ROOT", "http://localhost:5173").rstrip("/")
 
 # Signing in at /admin/login/ directly has no "next" page to return to.
 LOGIN_REDIRECT_URL = "/admin/"
@@ -192,6 +195,7 @@ REST_FRAMEWORK = {
         # unless there's a better method/way.
         # It will be operated under a different subdomain anyway.
         "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "accounts.authentication.WebsiteSessionAuthentication",
     ],
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
@@ -310,7 +314,7 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 UNFOLD = {
     "SITE_TITLE": "HCMUSEC Tournament Registration",
-    "SITE_URL": os.getenv("REDIRECT_ROOT", "http://localhost:5173"),
+    "SITE_URL": WEBSITE_URL,
     "SITE_HEADER": "HCMUSEC",
     "SITE_SUBHEADER": "Tournament registration",
     "SITE_FOOTER": "Management Admin",

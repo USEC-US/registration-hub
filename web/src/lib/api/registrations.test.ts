@@ -87,11 +87,11 @@ describe('registrations api', () => {
 	it('sends a turnstile token during registration submission', async () => {
 		vi.mocked(requestJson).mockResolvedValue(registration);
 
-		await submitRegistration('access-token', payload, 'turnstile-token');
+		await submitRegistration(7, payload, 'turnstile-token');
 
 		expect(requestJson).toHaveBeenCalledWith('/registrations/submit/', {
 			method: 'POST',
-			accessToken: 'access-token',
+			userId: 7,
 			body: { ...payload, turnstile_token: 'turnstile-token' }
 		});
 	});
@@ -109,7 +109,7 @@ describe('registrations api', () => {
 		const proof = new File(['image'], 'proof.png', { type: 'image/png' });
 		await submitRegistration(null, payload, 'challenge', proof, 'transfer');
 		const [, options] = vi.mocked(requestJson).mock.calls[0];
-		expect(options?.accessToken).toBeNull();
+		expect(options?.userId).toBeNull();
 		const body = options?.body as FormData;
 		expect(body).toBeInstanceOf(FormData);
 		expect(JSON.parse(String(body.get('payload')))).toEqual({
@@ -125,12 +125,12 @@ describe('registrations api', () => {
 		formData.set('reference', 'bank-transfer-12');
 		vi.mocked(requestJson).mockResolvedValue({} as RegistrationRead['payment_attempts'][number]);
 
-		await submitPaymentAttempt('access-token', 34, formData, 'turnstile-token');
+		await submitPaymentAttempt(7, 34, formData, 'turnstile-token');
 
 		expect(formData.get('turnstile_token')).toBe('turnstile-token');
 		expect(requestJson).toHaveBeenCalledWith('/registrations/34/payment-attempts/', {
 			method: 'POST',
-			accessToken: 'access-token',
+			userId: 7,
 			body: formData
 		});
 	});
@@ -138,7 +138,7 @@ describe('registrations api', () => {
 	it('requires Turnstile tokens for protected registration requests', () => {
 		expectTypeOf(submitRegistration).parameters.toEqualTypeOf<
 			[
-				accessToken: string | null,
+				userId: number | null,
 				payload: RegistrationSubmissionPayload,
 				turnstileToken: string,
 				proofFile?: File,
@@ -146,17 +146,17 @@ describe('registrations api', () => {
 			]
 		>();
 		expectTypeOf(submitPaymentAttempt).parameters.toEqualTypeOf<
-			[accessToken: string, registrationId: number, formData: FormData, turnstileToken: string]
+			[userId: number, registrationId: number, formData: FormData, turnstileToken: string]
 		>();
 		expect(submitRegistration).toBeTypeOf('function');
 	});
 
 	it('submits the staged payload with its dedicated access credential', async () => {
 		vi.mocked(requestJson).mockResolvedValue(registration);
-		await submitSavedRegistration('account-token', payload, 'fresh-challenge', 'a'.repeat(64));
+		await submitSavedRegistration(7, payload, 'fresh-challenge', 'a'.repeat(64));
 		expect(requestJson).toHaveBeenCalledWith('/registrations/submit/', {
 			method: 'POST',
-			accessToken: 'account-token',
+			userId: 7,
 			headers: { 'X-Registration-Access': 'a'.repeat(64) },
 			body: { ...payload, turnstile_token: 'fresh-challenge' }
 		});
@@ -170,17 +170,17 @@ describe('registrations api', () => {
 			headers: { 'X-Registration-Access': 'b'.repeat(64) },
 			body: {}
 		});
-		await getPaymentSession(73, { accessToken: 'account-token' });
+		await getPaymentSession(73, { userId: 7 });
 		expect(requestJson).toHaveBeenNthCalledWith(2, '/registrations/73/payment-session/', {
 			method: 'POST',
-			accessToken: 'account-token',
+			userId: 7,
 			headers: undefined,
 			body: {}
 		});
 		await getPaymentSession(73, { credential: 'c'.repeat(64) });
 		expect(requestJson).toHaveBeenNthCalledWith(3, '/registrations/73/payment-session/', {
 			method: 'POST',
-			accessToken: undefined,
+			userId: undefined,
 			headers: { 'X-Registration-Access': 'c'.repeat(64) },
 			body: {}
 		});
@@ -193,7 +193,7 @@ describe('registrations api', () => {
 		await uploadPaymentProof(73, formData, { credential: 'd'.repeat(64) });
 		expect(requestJson).toHaveBeenCalledWith('/registrations/73/payment-proof/', {
 			method: 'POST',
-			accessToken: undefined,
+			userId: undefined,
 			headers: { 'X-Registration-Access': 'd'.repeat(64) },
 			body: formData
 		});

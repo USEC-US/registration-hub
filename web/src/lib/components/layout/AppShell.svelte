@@ -175,12 +175,6 @@
 						>
 							{m.nav_sign_in()}
 						</a>
-						<a
-							class="flex items-center border-(--line) px-4 py-2 text-sm font-medium"
-							href={resolve(localizeInternalHref('/auth/register'))}
-						>
-							{m.nav_register()}
-						</a>
 					{:else}
 						<span class="block min-h-11 w-44" aria-hidden="true"></span>
 					{/if}

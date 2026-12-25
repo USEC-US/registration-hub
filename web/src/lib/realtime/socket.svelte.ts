@@ -1,4 +1,4 @@
-import { ApiRequestError, getDefaultApiBaseUrl, renewSessionAccessToken } from '#lib/api/client.ts';
+import { getDefaultApiBaseUrl } from '#lib/api/client.ts';
 import type { RegistrationAccessOptions } from '#lib/api/registrations.ts';
 
 export type RealtimeAuth = RegistrationAccessOptions;
@@ -12,7 +12,6 @@ type Subscription = {
 	onEvent: (event: RealtimeEvent) => void;
 	auth?: () => RealtimeAuth | null;
 	awaitingReply: boolean;
-	renewTimer?: ReturnType<typeof setTimeout>;
 };
 
 const MIN_BACKOFF_MS = 1000;
@@ -44,46 +43,10 @@ function sendSubscribe(subscription: Subscription) {
 		JSON.stringify({
 			type: 'subscribe',
 			topic: subscription.topic,
-			...(credentials?.accessToken && { access_token: credentials.accessToken }),
+			// Without a credential, the server uses the session cookie.
 			...(credentials?.credential && { registration_access: credentials.credential })
 		})
 	);
-}
-
-function clearRenewTimer(subscription: Subscription) {
-	if (subscription.renewTimer !== undefined) {
-		clearTimeout(subscription.renewTimer);
-		subscription.renewTimer = undefined;
-	}
-}
-
-function renewAndResubscribe(subscription: Subscription, attempt = 0) {
-	clearRenewTimer(subscription);
-	if (!subscription.auth || !subscriptions.has(subscription)) return;
-	const previous = subscription.auth();
-	if (!previous?.accessToken) return;
-	void renewSessionAccessToken({ staleAccessToken: previous.accessToken })
-		.then((fresh) => {
-			if (!fresh || !subscriptions.has(subscription)) return;
-			if (socket?.readyState === WebSocket.OPEN) sendSubscribe(subscription);
-		})
-		.catch((error: unknown) => {
-			if (!subscriptions.has(subscription)) return;
-			emit([subscription], { type: 'resync' });
-			if (error instanceof ApiRequestError && error.status === 401) return;
-			const delay = Math.min(MIN_BACKOFF_MS * 2 ** attempt, MAX_BACKOFF_MS);
-			subscription.renewTimer = setTimeout(() => {
-				subscription.renewTimer = undefined;
-				if (socket?.readyState === WebSocket.OPEN) renewAndResubscribe(subscription, attempt + 1);
-			}, delay);
-		});
-}
-
-function handleExpired(matching: Subscription[]) {
-	emit(matching, { type: 'status', live: false });
-	for (const subscription of matching) {
-		renewAndResubscribe(subscription);
-	}
 }
 
 function handleMessage(data: unknown) {
@@ -105,7 +68,10 @@ function handleMessage(data: unknown) {
 			...(typeof revision === 'number' && { revision })
 		});
 	} else if (type === 'expired' && typeof topic === 'string') {
-		handleExpired(matching);
+		// Usually the session ended, and refetching shows the page's own sign-in error.
+		emit(matching, { type: 'status', live: false });
+		emit(matching, { type: 'resync' });
+		matching.forEach(sendSubscribe);
 	} else if (type === 'subscribed' || type === 'denied') {
 		const waiting = matching.filter((subscription) => subscription.awaitingReply);
 		for (const subscription of waiting) subscription.awaitingReply = false;
@@ -120,10 +86,7 @@ function handleMessage(data: unknown) {
 }
 
 function connectionLost() {
-	for (const subscription of subscriptions) {
-		subscription.awaitingReply = false;
-		clearRenewTimer(subscription);
-	}
+	for (const subscription of subscriptions) subscription.awaitingReply = false;
 	emit(subscriptions, { type: 'status', live: false });
 	if (subscriptions.size === 0) return;
 	const delay = Math.min(MIN_BACKOFF_MS * 2 ** failures, MAX_BACKOFF_MS);
@@ -162,7 +125,6 @@ export function subscribe(
 	else if (socket?.readyState === WebSocket.OPEN) sendSubscribe(subscription);
 
 	return () => {
-		clearRenewTimer(subscription);
 		if (!subscriptions.delete(subscription)) return;
 		const topicStillWatched = [...subscriptions].some((other) => other.topic === topic);
 		if (subscriptions.size === 0) {

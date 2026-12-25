@@ -8,8 +8,8 @@ from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
+from django.test import Client
 from django.utils import timezone
-from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.tests.factories import create_account
 from config.asgi import application
@@ -101,6 +101,14 @@ async def connect(*, headers=None):
     return communicator
 
 
+@database_sync_to_async
+def session_headers(user):
+    client = Client()
+    client.force_login(user)
+    cookie = f"sessionid={client.session.session_key}".encode()
+    return [(b"origin", b"http://localhost"), (b"cookie", cookie)], client
+
+
 async def subscribe(communicator, topic, **credentials):
     await communicator.send_json_to(
         {"type": "subscribe", "topic": topic, **credentials}
@@ -172,16 +180,12 @@ def test_resync_reaches_every_socket():
     run(body)
 
 
-def test_private_subscribe_with_submitter_jwt(world):
+def test_private_subscribe_with_submitter_session(world):
     async def body():
         topic = f"registration:{world['registration'].pk}"
-        token = await database_sync_to_async(
-            lambda: str(AccessToken.for_user(world["owner"]))
-        )()
-        communicator = await connect()
-        assert (await subscribe(communicator, topic, access_token=token))[
-            "type"
-        ] == "subscribed"
+        headers, _ = await session_headers(world["owner"])
+        communicator = await connect(headers=headers)
+        assert (await subscribe(communicator, topic))["type"] == "subscribed"
         await communicator.disconnect()
 
     run(body)
@@ -201,20 +205,21 @@ def test_private_subscribe_with_guest_credential(world):
 def test_private_denials_are_indistinguishable(world):
     async def body():
         registration_id = world["registration"].pk
-        other_token = await database_sync_to_async(
-            lambda: str(AccessToken.for_user(world["other"]))
-        )()
+        owner, _ = await session_headers(world["owner"])
+        other, _ = await session_headers(world["other"])
         cases = [
-            (registration_id, {"access_token": other_token}),
-            (registration_id, {"access_token": "not-a-jwt"}),
-            (registration_id, {"registration_access": "cd" * 32}),
-            (registration_id, {"registration_access": "wrong"}),
-            (registration_id, {}),
-            (registration_id + 1000, {"registration_access": CREDENTIAL}),
+            (registration_id, other, {}),
+            (registration_id, None, {"registration_access": "cd" * 32}),
+            (registration_id, None, {"registration_access": "wrong"}),
+            # A wrong credential must not fall back to the session.
+            (registration_id, owner, {"registration_access": "wrong"}),
+            (registration_id, None, {}),
+            (registration_id + 1000, owner, {}),
+            (registration_id + 1000, None, {"registration_access": CREDENTIAL}),
         ]
-        for rid, credentials in cases:
+        for rid, headers, credentials in cases:
             topic = f"registration:{rid}"
-            communicator = await connect()
+            communicator = await connect(headers=headers)
             assert await subscribe(communicator, topic, **credentials) == {
                 "type": "denied",
                 "topic": topic,
@@ -352,18 +357,13 @@ def test_repeated_private_denials_close_4429(world):
     run(body)
 
 
-def test_expired_jwt_notifies_client_and_stops_private_changes(world):
+def test_ended_session_notifies_client_and_stops_private_changes(world):
     async def body():
         topic = f"registration:{world['registration'].pk}"
-        token = await database_sync_to_async(
-            lambda: AccessToken.for_user(world["owner"])
-        )()
-        token.set_exp(lifetime=timedelta(seconds=1))
-        communicator = await connect()
-        assert (await subscribe(communicator, topic, access_token=str(token)))[
-            "type"
-        ] == "subscribed"
-        await asyncio.sleep(1.2)
+        headers, client = await session_headers(world["owner"])
+        communicator = await connect(headers=headers)
+        assert (await subscribe(communicator, topic))["type"] == "subscribed"
+        await database_sync_to_async(client.logout)()
         await get_channel_layer().group_send(
             group_name(topic),
             {"type": "realtime.changed", "topic": topic},

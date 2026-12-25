@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ApiRequestError } from '#lib/api/client.ts';
-	import { getAccessToken } from '#lib/auth/session.ts';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import { getPaymentSession, type RegistrationAccessOptions } from '#lib/api/registrations.ts';
 	import type { RegistrationPaymentSession } from '#lib/api/types.ts';
 	import {
@@ -42,8 +42,10 @@
 		const context = getRegistrationStorage();
 		const saved = findSubmittedAccess(context.storage, registrationId);
 		try {
-			const token = saved ? null : getAccessToken();
-			authority = saved ? { credential: saved.credential } : token ? { accessToken: token } : null;
+			const user = saved ? null : await authState.initialize();
+			if (!active || generation !== loadGeneration) return;
+			authority = saved ? { credential: saved.credential } : user ? { userId: user.id } : null;
+			temporaryFailure = !authority && authState.status === 'unavailable';
 			if (authority) {
 				const next = await getPaymentSession(registrationId, authority);
 				if (active && generation === loadGeneration) session = next;
@@ -88,7 +90,7 @@
 			>
 				{m.registration_back_to_tournament()}
 			</a>
-			{#if authority?.accessToken}
+			{#if authority?.userId}
 				<a
 					class="py-1 underline underline-offset-4 hover:text-foreground"
 					href={resolve(localizeInternalHref('/account/registrations'))}

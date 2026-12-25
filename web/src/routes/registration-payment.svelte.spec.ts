@@ -12,8 +12,13 @@ import {
 	getPaymentSession,
 	uploadPaymentProof
 } from '#lib/api/registrations.ts';
-import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '#lib/api/types.ts';
-import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import type {
+	CurrentUser,
+	PublicTournament,
+	PublicTournamentGame,
+	RegistrationRead
+} from '#lib/api/types.ts';
+import { authState } from '#lib/states/auth-state.svelte.ts';
 import { replaceInternalLocation } from '#lib/auth/navigation.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { subscribe, type RealtimeEvent } from '#lib/realtime/socket.svelte.ts';
@@ -29,7 +34,7 @@ const turnstileDependencies = vi.hoisted(() => ({ reset: vi.fn() }));
 vi.mock('$app/env/public', () => ({ PUBLIC_TURNSTILE_SITE_KEY: 'site-key' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn() }));
 vi.mock('#lib/states/auth-state.svelte.ts', () => ({
-	authState: { initialize: vi.fn().mockResolvedValue(null), currentUser: null }
+	authState: { initialize: vi.fn(), status: 'signed-out' }
 }));
 vi.mock('$app/state', async () => ({
 	page: (await import('#lib/test/registration-route-state.svelte.ts')).registrationRoutePage
@@ -59,11 +64,6 @@ vi.mock('#lib/api/registrations.ts', () => ({
 vi.mock('#lib/realtime/socket.svelte.ts', () => ({
 	subscribe: vi.fn(() => vi.fn()),
 	createRefetcher: (run: () => Promise<void>) => () => void run()
-}));
-vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
-	getAccessToken: vi.fn(),
-	clearSession: vi.fn()
 }));
 vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
 vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
@@ -146,12 +146,12 @@ beforeEach(() => {
 	sessionStorage.clear();
 	localStorage.clear();
 	vi.mocked(submitSavedRegistration).mockReset().mockResolvedValue(registration);
-	vi.mocked(getAccessToken).mockReturnValue(null);
 	overwriteGetLocale(() => 'en');
 	mockPage.url = new URL('https://usec.test/tournaments/usec-summer-2026/games/10/register');
 	mockPage.params = { id: '33' };
 	vi.mocked(goto).mockReset().mockResolvedValue(undefined);
-	vi.mocked(getAccessToken).mockReset().mockReturnValue(null);
+	vi.mocked(authState.initialize).mockReset().mockResolvedValue(null);
+	authState.status = 'signed-out';
 	vi.mocked(listRegistrations).mockReset().mockResolvedValue([registration]);
 	vi.mocked(getRegistration).mockReset().mockResolvedValue(registration);
 	vi.mocked(submitRegistration).mockReset().mockResolvedValue(registration);
@@ -163,7 +163,6 @@ beforeEach(() => {
 		created_at: '2026-07-19T01:00:00Z'
 	});
 	vi.mocked(replaceInternalLocation).mockReset();
-	vi.mocked(clearSession).mockReset();
 	turnstileDependencies.reset.mockReset();
 	turnstileTokens['registration-submit'] = 'registration-submit-token';
 	turnstileTokens['payment-proof-submit'] = 'payment-proof-submit-token';
@@ -395,7 +394,7 @@ it('loads the private payment page with saved access and never falls through a w
 			attemptState: 'submitted'
 		})
 	);
-	vi.mocked(getAccessToken).mockReturnValue('owner-token');
+	vi.mocked(authState.initialize).mockResolvedValue({ id: 7 } as CurrentUser);
 	vi.mocked(getPaymentSession).mockRejectedValue(new ApiRequestError(404, 'Not found'));
 	await render(PaymentPage);
 	await expect.element(page.getByText(/No saved access is available/)).toBeVisible();
@@ -474,7 +473,7 @@ it('shows a readable fee and copies plain digits for the bank app', async () => 
 	write.mockRestore();
 });
 it('links an account payment page to its tournament and registrations', async () => {
-	vi.mocked(getAccessToken).mockReturnValue('token');
+	vi.mocked(authState.initialize).mockResolvedValue({ id: 7 } as CurrentUser);
 	vi.mocked(getPaymentSession).mockReset().mockResolvedValue(privateSession);
 	mockPage.url = new URL('https://usec.test/registrations/33/payment');
 	await render(PaymentPage);

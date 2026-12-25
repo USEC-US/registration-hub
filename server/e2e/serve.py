@@ -14,6 +14,7 @@ from e2e.fixtures import write_private_fixture
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 os.environ["DEBUG"] = "true"
 os.environ["TURNSTILE_SECRET_KEY"] = ""
+os.environ["OIDC_SERVER_URL"] = ""
 os.environ["DJANGO_ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"
 os.environ["CORS_ALLOWED_ORIGINS"] = "http://127.0.0.1:4175"
 os.environ["CSRF_ALLOWED_ORIGINS"] = "http://127.0.0.1:4175"
@@ -522,6 +523,22 @@ def seed():
             return fixture_path
 
 
+def add_sign_in_route():
+    """Stand in for Authentik, which these tests cannot reach."""
+    from django.contrib.auth import get_user_model, login
+    from django.http import HttpResponse
+    from django.urls import path
+
+    from config import urls
+
+    def sign_in(request):
+        user = get_user_model().objects.get(email=request.GET["email"])
+        login(request, user)
+        return HttpResponse(status=204)
+
+    urls.urlpatterns.append(path("e2e/sign-in/", sign_in))
+
+
 def main():
     import django
 
@@ -550,6 +567,7 @@ def main():
             connection.creation.create_test_db(verbosity=0, autoclobber=False)
             created = True
             fixture_path = seed()
+            add_sign_in_route()
             print(f"Browser fixture database ready: {database_name}", flush=True)
             uvicorn.run(
                 "config.asgi:application",

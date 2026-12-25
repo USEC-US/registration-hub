@@ -284,7 +284,7 @@ describe('PaymentAttemptForm', () => {
 		const onSuccess = vi.fn();
 		const { container } = await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess
@@ -303,7 +303,7 @@ describe('PaymentAttemptForm', () => {
 		await vi.waitFor(() => expect(submitPaymentAttempt).toHaveBeenCalledOnce());
 		const [token, registrationId, formData, turnstileToken] =
 			vi.mocked(submitPaymentAttempt).mock.calls[0];
-		expect(token).toBe('access-token');
+		expect(token).toBe(7);
 		expect(registrationId).toBe(12);
 		expect(formData.get('amount')).toBe('50000.00');
 		expect(formData.get('currency')).toBe('VND');
@@ -329,7 +329,7 @@ describe('PaymentAttemptForm', () => {
 		);
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -353,7 +353,7 @@ describe('PaymentAttemptForm', () => {
 	it('rejects a reference without an image', async () => {
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -372,7 +372,7 @@ describe('PaymentAttemptForm', () => {
 	])('rejects unsupported or oversized files before submission', async (file) => {
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -386,7 +386,7 @@ describe('PaymentAttemptForm', () => {
 	it('requires a proof image', async () => {
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -402,7 +402,7 @@ describe('PaymentAttemptForm', () => {
 		turnstileTokens['payment-proof-submit'] = '';
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -422,7 +422,7 @@ describe('PaymentAttemptForm', () => {
 		vi.mocked(submitPaymentAttempt).mockRejectedValue(new Error('Request failed.'));
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -448,7 +448,7 @@ describe('PaymentAttemptForm', () => {
 		);
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn()
@@ -470,7 +470,7 @@ describe('PaymentAttemptForm', () => {
 		const onAuthenticationError = vi.fn();
 		await render(PaymentAttemptForm, {
 			registrationId: 12,
-			accessToken: 'access-token',
+			userId: 7,
 			initialAmount: '50000.00',
 			initialCurrency: 'VND',
 			onSuccess: vi.fn(),

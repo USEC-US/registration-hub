@@ -10,8 +10,13 @@ import {
 	submitPaymentAttempt,
 	submitRegistration
 } from '#lib/api/registrations.ts';
-import type { PublicTournament, PublicTournamentGame, RegistrationRead } from '#lib/api/types.ts';
-import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+import type {
+	CurrentUser,
+	PublicTournament,
+	PublicTournamentGame,
+	RegistrationRead
+} from '#lib/api/types.ts';
+import { authState } from '#lib/states/auth-state.svelte.ts';
 import { replaceInternalLocation } from '#lib/auth/navigation.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { subscribe, type RealtimeEvent } from '#lib/realtime/socket.svelte.ts';
@@ -54,15 +59,13 @@ vi.mock('#lib/realtime/socket.svelte.ts', () => ({
 	subscribe: vi.fn(() => vi.fn()),
 	createRefetcher: (run: () => Promise<void>) => () => void run()
 }));
-vi.mock('#lib/auth/session.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/auth/session.ts')>()),
-	getAccessToken: vi.fn(),
-	clearSession: vi.fn()
+vi.mock('#lib/states/auth-state.svelte.ts', () => ({
+	authState: { initialize: vi.fn(), status: 'signed-in' }
 }));
 vi.mock('#lib/api/institutions.ts', () => ({ searchInstitutions: vi.fn().mockResolvedValue([]) }));
 vi.mock('#lib/auth/navigation.ts', () => ({ replaceInternalLocation: vi.fn() }));
 
-const accessToken = 'access-token';
+const user = { id: 7 } as CurrentUser;
 const game: PublicTournamentGame = {
 	id: 10,
 	game_name: 'Valorant',
@@ -143,7 +146,8 @@ beforeEach(() => {
 	mockPage.url = new URL('https://usec.test/tournaments/usec-summer-2026/games/10/register');
 	mockPage.params = { id: '33' };
 	vi.mocked(goto).mockReset().mockResolvedValue(undefined);
-	vi.mocked(getAccessToken).mockReset().mockReturnValue(accessToken);
+	vi.mocked(authState.initialize).mockReset().mockResolvedValue(user);
+	authState.status = 'signed-in';
 	vi.mocked(listRegistrations).mockReset().mockResolvedValue([registration]);
 	vi.mocked(getRegistration).mockReset().mockResolvedValue(registration);
 	vi.mocked(submitRegistration).mockReset().mockResolvedValue(registration);
@@ -155,7 +159,6 @@ beforeEach(() => {
 		created_at: '2026-07-19T01:00:00Z'
 	});
 	vi.mocked(replaceInternalLocation).mockReset();
-	vi.mocked(clearSession).mockReset();
 	turnstileDependencies.reset.mockReset();
 	turnstileTokens['registration-submit'] = 'registration-submit-token';
 	turnstileTokens['payment-proof-submit'] = 'payment-proof-submit-token';
@@ -255,7 +258,7 @@ describe('account registration pages', () => {
 
 		await vi.waitFor(() => expect(getRegistration).toHaveBeenCalledTimes(2));
 		expect(submitPaymentAttempt).toHaveBeenCalledWith(
-			accessToken,
+			user.id,
 			registration.id,
 			expect.any(FormData),
 			'payment-proof-submit-token'
@@ -263,7 +266,7 @@ describe('account registration pages', () => {
 		expect(appPage.params.id).toBe('33');
 	});
 
-	it('clears an expired session and redirects after payment submission', async () => {
+	it('redirects to sign-in when the session ended before a payment submission', async () => {
 		mockPage.url = new URL('https://usec.test/account/registrations/33');
 		vi.mocked(submitPaymentAttempt).mockRejectedValue(
 			new ApiRequestError(401, 'Authentication credentials were not provided.')
@@ -281,9 +284,10 @@ describe('account registration pages', () => {
 			.toHaveProperty('tagName', 'OUTPUT');
 		await page.getByRole('button', { name: 'Upload payment proof' }).click();
 
-		await vi.waitFor(() => expect(clearSession).toHaveBeenCalledOnce());
-		expect(replaceInternalLocation).toHaveBeenCalledWith(
-			'/en/auth/sign-in?redirect=%2Faccount%2Fregistrations%2F33'
+		await vi.waitFor(() =>
+			expect(replaceInternalLocation).toHaveBeenCalledWith(
+				'/en/auth/sign-in?redirect=%2Faccount%2Fregistrations%2F33'
+			)
 		);
 	});
 });
@@ -302,17 +306,36 @@ describe('live account registration page', () => {
 			});
 	});
 
-	it('subscribes with the current access token, or with nothing once it is gone', async () => {
+	it('sends signed-out visitors to sign in without subscribing', async () => {
+		vi.mocked(authState.initialize).mockResolvedValue(null);
+		authState.status = 'signed-out';
+		await render(RegistrationDetailPage);
+
+		await vi.waitFor(() => expect(replaceInternalLocation).toHaveBeenCalledOnce());
+		expect(subscribe).not.toHaveBeenCalled();
+		expect(getRegistration).not.toHaveBeenCalled();
+	});
+
+	it('shows an error instead of signing out when the server is unreachable', async () => {
+		vi.mocked(authState.initialize).mockResolvedValue(null);
+		authState.status = 'unavailable';
+		await render(RegistrationDetailPage);
+
+		await expect.element(page.getByText(m.registration_detail_load_failed())).toBeVisible();
+		expect(replaceInternalLocation).not.toHaveBeenCalled();
+	});
+
+	it('subscribes as the signed-in user', async () => {
 		const view = await render(RegistrationDetailPage);
-		expect(subscribe).toHaveBeenCalledWith(
-			'registration:33',
-			expect.any(Function),
-			expect.any(Function)
+		await vi.waitFor(() =>
+			expect(subscribe).toHaveBeenCalledWith(
+				'registration:33',
+				expect.any(Function),
+				expect.any(Function)
+			)
 		);
 		const getAuthority = vi.mocked(subscribe).mock.calls[0][2]!;
-		expect(getAuthority()).toEqual({ accessToken });
-		vi.mocked(getAccessToken).mockReturnValue(null);
-		expect(getAuthority()).toBeNull();
+		expect(getAuthority()).toEqual({ userId: user.id });
 		await view.unmount();
 		expect(stop).toHaveBeenCalled();
 	});

@@ -7,7 +7,7 @@
 	import { getRegistration } from '#lib/api/registrations.ts';
 	import type { RegistrationRead, RegistrationStatus } from '#lib/api/types.ts';
 	import { replaceInternalLocation } from '#lib/auth/navigation.ts';
-	import { clearSession, getAccessToken } from '#lib/auth/session.ts';
+	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
 	import PaymentAttemptForm from '#lib/components/registrations/PaymentAttemptForm.svelte';
 	import StatusTimeline from '#lib/components/registrations/StatusTimeline.svelte';
@@ -23,7 +23,7 @@
 	import LiveIndicator from '#lib/components/realtime/LiveIndicator.svelte';
 	import { createRefetcher, subscribe } from '#lib/realtime/socket.svelte.ts';
 
-	let accessToken = $state<string | null>(null);
+	let userId = $state<number | null>(null);
 	let registration = $state<RegistrationRead | null>(null);
 	let loading = $state(true);
 	let redirecting = $state(false);
@@ -34,10 +34,9 @@
 		return `${resolve(localizeInternalHref('/auth/sign-in'))}?redirect=${encodeURIComponent(currentHref)}`;
 	}
 
-	function navigateToSignIn(clearTokens: boolean): void {
+	function navigateToSignIn(): void {
 		if (redirecting) return;
 		redirecting = true;
-		if (clearTokens) clearSession();
 		replaceInternalLocation(signInHref());
 	}
 
@@ -87,15 +86,13 @@
 	}
 
 	async function refreshRegistration(): Promise<void> {
-		const currentToken = getAccessToken();
-		if (currentToken) accessToken = currentToken;
-		if (!accessToken) return;
+		if (!userId) return;
 		try {
-			registration = await getRegistration(accessToken, Number(page.params.id));
+			registration = await getRegistration(userId, Number(page.params.id));
 			formErrors = [];
 		} catch (cause) {
 			if (isAuthenticationError(cause)) {
-				navigateToSignIn(true);
+				navigateToSignIn();
 				return;
 			}
 			({ formErrors } = formErrorsFrom(cause, m.registration_detail_load_failed()));
@@ -104,27 +101,27 @@
 
 	let live = $state(false);
 	const refetch = createRefetcher(refreshRegistration);
-	onMount(() => {
-		const registrationId = Number(page.params.id);
-		if (!Number.isInteger(registrationId)) return;
+	// Derived, so that a new `page.params` with the same ID does not reconnect.
+	const registrationId = $derived(Number(page.params.id));
+	$effect(() => {
+		if (!userId || !Number.isInteger(registrationId)) return;
+		const auth = { userId };
 		return subscribe(
 			`registration:${registrationId}`,
 			(event) => {
 				if (event.type === 'status') live = event.live;
 				else refetch();
 			},
-			() => {
-				const token = getAccessToken();
-				return token ? { accessToken: token } : null;
-			}
+			() => auth
 		);
 	});
 
 	onMount(async () => {
-		accessToken = getAccessToken();
-		if (!accessToken) {
+		userId = (await authState.initialize())?.id ?? null;
+		if (!userId) {
 			loading = false;
-			navigateToSignIn(false);
+			if (authState.status === 'signed-out') navigateToSignIn();
+			else formErrors = [m.registration_detail_load_failed()];
 			return;
 		}
 
@@ -153,7 +150,7 @@
 		<Skeleton class="h-48 w-full" />
 		<Skeleton class="h-64 w-full" />
 	</section>
-{:else if registration && accessToken}
+{:else if registration && userId}
 	{@const paymentLink = paymentLinkLabel(registration)}
 	<article>
 		<Card.Root class="grid gap-0 py-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,0.55fr)]">
@@ -272,11 +269,11 @@
 			<div class="mt-8">
 				<PaymentAttemptForm
 					registrationId={registration.id}
-					{accessToken}
+					{userId}
 					initialAmount={registration.fee_amount_snapshot}
 					initialCurrency={registration.fee_currency_snapshot}
 					onSuccess={refreshRegistration}
-					onAuthenticationError={() => navigateToSignIn(true)}
+					onAuthenticationError={() => navigateToSignIn()}
 				/>
 			</div>
 		{/if}

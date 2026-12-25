@@ -3,13 +3,14 @@ import { ApiRequestError, requestJson } from './client';
 import type { ApiRequestOptions } from './client';
 
 vi.mock('$app/env', () => ({ dev: false, browser: false }));
+vi.mock('#lib/auth/session.ts', () => ({ getCsrfToken: () => 'csrf' }));
 vi.mock('$app/env/public', () => ({
 	PUBLIC_API_BASE_URL: undefined,
 	PUBLIC_TURNSTILE_SITE_KEY: undefined
 }));
 
 describe('requestJson', () => {
-	it('adds bearer token and parses json responses', async () => {
+	it('reads as the expected user and parses json responses', async () => {
 		const fetcher = vi.fn().mockResolvedValue(
 			new Response(JSON.stringify({ ok: true }), {
 				status: 200,
@@ -18,7 +19,7 @@ describe('requestJson', () => {
 		);
 
 		const result = await requestJson<{ ok: boolean }>('/example/', {
-			accessToken: 'token',
+			userId: 7,
 			baseUrl: 'http://api.test',
 			fetcher
 		});
@@ -26,7 +27,35 @@ describe('requestJson', () => {
 		expect(result.ok).toBe(true);
 		const [, init] = fetcher.mock.calls[0];
 		expect(fetcher).toHaveBeenCalledWith('http://api.test/example/', expect.any(Object));
-		expect((init?.headers as Headers).get('authorization')).toBe('Bearer token');
+		expect(init.credentials).toBe('include');
+		expect(init.headers.get('x-session-user')).toBe('7');
+		expect(init.headers.has('x-csrftoken')).toBe(false);
+	});
+
+	it('sends the CSRF token with changes', async () => {
+		const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+
+		await requestJson('/example/', {
+			method: 'PATCH',
+			userId: 7,
+			baseUrl: 'http://api.test',
+			fetcher
+		});
+
+		expect(fetcher.mock.calls[0][1].headers.get('x-csrftoken')).toBe('csrf');
+	});
+
+	it('never names a user for guests, so the server ignores any session', async () => {
+		const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+
+		await requestJson('/example/', {
+			method: 'POST',
+			userId: null,
+			baseUrl: 'http://api.test',
+			fetcher
+		});
+
+		expect(fetcher.mock.calls[0][1].headers.has('x-session-user')).toBe(false);
 	});
 
 	it('normalizes field errors', async () => {

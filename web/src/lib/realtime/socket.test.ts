@@ -1,13 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRefetcher, realtimeUrl, subscribe, type RealtimeEvent } from './socket.svelte.ts';
 
-const { renewSessionAccessToken } = vi.hoisted(() => ({
-	renewSessionAccessToken: vi.fn()
-}));
 vi.mock('#lib/api/client.ts', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/api/client.ts')>()),
-	getDefaultApiBaseUrl: () => 'http://api.test/api',
-	renewSessionAccessToken
+	getDefaultApiBaseUrl: () => 'http://api.test/api'
 }));
 
 class FakeSocket {
@@ -57,7 +53,6 @@ const sub = (...args: Parameters<typeof subscribe>) => {
 beforeEach(() => {
 	vi.useFakeTimers();
 	FakeSocket.instances = [];
-	renewSessionAccessToken.mockReset();
 	vi.stubGlobal('WebSocket', FakeSocket);
 });
 afterEach(() => {
@@ -96,14 +91,14 @@ describe('subscribe', () => {
 		sub(
 			'registration:5',
 			() => {},
-			() => ({ accessToken: 't' })
+			() => ({ userId: 7 })
 		);
 		const { events, onEvent } = collect();
 		sub('registration:6', onEvent, () => null);
 		last().open();
 		expect(last().sent).toEqual([
 			{ type: 'subscribe', topic: 'registration:4', registration_access: 'c' },
-			{ type: 'subscribe', topic: 'registration:5', access_token: 't' }
+			{ type: 'subscribe', topic: 'registration:5' }
 		]);
 		expect(events).toEqual([{ type: 'status', live: false }]);
 	});
@@ -116,58 +111,18 @@ describe('subscribe', () => {
 		expect(events).toEqual([{ type: 'status', live: true }, { type: 'resync' }]);
 	});
 
-	it('renews the token and resubscribes when a signed-in topic expires', async () => {
-		let token = 'expired-token';
-		renewSessionAccessToken.mockImplementation(async () => {
-			token = 'fresh-token';
-			return token;
-		});
+	it('refetches and resubscribes when the server stops a private topic', () => {
 		const { events, onEvent } = collect();
-		sub('registration:5', onEvent, () => ({ accessToken: token }));
+		sub('registration:5', onEvent, () => ({ userId: 7 }));
 		last().open();
 		last().receive({ type: 'subscribed', topic: 'registration:5' });
 
 		last().receive({ type: 'expired', topic: 'registration:5' });
-		await vi.advanceTimersByTimeAsync(0);
 
-		expect(renewSessionAccessToken).toHaveBeenCalledWith({ staleAccessToken: 'expired-token' });
-		expect(last().sent.at(-1)).toEqual({
-			type: 'subscribe',
-			topic: 'registration:5',
-			access_token: 'fresh-token'
-		});
-		last().receive({ type: 'subscribed', topic: 'registration:5' });
-		expect(events.slice(-3)).toEqual([
-			{ type: 'status', live: false },
-			{ type: 'status', live: true },
-			{ type: 'resync' }
-		]);
-	});
-
-	it('emits resync and retries renewal after a transient failure on topic expiry', async () => {
-		let token = 'expired-token';
-		renewSessionAccessToken
-			.mockRejectedValueOnce(new TypeError('Offline'))
-			.mockImplementationOnce(async () => {
-				token = 'fresh-token';
-				return token;
-			});
-		const { events, onEvent } = collect();
-		sub('registration:5', onEvent, () => ({ accessToken: token }));
-		last().open();
-		last().receive({ type: 'subscribed', topic: 'registration:5' });
-
-		last().receive({ type: 'expired', topic: 'registration:5' });
-		await vi.advanceTimersByTimeAsync(0);
 		expect(events.slice(-2)).toEqual([{ type: 'status', live: false }, { type: 'resync' }]);
-
-		await vi.advanceTimersByTimeAsync(1000);
-		expect(renewSessionAccessToken).toHaveBeenCalledTimes(2);
-		expect(last().sent.at(-1)).toEqual({
-			type: 'subscribe',
-			topic: 'registration:5',
-			access_token: 'fresh-token'
-		});
+		expect(last().sent.at(-1)).toEqual({ type: 'subscribe', topic: 'registration:5' });
+		last().receive({ type: 'denied', topic: 'registration:5' });
+		expect(events.at(-1)).toEqual({ type: 'status', live: false });
 	});
 
 	it('routes changed by topic and resync to everyone', () => {
@@ -197,7 +152,7 @@ describe('subscribe', () => {
 
 	it('reports not live when a subscription is denied', () => {
 		const { events, onEvent } = collect();
-		sub('registration:4', onEvent, () => ({ accessToken: 'expired' }));
+		sub('registration:4', onEvent, () => ({ credential: 'expired' }));
 		last().open();
 		last().receive({ type: 'denied', topic: 'registration:4' });
 		expect(events).toEqual([{ type: 'status', live: false }]);
@@ -206,7 +161,7 @@ describe('subscribe', () => {
 	it('reconnects with backoff, resubscribes and re-reads auth', () => {
 		const { events, onEvent } = collect();
 		let token = 'one';
-		sub('registration:4', onEvent, () => ({ accessToken: token }));
+		sub('registration:4', onEvent, () => ({ credential: token }));
 		last().open();
 		last().drop();
 		expect(events).toEqual([{ type: 'status', live: false }]);
@@ -232,7 +187,7 @@ describe('subscribe', () => {
 		token = 'two';
 		last().open();
 		expect(last().sent).toEqual([
-			{ type: 'subscribe', topic: 'registration:4', access_token: 'two' }
+			{ type: 'subscribe', topic: 'registration:4', registration_access: 'two' }
 		]);
 		last().receive({ type: 'subscribed', topic: 'registration:4' });
 		last().drop();

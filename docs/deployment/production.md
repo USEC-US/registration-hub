@@ -58,15 +58,16 @@ match both stacks.
 
 ## Sign-in with Authentik
 
-Organizers sign in to Django Admin with their USEC account. In Authentik, create one
-OAuth2/OpenID provider for each environment:
+Players and organizers sign in with their USEC account. The website and Django Admin share
+one session, so signing in or out of one does the same for the other. In Authentik, create
+one OAuth2/OpenID provider for each environment:
 
 - **Client type:** confidential.
 - **Redirect URI (strict):** `https://YOUR.HOSTNAME/api/auth/oidc/authentik/login/callback/`,
   or `http://localhost:8000/api/auth/oidc/authentik/login/callback/` for development.
 - **Post-logout redirect URI (strict):**
-  `https://YOUR.HOSTNAME/api/auth/oidc/authentik/logout/callback/`. Signing out of the
-  admin continues to Authentik.
+  `https://YOUR.HOSTNAME/api/auth/oidc/authentik/logout/callback/`. Signing out
+  continues to Authentik.
 - **Logout URI:** `https://YOUR.HOSTNAME/api/auth/oidc/authentik/logout/backchannel/`, with
   the logout method **Back-channel**. Ending a session in Authentik then ends it here too.
   Authentik's server must be able to reach this address, so it does not work with

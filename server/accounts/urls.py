@@ -8,6 +8,8 @@ from .views import (
     PrivateTokenRefreshView,
     TurnstileProtectedTokenObtainPairView,
     authentik_login,
+    csrf_cookie,
+    website_logout,
 )
 
 urlpatterns = [
@@ -22,6 +24,8 @@ urlpatterns = [
         "auth/token/refresh/", PrivateTokenRefreshView.as_view(), name="token-refresh"
     ),
     path("auth/logout/", AccountLogoutView.as_view(), name="account-logout"),
+    path("auth/csrf/", csrf_cookie, name="csrf-cookie"),
+    path("auth/session/logout/", website_logout, name="website-logout"),
     path("auth/oidc/<str:provider_id>/login/", authentik_login),
     path(
         "auth/",

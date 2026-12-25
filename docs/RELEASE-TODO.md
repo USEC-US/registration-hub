@@ -88,12 +88,10 @@ permission blockers.
 - [x] **Django Admin sign-in:** Organizers sign in with Authentik, and the
   `USEC Organizers` group controls access. See
   [production deployment](deployment/production.md#sign-in-with-authentik).
-- [ ] **Wire OIDC for frontend and Django Admin:** Configure Authentik
-  Authorization Code + PKCE login/logout for SvelteKit and `/admin/`, mapping
-  Authentik groups to Django staff/organizer permissions.
-- [ ] **Update realtime WebSocket auth:** Align
-  [server/realtime/consumers.py](../server/realtime/consumers.py) authentication
-  with the OIDC/session token model.
+- [x] **Website sign-in:** The website signs in and out through Authentik and uses
+  Django's session cookie. It no longer keeps tokens in the browser.
+- [x] **Update realtime WebSocket auth:** Private topics use the session cookie, and
+  the session is checked again before each update.
 - [ ] **Retire custom password auth:** Remove custom password registration,
   login, and refresh endpoints; confirm guest registration still works without
   signing in.

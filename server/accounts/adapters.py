@@ -1,12 +1,14 @@
 """Rules for signing in with Authentik."""
 
 import logging
+from urllib.parse import urlencode, urlsplit
 
 from allauth.account.utils import filter_users_by_email
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.base import AuthError, AuthProcess
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.shortcuts import redirect
@@ -17,7 +19,34 @@ logger = logging.getLogger(__name__)
 AUTHENTIK_ORGANIZER_GROUP = "USEC Organizers"
 
 
-def _refuse(request, message):
+# The website translates these codes in web/src/routes/auth/sign-in/+page.svelte.
+ERRORS = {
+    "cancelled": "Sign-in was cancelled.",
+    "failed": "Could not sign in with your USEC account. Try again.",
+    "disabled": "This account is disabled.",
+    "no_email": "Your USEC account has no email address.",
+    "email_taken": (
+        "An account here already uses your email address. Sign in with its "
+        "password, then choose Connect USEC account."
+    ),
+}
+
+
+def _refuse(request, error, next_url):
+    """Go back to the sign-in page the person came from, with the reason."""
+    target = urlsplit(next_url or "")
+    if target.path.startswith("/admin/"):
+        _refuse_in_admin(request, ERRORS[error])
+    locale = "/en" if target.path.startswith("/en/") else ""
+    query = {"error": error}
+    if target.path:
+        query["redirect"] = target._replace(scheme="", netloc="").geturl()
+    raise ImmediateHttpResponse(
+        redirect(f"{settings.WEBSITE_URL}{locale}/auth/sign-in?{urlencode(query)}")
+    )
+
+
+def _refuse_in_admin(request, message):
     messages.error(request, message)
     raise ImmediateHttpResponse(redirect("admin:login"))
 
@@ -57,29 +86,28 @@ class AuthentikAdapter(DefaultSocialAccountAdapter):
             # Being signed in here proves who owns the local account.
             self._check_connect(request, sociallogin)
             return
+        next_url = sociallogin.state.get("next")
         if process != AuthProcess.LOGIN:
-            _refuse(request, "Could not sign in with your USEC account. Try again.")
+            _refuse(request, "failed", next_url)
         user = sociallogin.user
         if sociallogin.is_existing:
             if not user.is_active:
-                _refuse(request, "This account is disabled.")
+                _refuse(request, "disabled", next_url)
             _sync_organizer(user, sociallogin)
         elif not user.email:
-            _refuse(request, "Your USEC account has no email address.")
+            _refuse(request, "no_email", next_url)
         elif filter_users_by_email(user.email):
             # Never link by email: it would hand over the existing account.
-            _refuse(
-                request,
-                "An account here already uses your email address. Sign in with its "
-                "password, then choose Connect USEC account.",
-            )
+            _refuse(request, "email_taken", next_url)
 
     def _check_connect(self, request, sociallogin):
         if not request.user.is_authenticated:
-            _refuse(request, "Sign in with your password first.")
+            _refuse_in_admin(request, "Sign in with your password first.")
         connected = SocialAccount.objects.filter(user=request.user)
         if connected.exclude(uid=sociallogin.account.uid).exists():
-            _refuse(request, "This account is already connected to a USEC account.")
+            _refuse_in_admin(
+                request, "This account is already connected to a USEC account."
+            )
 
     def get_connect_redirect_url(self, request, socialaccount):
         return reverse("admin:index")
@@ -92,7 +120,11 @@ class AuthentikAdapter(DefaultSocialAccountAdapter):
     def on_authentication_error(
         self, request, provider, error=None, exception=None, extra_context=None
     ):
+        state = (extra_context or {}).get("state") or {}
+        next_url = state.get("next")
+        if state.get("process") == AuthProcess.CONNECT:
+            next_url = reverse("admin:index")
         if error == AuthError.CANCELLED:
-            _refuse(request, "Sign-in was cancelled.")
+            _refuse(request, "cancelled", next_url)
         logger.warning("Authentik sign-in failed: %s", exception or error)
-        _refuse(request, "Could not sign in with your USEC account. Try again.")
+        _refuse(request, "failed", next_url)

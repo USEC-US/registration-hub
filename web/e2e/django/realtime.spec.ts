@@ -69,11 +69,10 @@ async function adminAction(page: Page, id: number, action: string) {
 }
 
 async function signIn(page: Page, email: string, redirect: string) {
-	await page.goto(`/en/auth/sign-in?redirect=${encodeURIComponent(redirect)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(page).toHaveURL(redirect);
+	// Stands in for Authentik. The page shares its cookies with this request.
+	const response = await page.request.get(`${api}/e2e/sign-in/?email=${encodeURIComponent(email)}`);
+	expect(response.ok()).toBeTruthy();
+	await page.goto(redirect);
 }
 
 async function submitterRegistrationId(browser: Browser) {
@@ -209,14 +208,7 @@ test("another user's socket is denied", async ({ browser, page }) => {
 		({ url, topic }) =>
 			new Promise<{ type: string; topic?: string }>((resolve, reject) => {
 				const socket = new WebSocket(url);
-				socket.onopen = () =>
-					socket.send(
-						JSON.stringify({
-							type: 'subscribe',
-							topic,
-							access_token: localStorage.getItem('usec.accessToken')
-						})
-					);
+				socket.onopen = () => socket.send(JSON.stringify({ type: 'subscribe', topic }));
 				socket.onmessage = (event) => {
 					const message = JSON.parse(event.data);
 					if (message.type === 'resync') return;

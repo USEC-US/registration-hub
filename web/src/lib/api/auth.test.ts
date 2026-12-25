@@ -1,85 +1,45 @@
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { refreshAccessToken, registerAccount, signIn, signOut } from './auth';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { startSignIn, startSignOut } from './auth';
 import { requestJson } from './client';
+import { postToServer } from '#lib/auth/navigation.ts';
 
-vi.mock('./client', () => ({ requestJson: vi.fn() }));
+vi.mock('./client', () => ({
+	requestJson: vi.fn(),
+	getDefaultApiBaseUrl: () => 'https://usec.test/api'
+}));
+vi.mock('#lib/auth/navigation.ts', () => ({ postToServer: vi.fn() }));
+vi.mock('#lib/auth/session.ts', () => ({ getCsrfToken: () => 'csrf' }));
+
+beforeEach(() => {
+	vi.mocked(requestJson).mockReset().mockResolvedValue(undefined);
+	vi.mocked(postToServer).mockReset();
+	vi.stubGlobal('window', { location: { origin: 'https://usec.test' } });
+});
 
 describe('auth api', () => {
-	beforeEach(() => {
-		vi.mocked(requestJson).mockReset();
-	});
+	it('gets a CSRF token before leaving for Authentik', async () => {
+		await startSignIn('/en/account/profile?a=1');
 
-	it('refreshes an access token with the refresh endpoint', async () => {
-		const response = { access: 'new-access-token' };
-		vi.mocked(requestJson).mockResolvedValue(response);
-
-		await expect(refreshAccessToken('refresh-token')).resolves.toEqual(response);
-		expect(requestJson).toHaveBeenCalledWith('/auth/token/refresh/', {
-			method: 'POST',
-			body: { refresh: 'refresh-token' }
-		});
-	});
-
-	it('sends a turnstile token during account registration', async () => {
-		vi.mocked(requestJson).mockResolvedValue({} as never);
-
-		await registerAccount(
-			{
-				email: 'player@example.com',
-				password: 'strong-password',
-				first_name: 'Player',
-				last_name: 'One',
-				institution_id: 1
-			},
-			'turnstile-token'
+		expect(requestJson).toHaveBeenCalledWith('/auth/csrf/', { credentials: 'include' });
+		expect(postToServer).toHaveBeenCalledWith(
+			'https://usec.test/api/auth/oidc/authentik/login/?process=login',
+			{ csrfmiddlewaretoken: 'csrf', next: 'https://usec.test/en/account/profile?a=1' }
 		);
-
-		expect(requestJson).toHaveBeenCalledWith('/auth/register/', {
-			method: 'POST',
-			body: {
-				email: 'player@example.com',
-				password: 'strong-password',
-				first_name: 'Player',
-				last_name: 'One',
-				institution_id: 1,
-				turnstile_token: 'turnstile-token'
-			}
-		});
 	});
 
-	it('sends a turnstile token during sign in', async () => {
-		vi.mocked(requestJson).mockResolvedValue({ access: 'access', refresh: 'refresh' });
+	it('does not leave when the server is unreachable', async () => {
+		vi.mocked(requestJson).mockRejectedValue(new TypeError('Offline'));
 
-		await signIn('player@example.com', 'strong-password', 'turnstile-token');
-
-		expect(requestJson).toHaveBeenCalledWith('/auth/token/', {
-			method: 'POST',
-			body: {
-				email: 'player@example.com',
-				password: 'strong-password',
-				turnstile_token: 'turnstile-token'
-			}
-		});
+		await expect(startSignIn('/')).rejects.toThrow('Offline');
+		expect(postToServer).not.toHaveBeenCalled();
 	});
 
-	it('posts the refresh token to the logout endpoint', async () => {
-		vi.mocked(requestJson).mockResolvedValue(undefined);
+	it('signs out on the server and comes back', () => {
+		startSignOut('/en');
 
-		await signOut('refresh-token');
-
-		expect(requestJson).toHaveBeenCalledWith('/auth/logout/', {
-			method: 'POST',
-			body: { refresh: 'refresh-token' }
+		expect(postToServer).toHaveBeenCalledWith('https://usec.test/api/auth/session/logout/', {
+			csrfmiddlewaretoken: 'csrf',
+			next: 'https://usec.test/en'
 		});
-	});
-
-	it('requires Turnstile tokens for protected auth requests', () => {
-		expectTypeOf(registerAccount).parameters.toEqualTypeOf<
-			[payload: Parameters<typeof registerAccount>[0], turnstileToken: string]
-		>();
-		expectTypeOf(signIn).parameters.toEqualTypeOf<
-			[email: string, password: string, turnstileToken: string]
-		>();
-		expect(registerAccount).toBeTypeOf('function');
 	});
 });
