@@ -1,0 +1,15 @@
+{% extends "admin/login.html" %}
+{% load socialaccount unfold %}
+
+{% block login_before %}
+    {% get_providers as providers %}
+    {% for provider in providers %}
+        <form action="{% provider_login_url provider process='login' next=next %}" method="post" class="mb-6">
+            {% csrf_token %}
+            {% component "unfold/components/button.html" with submit=1 variant="primary" class="w-full" %}
+                Sign in with {{ provider.name }}
+            {% endcomponent %}
+        </form>
+        <p class="mb-6 text-center">Or use a local administrator account:</p>
+    {% endfor %}
+{% endblock %}

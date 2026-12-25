@@ -71,6 +71,12 @@ INSTALLED_APPS = [
     "realtime",
     # Allow the local SvelteKit dev server to call the Django API during development.
     "corsheaders",
+    # Sign-in with Authentik
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.openid_connect",
+    "allauth.usersessions",  # lets Authentik end sessions here
     "unfold.contrib.filters",  # optional, if special filters are needed
     "unfold.contrib.forms",  # optional, if special form elements are needed
     "unfold.contrib.inlines",  # optional, if special inlines are needed
@@ -131,6 +137,34 @@ CORS_ALLOW_CREDENTIALS = True
 
 # Signing in at /admin/login/ directly has no "next" page to return to.
 LOGIN_REDIRECT_URL = "/admin/"
+# Where Authentik returns people after signing out of the admin.
+ACCOUNT_LOGOUT_REDIRECT_URL = "/admin/login/"
+
+# Sign-in with Authentik is off until OIDC_SERVER_URL is set. It is the provider's
+# issuer, such as https://auth.example.com/application/o/registration-hub/
+OIDC_SERVER_URL = os.getenv("OIDC_SERVER_URL", "").strip().rstrip("/")
+SOCIALACCOUNT_ADAPTER = "accounts.adapters.AuthentikAdapter"
+SOCIALACCOUNT_PROVIDERS = {
+    "openid_connect": {
+        "OAUTH_PKCE_ENABLED": True,
+        "APPS": [
+            {
+                "provider_id": "authentik",
+                "name": "USEC account",
+                "client_id": os.getenv("OIDC_CLIENT_ID", "").strip(),
+                "secret": os.getenv("OIDC_CLIENT_SECRET", "").strip(),
+                "settings": {"server_url": OIDC_SERVER_URL},
+            }
+        ]
+        if OIDC_SERVER_URL
+        else [],
+    }
+}
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]
+# Authentik verifies emails, and this server cannot send any.
+ACCOUNT_EMAIL_VERIFICATION = "none"
 
 MIDDLEWARE = [
     # First, so the website can also read responses from the middleware below.
@@ -142,6 +176,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

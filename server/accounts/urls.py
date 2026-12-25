@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from .views import (
     AccountLogoutView,
@@ -7,6 +7,7 @@ from .views import (
     InstitutionSearchView,
     PrivateTokenRefreshView,
     TurnstileProtectedTokenObtainPairView,
+    authentik_login,
 )
 
 urlpatterns = [
@@ -21,5 +22,10 @@ urlpatterns = [
         "auth/token/refresh/", PrivateTokenRefreshView.as_view(), name="token-refresh"
     ),
     path("auth/logout/", AccountLogoutView.as_view(), name="account-logout"),
+    path("auth/oidc/<str:provider_id>/login/", authentik_login),
+    path(
+        "auth/",
+        include("allauth.socialaccount.providers.openid_connect.urls"),
+    ),
     path("account/me/", CurrentUserView.as_view(), name="account-me"),
 ]

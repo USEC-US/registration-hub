@@ -51,37 +51,19 @@ class UserModelTests(TestCase):
                 first_name="Test",
             )
 
-    def test_create_user_rejects_student_id_for_non_staff_user(self):
-        with self.assertRaises(ValueError):
-            get_user_model().objects.create_user(
-                email="player@example.com",
-                password="strong-password",
-                first_name="Test",
-                last_name="User",
-                student_id="22120001",
-            )
-
-    def test_create_user_requires_student_id_for_staff_user(self):
-        with self.assertRaises(ValueError):
-            get_user_model().objects.create_user(
-                email="staff@example.com",
-                password="strong-password",
-                first_name="Staff",
-                last_name="User",
-                is_staff=True,
-            )
-
-    def test_create_user_accepts_student_id_for_staff_user(self):
-        user = get_user_model().objects.create_user(
-            email="staff@example.com",
-            password="strong-password",
-            first_name="Staff",
-            last_name="User",
-            is_staff=True,
-            student_id="22120001",
-        )
-
-        self.assertEqual(user.student_id, "22120001")
+    def test_student_id_is_optional_for_staff_and_players(self):
+        for is_staff in (True, False):
+            for student_id in ("", "22120001"):
+                with self.subTest(is_staff=is_staff, student_id=student_id):
+                    user = get_user_model().objects.create_user(
+                        email=f"{is_staff}-{student_id}@example.com",
+                        password="strong-password",
+                        first_name="Test",
+                        last_name="User",
+                        is_staff=is_staff,
+                        student_id=student_id,
+                    )
+                    user.full_clean()
 
 
 class InstitutionModelTests(TestCase):
