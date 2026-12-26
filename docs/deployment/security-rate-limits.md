@@ -26,10 +26,14 @@ Use managed WAF rules for generic exploit protection.
 
 ## Origin Plan
 
-Configure NGINX `limit_req_zone` and `limit_req` for the same endpoint groups.
-Trust `CF-Connecting-IP` only from published Cloudflare source ranges. Return
-`429` for rate-limited requests and keep payment-proof upload body limits
-explicit.
+[`swag.subdomain.conf`](../../swag.subdomain.conf) limits these endpoints with NGINX.
+All of them share one counter for each client IP: 30 requests at once, then one per
+second. More than that gets a `429`. When you add an endpoint to the list above, add it
+to the `map` in that file too.
+
+If Cloudflare is put in front, NGINX sees Cloudflare's addresses instead of the
+visitors'. Restore the real one from `CF-Connecting-IP` first, trusting it only from
+published Cloudflare source ranges, or many visitors will share one limit.
 
 ## Application limits and remaining deployment work
 

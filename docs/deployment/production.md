@@ -38,6 +38,7 @@ the SWAG reverse proxy. It matches staging, minus the weekly demo reset, plus a
    ```sh
    sed -e 's/staging\.giaidau\.hcmusec\.com/YOUR.HOSTNAME/' \
        -e 's/registration-hub-staging/registration-hub-production/' \
+       -e 's/registration_hub_staging/registration_hub_production/' \
        swag.subdomain.conf > /path/to/swag/nginx/proxy-confs/YOUR-NAME.subdomain.conf
    ```
 
