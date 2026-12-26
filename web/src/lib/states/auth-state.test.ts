@@ -84,6 +84,17 @@ describe('AuthState', () => {
 		expect(authState.currentUser).toBeNull();
 	});
 
+	it('is signed out when the server says nobody is signed in', async () => {
+		const authState = new AuthState();
+		await authState.initialize();
+		dependencies.getCurrentUser.mockResolvedValue(undefined);
+
+		await expect(authState.initialize()).resolves.toBeNull();
+
+		expect(authState.status).toBe('signed-out');
+		expect(authState.currentUser).toBeNull();
+	});
+
 	it('is unavailable, not signed out, when the server cannot answer', async () => {
 		dependencies.getCurrentUser.mockRejectedValue(new TypeError('Offline'));
 		const authState = new AuthState();

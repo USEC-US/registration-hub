@@ -91,6 +91,9 @@ hours. To remove access at once, remove the group and also end the person's sess
 Authentik. This does not end sessions started with a password; for those, clear
 **Active** on the user in Django Admin.
 
+Names come from Authentik and are updated at each sign-in, so they cannot be edited on the
+website. Changes made in Django Admin are replaced at the next sign-in with Authentik.
+
 The superuser from `createsuperuser` can use both sign-ins. Sign in with its password and
 choose **Connect USEC account** on the admin home page. The password keeps working for
 when Authentik is down. That USEC account then has superuser access, so it must use MFA.

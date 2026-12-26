@@ -57,8 +57,9 @@ export class AuthState {
 	private async load(): Promise<CurrentUser | null> {
 		if (!this.currentUser) this.status = 'loading';
 		try {
-			const user = await getCurrentUser();
-			this.updateCurrentUser(user);
+			const user = (await getCurrentUser()) ?? null;
+			if (user) this.updateCurrentUser(user);
+			else this.setSignedOut();
 			return user;
 		} catch (error) {
 			this.setSignedOut();

@@ -3,7 +3,7 @@
 import logging
 from urllib.parse import urlencode, urlsplit
 
-from allauth.account.utils import filter_users_by_email
+from allauth.account.utils import filter_users_by_email, user_field
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialAccount
@@ -67,17 +67,34 @@ def _sync_organizer(user, sociallogin):
         user.groups.remove(organizers)
 
 
+def _split_name(data):
+    """Return the first and last name.
+
+    Authentik has one name field and sends all of it as the given name. Split it in
+    Vietnamese order, where the family name comes first.
+    """
+    if data.get("last_name"):
+        return data.get("first_name") or "", data["last_name"]
+    words = (data.get("name") or data.get("first_name") or "").split()
+    return " ".join(words[1:] or words), words[0] if len(words) > 1 else ""
+
+
+def _sync_name(user, sociallogin):
+    """Authentik owns names, but allauth only copies them at the first sign-in."""
+    account = sociallogin.account
+    data = account.get_provider().extract_common_fields(account.extra_data)
+    first_name, last_name = _split_name(data)
+    if not (first_name or last_name):
+        return
+    user_field(user, "first_name", first_name)
+    user_field(user, "last_name", last_name)
+    user.save(update_fields=("first_name", "last_name"))
+
+
 class AuthentikAdapter(DefaultSocialAccountAdapter):
     def populate_user(self, request, sociallogin, data):
-        # Authentik has one name field and sends all of it as the given name.
-        # Split it in Vietnamese order, where the family name comes first.
-        if not data.get("last_name"):
-            words = (data.get("name") or data.get("first_name") or "").split()
-            data = {
-                **data,
-                "first_name": " ".join(words[1:] or words),
-                "last_name": words[0] if len(words) > 1 else "",
-            }
+        first_name, last_name = _split_name(data)
+        data = {**data, "first_name": first_name, "last_name": last_name}
         return super().populate_user(request, sociallogin, data)
 
     def pre_social_login(self, request, sociallogin):
@@ -93,6 +110,7 @@ class AuthentikAdapter(DefaultSocialAccountAdapter):
         if sociallogin.is_existing:
             if not user.is_active:
                 _refuse(request, "disabled", next_url)
+            _sync_name(user, sociallogin)
             _sync_organizer(user, sociallogin)
         elif not user.email:
             _refuse(request, "no_email", next_url)

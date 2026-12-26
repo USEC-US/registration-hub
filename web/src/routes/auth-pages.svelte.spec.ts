@@ -181,7 +181,7 @@ describe('profile page', () => {
 		await expect.element(page.getByText(m.auth_redirecting_to_sign_in())).toBeVisible();
 	});
 
-	it('shows email as immutable metadata and saves only editable account identity', async () => {
+	it('shows the name and email as text and saves only the school', async () => {
 		authStateMock.initialize.mockResolvedValue(user);
 		authStateMock.currentUser = user;
 		vi.mocked(updateCurrentUser).mockResolvedValue({
@@ -193,11 +193,12 @@ describe('profile page', () => {
 		authStateMock.updateCurrentUser.mockClear();
 
 		await expect.element(page.getByText(user.email)).toBeInTheDocument();
+		await expect.element(page.getByText('Minh Nguyen', { exact: true })).toBeInTheDocument();
 		expect(container.querySelector('[data-slot="card"]')).not.toBeNull();
 		expect(container.querySelector('button[type="submit"]')).toHaveAttribute('data-slot', 'button');
 		expect(container.querySelector('input[name="email"]')).toBeNull();
-		await page.getByLabelText('First and middle name').fill(' Minh ');
-		await page.getByLabelText('Last name').fill(' Nguyen ');
+		expect(container.querySelector('input[name="first_name"]')).toBeNull();
+		expect(container.querySelector('input[name="last_name"]')).toBeNull();
 		vi.mocked(searchInstitutions).mockResolvedValue([]);
 		await page.getByLabelText('Institution').fill('HCMUS - VNU');
 		await page.getByRole('button', { name: 'Use "HCMUS - VNU"' }).click();
@@ -205,8 +206,6 @@ describe('profile page', () => {
 
 		await vi.waitFor(() => {
 			expect(updateCurrentUser).toHaveBeenCalledWith(user.id, {
-				first_name: ' Minh ',
-				last_name: ' Nguyen ',
 				institution_label: 'HCMUS - VNU'
 			});
 		});
@@ -214,8 +213,6 @@ describe('profile page', () => {
 			...user,
 			institution: { ...institution, label: 'HCMUS - VNU' }
 		});
-		await expect.element(page.getByLabelText('First and middle name')).toHaveValue(user.first_name);
-		await expect.element(page.getByLabelText('Last name')).toHaveValue(user.last_name);
 		await expect.element(page.getByText('Profile saved.')).toBeInTheDocument();
 	});
 

@@ -328,7 +328,7 @@ class AccountApiTests(APITestCase):
             "/api/account/me/",
             {
                 "first_name": "New",
-                "last_name": "Name",
+                "last_name": "Changed",
                 "institution_id": catalogue.pk,
                 "email": "other@example.com",
             },
@@ -341,7 +341,8 @@ class AccountApiTests(APITestCase):
         self.assertEqual(patch_response.status_code, status.HTTP_200_OK)
         self.assertEqual(user.email, "player@example.com")
         self.assertEqual(user.student_id, "22120001")
-        self.assertEqual(user.first_name, "New")
+        # Names belong to Authentik.
+        self.assertEqual(user.first_name, "Old")
         self.assertEqual(user.last_name, "Name")
         self.assertEqual(user.institution, catalogue)
         self.assertNotIn("student_id", get_response.data)

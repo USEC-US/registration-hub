@@ -2,19 +2,16 @@
 	import { updateCurrentUser } from '#lib/api/auth.ts';
 	import type { InstitutionChoice } from '#lib/api/types.ts';
 	import ErrorSummary from '#lib/components/forms/ErrorSummary.svelte';
-	import Field from '#lib/components/forms/Field.svelte';
 	import InstitutionCombobox from '#lib/components/forms/InstitutionCombobox.svelte';
+	import { fullName } from '#lib/auth/user-name.ts';
 	import { formErrorsFrom } from '#lib/forms/api-errors.ts';
 	import { authState } from '#lib/states/auth-state.svelte.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import Button from '#lib/components/ui/button/button.svelte';
 	import * as Card from '#lib/components/ui/card/index.ts';
-	import * as FormField from '#lib/components/ui/field/index.ts';
 	import { Spinner } from '#lib/components/ui/spinner/index.ts';
 	import { onMount } from 'svelte';
 
-	let firstName = $state('');
-	let lastName = $state('');
 	let institutionChoice = $state<InstitutionChoice | undefined>(undefined);
 	let loading = $state(true);
 	let saving = $state(false);
@@ -36,8 +33,6 @@
 			return;
 		}
 
-		firstName = user.first_name;
-		lastName = user.last_name;
 		institutionChoice = user.institution ? { institution_id: user.institution.id } : undefined;
 		loading = false;
 	});
@@ -56,15 +51,9 @@
 
 		try {
 			const institution = institutionChoice ?? { institution_label: '' };
-			const user = await updateCurrentUser(userId, {
-				first_name: firstName,
-				last_name: lastName,
-				...institution
-			});
+			const user = await updateCurrentUser(userId, institution);
 			authState.updateCurrentUser(user);
 
-			firstName = user.first_name;
-			lastName = user.last_name;
 			institutionChoice = user.institution ? { institution_id: user.institution.id } : undefined;
 			saved = true;
 		} catch (cause) {
@@ -113,36 +102,20 @@
 			<Card.Title role="heading" aria-level={2}>{m.profile_identity_heading()}</Card.Title>
 			<dl class="mt-5 border-y border-(--line) py-4">
 				<dt class="text-xs font-semibold tracking-[0.12em] text-(--text-muted) uppercase">
+					{m.field_full_name()}
+				</dt>
+				<dd class="mt-2 text-sm break-words">{fullName(authState.currentUser)}</dd>
+				<dt class="mt-4 text-xs font-semibold tracking-[0.12em] text-(--text-muted) uppercase">
 					{m.field_email()}
 				</dt>
 				<dd class="font-mono-data mt-2 text-sm break-all">{authState.currentUser.email}</dd>
 			</dl>
-			<Card.Description class="mt-4 text-xs leading-5">{m.profile_email_note()}</Card.Description>
+			<Card.Description class="mt-4 text-xs leading-5">{m.profile_account_note()}</Card.Description>
 		</Card.Header>
 
 		<form aria-busy={saving} onsubmit={handleSubmit}>
 			<Card.Content class="grid gap-5 p-5 sm:p-6">
 				<ErrorSummary errors={formErrors} />
-				<FormField.Group class="gap-5 md:grid md:grid-cols-2">
-					<Field
-						label={m.field_last_name()}
-						name="last_name"
-						autocomplete="family-name"
-						required
-						maxlength={150}
-						error={fieldErrors.last_name?.[0]}
-						bind:value={lastName}
-					/>
-					<Field
-						label={m.field_first_name()}
-						name="first_name"
-						autocomplete="given-name"
-						required
-						maxlength={150}
-						error={fieldErrors.first_name?.[0]}
-						bind:value={firstName}
-					/>
-				</FormField.Group>
 				<InstitutionCombobox
 					initialLabel={authState.currentUser.institution?.label ?? ''}
 					error={fieldErrors.institution?.[0] ??

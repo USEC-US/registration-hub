@@ -14,12 +14,9 @@ class InstitutionReviewTests(APITestCase):
         )
         user = create_account(institution=school)
         self.client.force_authenticate(user)
-        response = self.client.patch(
-            "/api/account/me/", {"first_name": "Updated", "institution_id": school.pk}
-        )
+        response = self.client.patch("/api/account/me/", {"institution_id": school.pk})
         self.assertEqual(response.status_code, 200, response.data)
         user.refresh_from_db()
-        self.assertEqual(user.first_name, "Updated")
         self.assertEqual(user.institution_id, school.pk)
 
     def test_verified_community_entry_can_be_found_and_selected(self):

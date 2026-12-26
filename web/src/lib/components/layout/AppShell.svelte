@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import type { CurrentUser } from '#lib/api/types.ts';
 	import { assignInternalLocation } from '#lib/auth/navigation.ts';
+	import { fullName } from '#lib/auth/user-name.ts';
 	import { localizeCurrentHref, localizeInternalHref } from '#lib/navigation.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale, locales } from '#lib/paraglide/runtime.js';
@@ -36,18 +36,12 @@
 		assignInternalLocation(resolve(localizeCurrentHref(page.url, locale)));
 	}
 
-	function welcomeName(user: CurrentUser): string {
-		return getLocale() === 'vi'
-			? `${user.last_name} ${user.first_name}`
-			: `${user.first_name} ${user.last_name}`;
-	}
-
 	const accountLinks = $derived(
 		authState.currentUser
 			? [
 					{
 						href: '/account/profile',
-						label: m.nav_welcome({ name: welcomeName(authState.currentUser) }),
+						label: m.nav_welcome({ name: fullName(authState.currentUser) }),
 						menuLabel: m.nav_profile()
 					},
 					{ href: '/account/registrations', label: m.nav_my_registrations() },

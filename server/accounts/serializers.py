@@ -185,4 +185,5 @@ class CurrentUserSerializer(
             "institution_id",
             "institution_label",
         )
-        read_only_fields = ("id", "email")
+        # Names come from Authentik at every sign-in.
+        read_only_fields = ("id", "email", "first_name", "last_name")

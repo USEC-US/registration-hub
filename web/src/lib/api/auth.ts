@@ -3,11 +3,6 @@ import type { CurrentUser, InstitutionChoice } from './types';
 import { postToServer } from '#lib/auth/navigation.ts';
 import { getCsrfToken } from '#lib/auth/session.ts';
 
-type AccountIdentityInput = {
-	first_name: string;
-	last_name: string;
-} & InstitutionChoice;
-
 /** Leaves for Authentik. Both take a path on this site to come back to. */
 export async function startSignIn(returnTo: string): Promise<void> {
 	await requestJson<void>('/auth/csrf/', { credentials: 'include' });
@@ -24,10 +19,11 @@ export function startSignOut(returnTo: string): void {
 	});
 }
 
+/** Undefined when nobody is signed in. */
 export function getCurrentUser() {
-	return requestJson<CurrentUser>('/account/me/', { userId: 'any' });
+	return requestJson<CurrentUser | undefined>('/account/me/', { userId: 'any' });
 }
 
-export function updateCurrentUser(userId: number, payload: AccountIdentityInput) {
+export function updateCurrentUser(userId: number, payload: InstitutionChoice) {
 	return requestJson<CurrentUser>('/account/me/', { method: 'PATCH', userId, body: payload });
 }
