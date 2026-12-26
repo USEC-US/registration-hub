@@ -13,11 +13,6 @@ const TRANSLATIONS: Record<string, () => string> = {
 	'This field may not be blank.': m.error_field_required,
 	'This field may not be null.': m.error_field_required,
 	'Enter a valid email address.': m.error_email_invalid,
-	'user with this email already exists.': m.error_email_taken,
-	'This password is too common.': m.error_password_common,
-	'This password is entirely numeric.': m.error_password_numeric,
-	'No active account found with the given credentials': m.auth_sign_in_failed,
-	'Too many failed sign-in attempts. Try again in 15 minutes.': m.error_sign_in_limited,
 	'Your session changed. Please try again.': m.error_session_changed,
 	'Registration is not open.': m.error_registration_not_open,
 	'Tournament is not published.': m.error_registration_not_open,
@@ -54,7 +49,6 @@ const PATTERNS: [RegExp, (...groups: string[]) => string][] = [
 	],
 	[/(?:no more than|not exceed) (\d+) characters\.$/, (count) => m.error_max_length({ count })],
 	[/at least (\d+) characters\.$/, (count) => m.error_min_length({ count })],
-	[/^The password is too similar to the /, () => m.error_password_similar()],
 	[
 		/^(?:Upload an image|Upload a valid, still|The processed image exceeds)/,
 		() => m.payment_image_invalid()

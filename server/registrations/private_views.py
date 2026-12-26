@@ -1,4 +1,4 @@
-"""Saved guest access and owner JWT routes. Credentials never authorize listing."""
+"""Saved guest access and owner session routes. Credentials never authorize listing."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
@@ -44,7 +44,7 @@ class PrivateProofThrottle(PrivateRegistrationThrottle):
             name="X-Registration-Access",
             location=OpenApiParameter.HEADER,
             type=str,
-            description="Exactly 64 lowercase hexadecimal characters. Required for resume or guest access; scoped owner routes also accept owner JWT.",
+            description="Exactly 64 lowercase hexadecimal characters. Required for resume or guest access; scoped owner routes also accept the owner's session.",
         )
     ]
 )

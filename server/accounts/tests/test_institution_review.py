@@ -32,19 +32,12 @@ class InstitutionReviewTests(APITestCase):
             resolve_institution(institution_id=school.pk, institution_label=None),
             school,
         )
-        response = self.client.post(
-            "/api/auth/register/",
-            {
-                "email": "student@example.com",
-                "password": "A-unique-password-743!",
-                "first_name": "Lan",
-                "last_name": "Tran",
-                "institution_id": school.pk,
-            },
-        )
-        self.assertEqual(response.status_code, 201, response.data)
+        self.client.force_authenticate(create_account())
+        response = self.client.patch("/api/account/me/", {"institution_id": school.pk})
+        self.assertEqual(response.status_code, 200, response.data)
 
     def test_rejected_or_pending_entries_cannot_be_selected_by_id(self):
+        self.client.force_authenticate(create_account())
         for source in ("CATALOGUE", "CUSTOM"):
             for status in ("REJECTED", "PENDING"):
                 school = Institution.objects.create(
@@ -58,15 +51,8 @@ class InstitutionReviewTests(APITestCase):
                         self.client.get("/api/institutions/", {"q": school.label}).data,
                         [],
                     )
-                    response = self.client.post(
-                        "/api/auth/register/",
-                        {
-                            "email": "student@example.com",
-                            "password": "A-unique-password-743!",
-                            "first_name": "Lan",
-                            "last_name": "Tran",
-                            "institution_id": school.pk,
-                        },
+                    response = self.client.patch(
+                        "/api/account/me/", {"institution_id": school.pk}
                     )
                     self.assertEqual(response.status_code, 400)
 

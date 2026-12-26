@@ -1,8 +1,7 @@
 import { dev } from '$app/env';
 import { PUBLIC_TURNSTILE_SITE_KEY } from '$app/env/public';
 
-export type TurnstileAction =
-	'sign-in' | 'account-register' | 'registration-submit' | 'payment-proof-submit';
+export type TurnstileAction = 'registration-submit' | 'payment-proof-submit';
 
 export function getTurnstileSiteKey(): string {
 	const siteKey = PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? '';

@@ -10,8 +10,6 @@ protections for those direct requests.
 ## Sensitive POST Endpoints
 
 - `POST /admin/login/`
-- `POST /api/auth/token/`
-- `POST /api/auth/register/`
 - `POST /api/registrations/submit/`
 - `POST /api/registrations/*/payment-attempts/` (legacy)
 - `POST /api/registrations/resume/`
@@ -39,6 +37,6 @@ Private resume/payment-session reads have a 120/hour per-client-IP Django thrott
 
 One client IP can hold at most five unpaid entries in a paid division at a time ([services.py](../../server/registrations/services.py), `UNPAID_ENTRIES_PER_ADDRESS`). An IPv6 /64 network counts as one IP. An entry stops counting once its payment proof is uploaded or its hold expires. Players on a shared campus network count together, so a blocked player can switch to mobile data. Keep the payment hold short in **Payment settings** so that unpaid entries free their slots soon.
 
-Failed password sign-ins are limited in [backends.py](../../server/accounts/backends.py), for players and Django Admin together. Within 15 minutes, further attempts are refused, even with the right password, after 10 failures for one account from one IP, 50 for one account from any IP, or 100 from one IP. The first limit is the lowest so that one attacker cannot lock the owner out from elsewhere. To lift a block early, restart the `api` container, which clears all counters.
+Failed password sign-ins are limited in [backends.py](../../server/accounts/backends.py). Only Django Admin offers password sign-in. Within 15 minutes, further attempts are refused, even with the right password, after 10 failures for one account from one IP, 50 for one account from any IP, or 100 from one IP. The first limit is the lowest so that one attacker cannot lock the owner out from elsewhere. To lift a block early, restart the `api` container, which clears all counters.
 
 Do not log `X-Registration-Access`, authorization headers, or private session bodies. Preserve `private, no-store` on success and error responses. Forward the dedicated access header to Django without placing it in a URL.

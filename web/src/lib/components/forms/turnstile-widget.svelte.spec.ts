@@ -41,7 +41,7 @@ beforeEach(() => {
 it('renders a development warning when the site key is missing', async () => {
 	let token = '';
 	await render(TurnstileWidget, {
-		action: 'sign-in',
+		action: 'registration-submit',
 		get token() {
 			return token;
 		},
@@ -57,7 +57,7 @@ it('renders a development warning when the site key is missing', async () => {
 it('appends one pending Turnstile script and renders after it loads with a configured key', async () => {
 	dependencies.env.PUBLIC_TURNSTILE_SITE_KEY = 'site-key';
 
-	await render(TurnstileWidget, { action: 'sign-in', token: '' });
+	await render(TurnstileWidget, { action: 'registration-submit', token: '' });
 
 	await vi.waitFor(() =>
 		expect(document.head.querySelectorAll('script[data-turnstile-api]')).toHaveLength(1)
@@ -79,7 +79,7 @@ it('shows a retryable error when the Turnstile script cannot load', async () => 
 	dependencies.env.PUBLIC_TURNSTILE_SITE_KEY = 'site-key';
 	let token = 'stale-token';
 	await render(TurnstileWidget, {
-		action: 'sign-in',
+		action: 'registration-submit',
 		get token() {
 			return token;
 		},
@@ -107,7 +107,7 @@ it('renders immediately for a later mount when the Turnstile script is already r
 	let token = '';
 
 	const widget = await render(TurnstileWidget, {
-		action: 'sign-in',
+		action: 'registration-submit',
 		get token() {
 			return token;
 		},
@@ -118,7 +118,7 @@ it('renders immediately for a later mount when the Turnstile script is already r
 
 	await vi.waitFor(() => expect(dependencies.render).toHaveBeenCalledOnce());
 	const options = dependencies.render.mock.calls[0][1];
-	expect(options.action).toBe('sign-in');
+	expect(options.action).toBe('registration-submit');
 	options.callback('verified-token');
 	expect(token).toBe('verified-token');
 	options['expired-callback']();
@@ -141,7 +141,7 @@ it('shows retryable errors for Turnstile challenge and unsupported-client callba
 	let token = 'verified-token';
 
 	await render(TurnstileWidget, {
-		action: 'sign-in',
+		action: 'registration-submit',
 		get token() {
 			return token;
 		},

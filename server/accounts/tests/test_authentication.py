@@ -53,6 +53,13 @@ class WebsiteSessionTests(TestCase):
             401,
         )
 
+    def test_passwords_and_tokens_have_no_api(self):
+        for path in ("register", "token", "token/refresh", "logout"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.client.post(f"/api/auth/{path}/").status_code, 404
+                )
+
     def test_the_cookie_alone_does_not_sign_a_request_in(self):
         self.assertEqual(self.client.get(ME).status_code, 401)
 

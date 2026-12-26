@@ -127,7 +127,7 @@ CREATE DATABASE tnmt_reg_hub_staging WITH OWNER tnmt_reg_hub_staging;
 
 ### Staging demo reset
 
-The staging stack is a demo: its data is fake and is wiped and reseeded every Sunday 04:00 (Vietnam time) by the `reset` service in `compose.staging.yaml`. The players' login (`player@email.com` / `player@123`) is public; the organizer and admin passwords come from `SEED_ORGANIZER_PASSWORD` / `SEED_ADMIN_PASSWORD` in `.env`.
+The staging stack is a demo: its data is fake and is wiped and reseeded every Sunday 04:00 (Vietnam time) by the `reset` service in `compose.staging.yaml`. Players sign in with Authentik; the organizer and admin passwords come from `SEED_ORGANIZER_PASSWORD` / `SEED_ADMIN_PASSWORD` in `.env`.
 
 To reset on demand:
 
