@@ -1,6 +1,7 @@
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from config.health import health
 from config.permissions import DebugOrStaffSchemaPermission
 
 schema_view = SpectacularAPIView.as_view(
@@ -8,6 +9,7 @@ schema_view = SpectacularAPIView.as_view(
 )
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("", include("accounts.urls")),
     path("", include("registrations.urls")),
     path("", include("tournaments.urls")),

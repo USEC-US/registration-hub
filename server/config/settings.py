@@ -102,6 +102,16 @@ LOGGING = {
     "loggers": {"django": {"level": LOG_LEVEL}},
 }
 
+# Unhandled errors are also posted here. The URL is a secret.
+DISCORD_ALERT_WEBHOOK = os.getenv("DISCORD_ALERT_WEBHOOK", "").strip()
+if DISCORD_ALERT_WEBHOOK:
+    LOGGING["handlers"]["discord"] = {
+        "class": "config.alerts.DiscordErrorHandler",
+        "webhook_url": DISCORD_ALERT_WEBHOOK,
+        "site": os.getenv("REDIRECT_ROOT", "localhost"),
+    }
+    LOGGING["loggers"]["django.request"] = {"handlers": ["discord"]}
+
 AUTH_USER_MODEL = "accounts.User"
 
 DEFAULT_FRONTEND_ORIGINS = [

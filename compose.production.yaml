@@ -61,6 +61,11 @@ services:
       # Expires unpaid registrations every minute and refreshes banks daily.
       ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-true}
 
+      # Optional. See "Monitoring" in docs/deployment/production.md.
+      PING_URL_EXPIRE_REGISTRATIONS: ${PING_URL_EXPIRE_REGISTRATIONS:-}
+      PING_URL_SYNC_BANKS: ${PING_URL_SYNC_BANKS:-}
+      DISCORD_ALERT_WEBHOOK: ${DISCORD_ALERT_WEBHOOK:-}
+
       DB_NAME: registration
       DB_USER: registration
       DB_PASSWORD: ${DB_PASSWORD:?}
@@ -126,6 +131,8 @@ services:
       PGDATABASE: registration
       PGPASSWORD: ${DB_PASSWORD:?}
 
+      PING_URL_BACKUP: ${PING_URL_BACKUP:-}
+
     volumes:
       - registration-media:/media:ro
       - ${BACKUP_DIR:?}:/backups
@@ -136,6 +143,8 @@ services:
 
     networks:
       - backend
+      # `backend` has no internet access, and the ping needs it.
+      - egress
 
 
 volumes:
@@ -146,6 +155,8 @@ volumes:
 networks:
   backend:
     internal: true
+
+  egress:
 
   swag:
     external: true
