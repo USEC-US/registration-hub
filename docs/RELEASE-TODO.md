@@ -124,8 +124,11 @@ permission blockers.
 - [ ] **Edge and origin rate limits:** Apply Cloudflare WAF and NGINX
   `limit_req` rules to sensitive POST endpoints per
   [security-rate-limits.md](deployment/security-rate-limits.md).
-- [ ] **Observability:** Add a lightweight health-check endpoint, centralized
-  log collection, error reporting, and downtime/failure alerts.
+- [x] **Health check and alert hooks:** `/api/health/`, job pings and Discord error
+  alerts. See [Monitoring](deployment/production.md#monitoring).
+- [ ] **Set up the uptime monitor:** Create the monitors, fill in the URLs in
+  production's `.env`, and confirm that a test alert arrives.
+- [ ] **Centralized logs:** Collect logs outside the server.
 - [ ] **Runbooks:** Write short organizer operating instructions and an
   incident/rollback runbook (including DB migration rollback constraints).
 - [ ] **Final review and gradual rollout:** Run a final security, privacy, and

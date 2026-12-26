@@ -1,6 +1,15 @@
 #!/bin/sh
 set -eu
 
+# Tells the uptime monitor that a job succeeded, so it can alert when these stop.
+# The URL is a secret; curl does not print it on failure.
+ping_monitor() {
+    url="$1"
+    shift
+    [ -n "${url}" ] || return 0
+    curl -fsS --max-time 5 --output /dev/null "$@" "${url}" || echo "Monitor ping failed." >&2
+}
+
 # Periodic jobs for the api container. A failed job is logged and retried: expiry at
 # its next turn, bank sync after an hour. On TERM the running job finishes first,
 # then the loop exits.
@@ -11,12 +20,15 @@ run_scheduler() {
         if expired=$(/app/server/.venv/bin/python manage.py expire_unpaid_registrations); then
             # Runs every minute, so stay quiet when there was nothing to do.
             [ "${expired}" = "Expired 0 registration(s)." ] || echo "${expired}"
+            ping_monitor "${PING_URL_EXPIRE_REGISTRATIONS:-}"
         else
             echo "Scheduler: expire_unpaid_registrations failed." >&2
         fi
         if [ "$(date +%s)" -ge "${next_bank_sync}" ]; then
             if /app/server/.venv/bin/python manage.py sync_banks; then
                 next_bank_sync=$(($(date +%s) + 86400))
+                # Once a day, so one lost ping would be a false alarm.
+                ping_monitor "${PING_URL_SYNC_BANKS:-}" --retry 5 --retry-all-errors
             else
                 echo "Scheduler: sync_banks failed; retrying in 1h." >&2
                 next_bank_sync=$(($(date +%s) + 3600))
@@ -106,6 +118,7 @@ case "${1:-web}" in
         trap 'exit 0' TERM INT
         while true; do
             if /usr/local/bin/backup; then
+                ping_monitor "${PING_URL_BACKUP:-}" --retry 5 --retry-all-errors
                 sleep 86400 &
             else
                 echo "Backup failed; retrying in 1h." >&2

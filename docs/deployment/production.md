@@ -134,6 +134,36 @@ Set `LOG_LEVEL` in `.env` to change how much is logged (default `INFO`), then ru
 tracebacks. Upgrading replaces the container and deletes its old logs, so save any you
 still need first.
 
+## Monitoring
+
+Run the uptime monitor on a machine that shares nothing with this server, or it goes
+down together with the site. These steps use [Uptime Kuma](https://github.com/louislam/uptime-kuma).
+
+| Monitor | Type | Heartbeat interval |
+| --- | --- | --- |
+| `https://YOUR.HOSTNAME/` | HTTP(s), certificate expiry notification on | 60 seconds, 2 retries |
+| `https://YOUR.HOSTNAME/api/health/` | HTTP(s) | 60 seconds, 2 retries |
+| `expire_unpaid_registrations` | Push | 5 minutes |
+| `sync_banks` | Push | 26 hours |
+| Backup | Push | 26 hours |
+
+`/api/health/` answers `200` when Django can reach the database, and `503` when it
+cannot.
+
+Each push monitor has its own URL. Put them in `.env` as
+`PING_URL_EXPIRE_REGISTRATIONS`, `PING_URL_SYNC_BANKS` and `PING_URL_BACKUP`, then run
+`docker compose up -d`. A job calls its URL only after it succeeds, so the monitor
+alerts when the job fails or stops running. Backups made by hand do not call it. A call
+that does not get through is logged as `Monitor ping failed.`
+
+Set `DISCORD_ALERT_WEBHOOK` to a Discord webhook URL to hear about unhandled server
+errors. The message has only the site, URL pattern and error type, because the rest can
+contain player data; find the traceback in the `api` log. The same error is sent at most
+once every 10 minutes. Errors in scheduled jobs and live-update connections are not sent.
+
+Anyone with these URLs can fake a successful job or post in the channel, so keep them
+secret.
+
 ## Backups
 
 The `backup` service writes two files to `BACKUP_DIR` when it starts and every 24
@@ -199,9 +229,10 @@ touched: put a copy of `compose.yaml` and `.env` in another directory, change it
 `name:` to `registration-hub-drill`, point `BACKUP_DIR` at a copy of the backups, and
 change `registration-hub-production-` in its network aliases to
 `registration-hub-drill-`. Set `ENABLE_SCHEDULER=false`, so the drill does not expire
-registrations. Run the restore steps there, compare the number of registrations with
-production, then remove the drill with `docker compose down -v` **from the drill
-directory**.
+registrations. Empty every `PING_URL_*` and `DISCORD_ALERT_WEBHOOK`, or the drill's
+backups would hide a failure of the real ones. Run the restore steps there, compare the
+number of registrations with production, then remove the drill with
+`docker compose down -v` **from the drill directory**.
 
 ## Upgrade
 
