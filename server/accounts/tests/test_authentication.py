@@ -11,10 +11,10 @@ class WebsiteSessionTests(TestCase):
         self.client = Client(enforce_csrf_checks=True)
         self.client.force_login(self.user)
 
-    def rename(self, *, session_user, **headers):
+    def change_school(self, *, session_user, **headers):
         return self.client.patch(
             ME,
-            {"first_name": "New"},
+            {"institution_label": "New School"},
             content_type="application/json",
             headers={"X-Session-User": session_user, **headers},
         )
@@ -27,6 +27,31 @@ class WebsiteSessionTests(TestCase):
         response = self.client.get(ME, headers={"X-Session-User": "any"})
 
         self.assertEqual(response.json()["id"], self.user.pk)
+
+    def test_asking_while_signed_out_is_not_an_error(self):
+        # SWAG's fail2ban counts every 401 towards a ban of the whole IP address.
+        self.client.logout()
+        response = self.client.get(ME, headers={"X-Session-User": "any"})
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+
+    def test_other_signed_out_requests_are_still_refused(self):
+        token = self.csrf_token()
+        self.client.logout()
+
+        for session_user in ("any", str(self.user.pk)):
+            with self.subTest(session_user=session_user):
+                response = self.change_school(
+                    session_user=session_user, **{"X-CSRFToken": token}
+                )
+                self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            self.client.get(
+                ME, headers={"X-Session-User": str(self.user.pk)}
+            ).status_code,
+            401,
+        )
 
     def test_the_cookie_alone_does_not_sign_a_request_in(self):
         self.assertEqual(self.client.get(ME).status_code, 401)
@@ -43,7 +68,7 @@ class WebsiteSessionTests(TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_a_page_loaded_for_someone_else_is_refused(self):
-        response = self.rename(session_user=str(self.user.pk + 1))
+        response = self.change_school(session_user=str(self.user.pk + 1))
 
         self.assertEqual(response.status_code, 409)
         self.assertEqual(
@@ -52,12 +77,12 @@ class WebsiteSessionTests(TestCase):
 
     def test_changes_need_a_csrf_token(self):
         session_user = str(self.user.pk)
-        self.assertEqual(self.rename(session_user=session_user).status_code, 403)
+        self.assertEqual(self.change_school(session_user=session_user).status_code, 403)
 
-        response = self.rename(
+        response = self.change_school(
             session_user=session_user, **{"X-CSRFToken": self.csrf_token()}
         )
 
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
-        self.assertEqual(self.user.first_name, "New")
+        self.assertEqual(self.user.institution.label, "New School")

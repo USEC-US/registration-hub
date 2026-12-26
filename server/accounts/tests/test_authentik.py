@@ -157,6 +157,34 @@ class AuthentikSignInTests(TestCase):
             (self.user().last_name, self.user().first_name), ("Tran", "An")
         )
 
+    def test_names_follow_authentik_at_every_sign_in(self):
+        self.sign_in()
+        get_user_model().objects.update(is_superuser=True)
+
+        self.sign_in(name="Trần Thị Bình", given_name="Trần Thị Bình")
+        self.assertEqual(
+            (self.user().last_name, self.user().first_name), ("Trần", "Thị Bình")
+        )
+
+        self.sign_in(given_name="Bình", family_name="Lê")
+        self.assertEqual(
+            (self.user().last_name, self.user().first_name), ("Lê", "Bình")
+        )
+
+    def test_a_missing_name_keeps_the_last_one(self):
+        self.sign_in()
+        self.sign_in(name="", given_name=None)
+
+        self.assertEqual(
+            (self.user().last_name, self.user().first_name), ("Nguyễn", "Văn An")
+        )
+
+    def test_a_very_long_name_does_not_block_sign_in(self):
+        self.sign_in()
+        self.sign_in(given_name="A" * 200, family_name="Lê")
+
+        self.assertEqual(self.user().first_name, "A" * 150)
+
     def test_accounts_follow_the_subject_not_the_email(self):
         self.sign_in()
         user = self.user()
@@ -235,6 +263,7 @@ class AuthentikSignInTests(TestCase):
         self.assertTrue(admin.is_superuser)
         self.assertTrue(admin.check_password("strong-password"))
         self.assertEqual(admin.email, "player@example.com")
+        self.assertEqual((admin.last_name, admin.first_name), ("Nguyễn", "Văn An"))
 
     def test_connecting_needs_a_signed_in_account(self):
         create_account(email="player@example.com")
@@ -245,10 +274,13 @@ class AuthentikSignInTests(TestCase):
     def test_a_usec_account_belongs_to_one_account(self):
         self.sign_in()
         self.client = Client()
-        self.client.force_login(create_account(email="other@example.com"))
+        other = create_account(email="other@example.com")
+        self.client.force_login(other)
         self.connect()
 
         self.assertEqual(SocialAccount.objects.get().user, self.user())
+        other.refresh_from_db()
+        self.assertEqual(other.first_name, "Test")
 
     def test_an_account_connects_to_one_usec_account(self):
         self.client.force_login(create_account(email="local@example.com"))

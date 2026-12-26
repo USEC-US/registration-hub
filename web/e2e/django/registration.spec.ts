@@ -157,7 +157,7 @@ test('signing out ends the session and clears saved registrations', async ({ pag
 	const me = await page.request.get(`${api}/api/account/me/`, {
 		headers: { 'X-Session-User': 'any' }
 	});
-	expect(me.status()).toBe(401);
+	expect(me.status()).toBe(204);
 });
 
 test('guest captain submits a team with catalogue snapshots and private contacts', async ({

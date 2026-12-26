@@ -16,7 +16,9 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from requests import RequestException
 from rest_framework import generics
+from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework_simplejwt.views import (
@@ -28,6 +30,7 @@ from rest_framework_simplejwt.views import (
 from config.http import PrivateResponseMixin
 from config.turnstile import require_turnstile
 
+from .authentication import SESSION_USER_HEADER
 from .models import Institution
 from .serializers import (
     AccountRegistrationSerializer,
@@ -201,3 +204,14 @@ class CurrentUserView(PrivateResponseMixin, generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+    def handle_exception(self, exc):
+        # "Nobody" is a normal answer to "who is signed in?". As a 401 on every page
+        # load, it would make SWAG's fail2ban ban signed-out visitors.
+        if (
+            isinstance(exc, NotAuthenticated)
+            and self.request.method == "GET"
+            and self.request.headers.get(SESSION_USER_HEADER) == "any"
+        ):
+            return Response(status=204)
+        return super().handle_exception(exc)
