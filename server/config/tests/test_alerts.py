@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 import urllib.error
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.conf import settings
 from django.db import OperationalError
@@ -79,6 +79,37 @@ class DiscordErrorHandlerTests(TestCase):
         with patch("config.health.connection.cursor", side_effect=OperationalError):
             self.client.get("/api/health/")
         self.urlopen.assert_not_called()
+
+    def test_retries_a_failed_alert(self):
+        for headers, delay in (
+            ({"Retry-After": "7"}, 7),
+            ({"Retry-After": "86400"}, 60),
+            ({"Retry-After": "Sat, 26 Dec 2026 13:00:00 GMT"}, 5),
+            (None, 5),
+        ):
+            with self.subTest(headers=headers):
+                self.monotonic.return_value += REPEAT_AFTER_SECONDS
+                self.urlopen.reset_mock()
+                self.time.sleep.reset_mock()
+                self.urlopen.side_effect = [
+                    urllib.error.HTTPError(WEBHOOK, 429, "", headers, None),
+                    MagicMock(),
+                ]
+                self.break_a_page()
+                self.time.sleep.assert_called_once_with(delay)
+
+                # It arrived in the end, so repeats stay muted.
+                self.break_a_page()
+                self.assertEqual(self.urlopen.call_count, 2)
+
+    def test_an_alert_that_never_arrived_does_not_mute_the_next_one(self):
+        self.urlopen.side_effect = TimeoutError
+        self.break_a_page()
+        self.assertEqual(self.urlopen.call_count, 3)
+
+        self.urlopen.side_effect = None
+        self.break_a_page()
+        self.assertEqual(self.urlopen.call_count, 4)
 
     def test_a_failed_alert_does_not_log_the_webhook_url(self):
         for error in (
