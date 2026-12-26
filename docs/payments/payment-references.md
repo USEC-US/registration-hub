@@ -44,7 +44,7 @@ Apply the additive migrations and run `bootstrap_organizers` before using the up
 
 ## Current private sessions and local QR
 
-`POST /api/registrations/resume/` locates a committed submission using its saved credential. `POST /api/registrations/{id}/payment-session/` and `/payment-proof/` accept that entry's credential or its submitting account's JWT. Private responses, including failures, use `Cache-Control: private, no-store`; identity and contact snapshots are confined to the private session. A supplied wrong credential never falls through to another authority.
+`POST /api/registrations/resume/` locates a committed submission using its saved credential. `POST /api/registrations/{id}/payment-session/` and `/payment-proof/` accept that entry's credential or its submitting account's session. Private responses, including failures, use `Cache-Control: private, no-store`; identity and contact snapshots are confined to the private session. A supplied wrong credential never falls through to another authority.
 
 The backend generates QR images locally using VietQR `QRIBFTTA`, provider `A000000727`, country `VN`, and currency `704`. Amounts must be positive whole-dong values, without rounding. The QR transfer-content field supports at most 25 characters. Longer valid transfer text uses a bank-and-amount QR with explicit copy/paste instructions; downloaded images include the full text and warning. The tournament transfer-content limit remains independently configurable; no text is truncated.
 

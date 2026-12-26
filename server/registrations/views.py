@@ -15,7 +15,6 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from config.turnstile import require_turnstile
 
@@ -44,7 +43,7 @@ from .services import submit_payment_attempt, submit_registration
 
 @extend_schema(exclude=True)
 class PaymentProofView(PrivateResponseMixin, APIView):
-    authentication_classes = [JWTAuthentication, SessionAuthentication]
+    authentication_classes = [SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request, path):

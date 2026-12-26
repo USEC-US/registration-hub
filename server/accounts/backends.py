@@ -1,4 +1,4 @@
-"""Password sign-in with limits on failed attempts, for players and the admin."""
+"""Password sign-in with limits on failed attempts. Only Django Admin offers it."""
 
 from contextlib import suppress
 from hashlib import sha256

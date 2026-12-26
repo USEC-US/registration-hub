@@ -92,7 +92,7 @@ permission blockers.
   Django's session cookie. It no longer keeps tokens in the browser.
 - [x] **Update realtime WebSocket auth:** Private topics use the session cookie, and
   the session is checked again before each update.
-- [ ] **Retire custom password auth:** Remove custom password registration,
+- [x] **Retire custom password auth:** Remove custom password registration,
   login, and refresh endpoints; confirm guest registration still works without
   signing in.
 - [ ] **Update auth test suite:** Update backend, frontend, and Playwright e2e

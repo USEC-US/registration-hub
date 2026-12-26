@@ -11,7 +11,6 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 import os
-from datetime import timedelta
 from pathlib import Path
 
 from corsheaders.defaults import default_headers
@@ -59,7 +58,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Django REST Framework and related packages
     "rest_framework",
-    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "django_filters",
     "config.apps.ConfigConfig",
@@ -191,10 +189,6 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        # Prefer JWT for API calls, always.
-        # unless there's a better method/way.
-        # It will be operated under a different subdomain anyway.
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
         "accounts.authentication.WebsiteSessionAuthentication",
     ],
     "DEFAULT_FILTER_BACKENDS": [
@@ -203,15 +197,6 @@ REST_FRAMEWORK = {
     # Default 0 so DRF trusts Uvicorn's --proxy-headers validated REMOTE_ADDR
     # instead of raw spoofable X-Forwarded-For values.
     "NUM_PROXIES": int(os.getenv("DRF_NUM_PROXIES", "0")),
-}
-
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
-    "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": True,
-    "UPDATE_LAST_LOGIN": True,
-    "CHECK_REVOKE_TOKEN": True,
 }
 
 SPECTACULAR_SETTINGS = {

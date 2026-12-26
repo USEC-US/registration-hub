@@ -2,19 +2,15 @@ import ast
 import re
 from pathlib import Path
 
-import django.contrib.auth.password_validation
 import django.core.validators
 import rest_framework.fields
-import rest_framework_simplejwt.serializers
 from django.test import SimpleTestCase
 
 SERVER = Path(__file__).resolve().parents[2]
 WEB = SERVER.parent / "web/src/lib"
 LIBRARIES = (
-    django.contrib.auth.password_validation,
     django.core.validators,
     rest_framework.fields,
-    rest_framework_simplejwt.serializers,
 )
 
 

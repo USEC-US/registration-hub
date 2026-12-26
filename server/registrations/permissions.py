@@ -13,7 +13,7 @@ class IsRegistrationSubmitter(BasePermission):
 
 
 def _authorize_registration(registration_id, *, credential, user):
-    """A supplied credential must succeed; it never falls through to JWT authority."""
+    """A supplied credential must succeed; it never falls through to the session."""
     from django.core.exceptions import ValidationError as DjangoValidationError
     from django.http import Http404
     from rest_framework.exceptions import ValidationError

@@ -7,7 +7,7 @@ from allauth.socialaccount.providers.openid_connect.views import login as oidc_l
 from allauth.socialaccount.providers.openid_connect.views import logout as oidc_logout
 from django.conf import settings
 from django.contrib import admin
-from django.contrib.auth import get_user_model, logout
+from django.contrib.auth import logout
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
 from django.http import HttpResponse
@@ -20,31 +20,12 @@ from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
-from rest_framework_simplejwt.exceptions import InvalidToken
-from rest_framework_simplejwt.views import (
-    TokenBlacklistView,
-    TokenObtainPairView,
-    TokenRefreshView,
-)
 
 from config.http import PrivateResponseMixin
-from config.turnstile import require_turnstile
 
 from .authentication import SESSION_USER_HEADER
 from .models import Institution
-from .serializers import (
-    AccountRegistrationSerializer,
-    CurrentUserSerializer,
-    InstitutionSerializer,
-)
-
-
-class _ScopedIpThrottle(SimpleRateThrottle):
-    def get_cache_key(self, request, view):
-        return self.cache_format % {
-            "scope": self.scope,
-            "ident": self.get_ident(request),
-        }
+from .serializers import CurrentUserSerializer, InstitutionSerializer
 
 
 def authentik_login(request, provider_id):
@@ -96,36 +77,15 @@ def admin_logout(request):
     return admin.site.logout(request)
 
 
-class InstitutionSearchThrottle(_ScopedIpThrottle):
+class InstitutionSearchThrottle(SimpleRateThrottle):
     scope = "institution-search"
     rate = "120/minute"
 
-
-class AccountRegistrationThrottle(_ScopedIpThrottle):
-    scope = "account-register"
-    rate = "120/hour"
-
-
-class AuthTokenThrottle(_ScopedIpThrottle):
-    scope = "auth-token"
-    rate = "120/minute"
-
-
-class AuthRefreshThrottle(_ScopedIpThrottle):
-    scope = "auth-refresh"
-    rate = "60/minute"
-
-
-class AuthLogoutThrottle(_ScopedIpThrottle):
-    scope = "auth-logout"
-    rate = "60/minute"
-
-
-def _extract_turnstile_token(data) -> str:
-    if not hasattr(data, "get"):
-        return ""
-    token = data.get("turnstile_token", "")
-    return token if isinstance(token, str) else ""
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
 
 
 class InstitutionSearchView(generics.ListAPIView):
@@ -154,48 +114,6 @@ class InstitutionSearchView(generics.ListAPIView):
             )
             .order_by("label")[:20]
         )
-
-
-class AccountRegistrationView(PrivateResponseMixin, generics.CreateAPIView):
-    serializer_class = AccountRegistrationSerializer
-    permission_classes = [AllowAny]
-    throttle_classes = [AccountRegistrationThrottle]
-
-    def create(self, request, *args, **kwargs):
-        # Verify Turnstile before serializer validation so uniqueness checks cannot
-        # be used for zero-CAPTCHA email enumeration.
-        require_turnstile(
-            request,
-            token=_extract_turnstile_token(request.data),
-            expected_action="account-register",
-        )
-        return super().create(request, *args, **kwargs)
-
-
-class TurnstileProtectedTokenObtainPairView(PrivateResponseMixin, TokenObtainPairView):
-    throttle_classes = [AuthTokenThrottle]
-
-    def post(self, request, *args, **kwargs):
-        require_turnstile(
-            request,
-            token=_extract_turnstile_token(request.data),
-            expected_action="sign-in",
-        )
-        return super().post(request, *args, **kwargs)
-
-
-class PrivateTokenRefreshView(PrivateResponseMixin, TokenRefreshView):
-    throttle_classes = [AuthRefreshThrottle]
-
-    def post(self, request, *args, **kwargs):
-        try:
-            return super().post(request, *args, **kwargs)
-        except get_user_model().DoesNotExist as error:
-            raise InvalidToken("Token user no longer exists.") from error
-
-
-class AccountLogoutView(PrivateResponseMixin, TokenBlacklistView):
-    throttle_classes = [AuthLogoutThrottle]
 
 
 class CurrentUserView(PrivateResponseMixin, generics.RetrieveUpdateAPIView):

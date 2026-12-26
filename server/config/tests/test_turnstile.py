@@ -27,7 +27,7 @@ class TurnstileVerificationTests(TestCase):
             patch.object(turnstile, "_debug_bypass_warning_emitted", False),
             self.assertLogs("config.turnstile", level="WARNING") as captured,
         ):
-            result = verify_turnstile_token("", expected_action="sign-in")
+            result = verify_turnstile_token("", expected_action="registration-submit")
 
         self.assertTrue(result.success)
         self.assertEqual(len(captured.records), 1)
@@ -38,7 +38,7 @@ class TurnstileVerificationTests(TestCase):
     def test_debug_without_secret_bypasses_verification(self):
         result = verify_turnstile_token(
             "",
-            expected_action="sign-in",
+            expected_action="registration-submit",
             remote_ip="127.0.0.1",
         )
 
@@ -50,7 +50,7 @@ class TurnstileVerificationTests(TestCase):
     def test_production_without_secret_rejects(self):
         result = verify_turnstile_token(
             "token",
-            expected_action="sign-in",
+            expected_action="registration-submit",
             remote_ip="203.0.113.10",
         )
 
@@ -61,9 +61,13 @@ class TurnstileVerificationTests(TestCase):
     @override_settings(DEBUG=False, TURNSTILE_SECRET_KEY="secret")
     def test_siteverify_success_accepts_matching_action(self):
         with patch("config.turnstile.urllib.request.urlopen") as urlopen:
-            urlopen.return_value = _Response(b'{"success": true, "action": "sign-in"}')
+            urlopen.return_value = _Response(
+                b'{"success": true, "action": "registration-submit"}'
+            )
 
-            result = verify_turnstile_token("token", expected_action="sign-in")
+            result = verify_turnstile_token(
+                "token", expected_action="registration-submit"
+            )
 
         self.assertTrue(result.success)
         self.assertFalse(result.bypassed)
@@ -75,7 +79,9 @@ class TurnstileVerificationTests(TestCase):
                 b'{"success": false, "error-codes": ["timeout-or-duplicate"]}'
             )
 
-            result = verify_turnstile_token("token", expected_action="sign-in")
+            result = verify_turnstile_token(
+                "token", expected_action="registration-submit"
+            )
 
         self.assertFalse(result.success)
         self.assertEqual(result.error_codes, ("timeout-or-duplicate",))
@@ -84,10 +90,12 @@ class TurnstileVerificationTests(TestCase):
     def test_siteverify_action_mismatch_rejects(self):
         with patch("config.turnstile.urllib.request.urlopen") as urlopen:
             urlopen.return_value = _Response(
-                b'{"success": true, "action": "account-register"}'
+                b'{"success": true, "action": "payment-proof-submit"}'
             )
 
-            result = verify_turnstile_token("token", expected_action="sign-in")
+            result = verify_turnstile_token(
+                "token", expected_action="registration-submit"
+            )
 
         self.assertFalse(result.success)
         self.assertEqual(result.error_codes, ("action-mismatch",))
@@ -97,7 +105,9 @@ class TurnstileVerificationTests(TestCase):
         with patch("config.turnstile.urllib.request.urlopen") as urlopen:
             urlopen.return_value = _Response(b'{"success": true}')
 
-            result = verify_turnstile_token("token", expected_action="sign-in")
+            result = verify_turnstile_token(
+                "token", expected_action="registration-submit"
+            )
 
         self.assertFalse(result.success)
         self.assertEqual(result.error_codes, ("action-mismatch",))

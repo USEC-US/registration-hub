@@ -30,3 +30,7 @@ class WebsiteSessionAuthentication(SessionAuthentication):
             raise SessionChanged
         self.enforce_csrf(request)
         return user, None
+
+    def authenticate_header(self, request):
+        # Without this, DRF answers 403, and the website would not see that a session ended.
+        return "Session"
