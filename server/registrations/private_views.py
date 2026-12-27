@@ -24,18 +24,23 @@ from .services import submit_payment_attempt
 
 class PrivateRegistrationThrottle(SimpleRateThrottle):
     scope = "private-registration"
-    rate = "120/hour"
+    rate = "1200/hour"
 
     def get_cache_key(self, request, view):
+        ident = (
+            f"user:{request.user.pk}"
+            if request.user and request.user.is_authenticated
+            else self.get_ident(request)
+        )
         return self.cache_format % {
             "scope": self.scope,
-            "ident": self.get_ident(request),
+            "ident": ident,
         }
 
 
 class PrivateProofThrottle(PrivateRegistrationThrottle):
     scope = "private-payment-proof"
-    rate = "30/hour"
+    rate = "300/hour"
 
 
 @extend_schema(

@@ -66,9 +66,10 @@ open items from Phases 7–10 in [TODO.md](TODO.md).
 - [ ] **Triage and close blockers:** Separate launch blockers from post-launch
   improvements, fix critical workflow/UX/data-loss issues, and add regression
   tests.
-- [ ] **Review shared-IP payment-proof limit:** Confirm whether the `30/hour/IP`
-  payment-proof upload throttle (`server/registrations/private_views.py`) is
-  safe for campus NAT / on-site registration booths.
+- [x] **Review shared-IP payment-proof limit:** Raised campus-NAT limits across
+  NGINX (`5r/s`, burst `100`), private sessions/proofs (`1200/hour` and
+  `300/hour`, isolated per user when signed in), guest submits (`600/hour`),
+  institution search (`600/minute`), and unpaid holds (`25/IP/division`).
 
 ### Exit gate — Internal ready
 

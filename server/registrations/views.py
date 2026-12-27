@@ -100,7 +100,7 @@ class UserRegistrationSubmitThrottle(SimpleRateThrottle):
 
 class GuestRegistrationSubmitThrottle(SimpleRateThrottle):
     scope = "registration-submit-guest"
-    rate = "120/hour"
+    rate = "600/hour"
 
     def get_cache_key(self, request, view):
         if request.user and request.user.is_authenticated:
@@ -349,7 +349,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
 
 
 class PaymentReferenceThrottle(SimpleRateThrottle):
-    rate = "30/hour"
+    rate = "300/hour"
     scope = "payment-reference"
 
     def get_cache_key(self, request, view):

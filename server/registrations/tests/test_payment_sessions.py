@@ -464,3 +464,70 @@ class PaymentSessionTests(APITestCase):
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(second.status_code, 429)
         self.assertEqual(other.status_code, 201, other.data)
+
+    def test_signed_in_private_endpoints_throttle_per_user_not_shared_ip(self):
+        from unittest.mock import patch
+
+        from django.core.cache import cache
+
+        from registrations.private_views import (
+            PrivateProofThrottle,
+            PrivateRegistrationThrottle,
+        )
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        guest_reg = self.create_saved()
+        other_reg = self._create_registration(self.other_user)
+
+        with patch.object(PrivateRegistrationThrottle, "rate", "1/hour"):
+            self.client.force_authenticate(user=self.owner)
+            self.assertEqual(self.session(self.registration).status_code, 200)
+            self.assertEqual(self.session(self.registration).status_code, 429)
+
+            self.client.force_authenticate(user=self.other_user)
+            self.assertEqual(self.session(other_reg).status_code, 200)
+
+            self.client.force_authenticate(user=None)
+            self.assertEqual(self.private_session(guest_reg).status_code, 200)
+
+        cache.clear()
+        with patch.object(PrivateProofThrottle, "rate", "1/hour"):
+            self.client.force_authenticate(user=self.owner)
+            self.assertEqual(
+                self.client.post(
+                    f"/api/registrations/{self.registration.pk}/payment-proof/",
+                    {"proof_file": payment_image()},
+                    format="multipart",
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
+                    f"/api/registrations/{self.registration.pk}/payment-proof/",
+                    {"proof_file": payment_image()},
+                    format="multipart",
+                ).status_code,
+                429,
+            )
+
+            self.client.force_authenticate(user=self.other_user)
+            self.assertEqual(
+                self.client.post(
+                    f"/api/registrations/{other_reg.pk}/payment-proof/",
+                    {"proof_file": payment_image()},
+                    format="multipart",
+                ).status_code,
+                200,
+            )
+
+            self.client.force_authenticate(user=None)
+            self.assertEqual(
+                self.client.post(
+                    f"/api/registrations/{guest_reg.pk}/payment-proof/",
+                    {"proof_file": payment_image()},
+                    format="multipart",
+                    HTTP_X_REGISTRATION_ACCESS=self.secret,
+                ).status_code,
+                200,
+            )

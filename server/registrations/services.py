@@ -43,8 +43,8 @@ from .reservations import (
 )
 
 # Unpaid entries hold a slot until their deadline. Players on a campus network can
-# share one address, so this must leave room for several teams paying at once.
-UNPAID_ENTRIES_PER_ADDRESS = 5
+# share one address, so this must leave room for many teams paying at once.
+UNPAID_ENTRIES_PER_ADDRESS = 25
 
 
 # Letters that render as nothing, so category alone does not catch them.

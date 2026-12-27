@@ -373,13 +373,17 @@ class GuestSubmissionTests(APITestCase):
         )
 
     def test_one_address_cannot_hold_many_unpaid_slots(self):
-        held = [self.submit_unpaid(index) for index in range(5)]
-        self.assertEqual([response.status_code for response in held], [201] * 5)
-        refused = self.submit_unpaid(5)
+        from registrations.services import UNPAID_ENTRIES_PER_ADDRESS
+
+        limit = UNPAID_ENTRIES_PER_ADDRESS
+        self.assertEqual(limit, 25)
+        held = [self.submit_unpaid(index) for index in range(limit)]
+        self.assertEqual([response.status_code for response in held], [201] * limit)
+        refused = self.submit_unpaid(limit)
         self.assertEqual(refused.status_code, 400)
         self.assertIn("Too many unpaid registrations", str(refused.data))
         self.assertEqual(
-            self.submit_unpaid(6, REMOTE_ADDR="203.0.113.9").status_code, 201
+            self.submit_unpaid(limit + 1, REMOTE_ADDR="203.0.113.9").status_code, 201
         )
 
         # A submitted proof frees the place, and so does an expired hold.
@@ -389,23 +393,27 @@ class GuestSubmissionTests(APITestCase):
             amount=self.tournament_game.fee_amount,
             currency="VND",
         )
-        self.assertEqual(self.submit_unpaid(7).status_code, 201)
-        self.assertEqual(self.submit_unpaid(8).status_code, 400)
+        self.assertEqual(self.submit_unpaid(limit + 2).status_code, 201)
+        self.assertEqual(self.submit_unpaid(limit + 3).status_code, 400)
         Registration.objects.filter(pk=held[1].data["id"]).update(
             payment_due_at=timezone.now()
         )
-        self.assertEqual(self.submit_unpaid(9).status_code, 201)
+        self.assertEqual(self.submit_unpaid(limit + 4).status_code, 201)
 
     def test_unpaid_limit_covers_a_whole_ipv6_network(self):
+        from registrations.services import UNPAID_ENTRIES_PER_ADDRESS
+
+        limit = UNPAID_ENTRIES_PER_ADDRESS
         # One home line can use every address in its /64.
-        for index in range(5):
+        for index in range(limit):
             response = self.submit_unpaid(index, REMOTE_ADDR=f"2001:db8:1:2::{index}")
             self.assertEqual(response.status_code, 201)
         self.assertEqual(
-            self.submit_unpaid(5, REMOTE_ADDR="2001:db8:1:2:a::1").status_code, 400
+            self.submit_unpaid(limit, REMOTE_ADDR="2001:db8:1:2:a::1").status_code, 400
         )
         self.assertEqual(
-            self.submit_unpaid(6, REMOTE_ADDR="2001:db8:1:3::1").status_code, 201
+            self.submit_unpaid(limit + 1, REMOTE_ADDR="2001:db8:1:3::1").status_code,
+            201,
         )
 
     def test_unpaid_limit_keeps_ipv4_mapped_addresses_apart(self):
