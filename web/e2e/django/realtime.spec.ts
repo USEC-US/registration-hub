@@ -47,7 +47,7 @@ async function organizerPage(context: BrowserContext) {
 	await page.goto(`${api}/admin/`);
 	await page.locator('#id_username').fill('journey-organizer@example.test');
 	await page.locator('#id_password').fill(password);
-	await page.locator('button[type=submit], input[type=submit]').click();
+	await page.getByRole('button', { name: /Log in/ }).click();
 	await expect(page).toHaveURL(`${api}/admin/`);
 	return page;
 }
