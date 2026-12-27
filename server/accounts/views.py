@@ -79,7 +79,7 @@ def admin_logout(request):
 
 class InstitutionSearchThrottle(SimpleRateThrottle):
     scope = "institution-search"
-    rate = "120/minute"
+    rate = "600/minute"
 
     def get_cache_key(self, request, view):
         return self.cache_format % {
