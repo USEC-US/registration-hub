@@ -14,10 +14,10 @@ from e2e.fixtures import write_private_fixture
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 os.environ["DEBUG"] = "true"
 os.environ["TURNSTILE_SECRET_KEY"] = ""
-os.environ["OIDC_SERVER_URL"] = ""
 os.environ["DJANGO_ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"
 os.environ["CORS_ALLOWED_ORIGINS"] = "http://127.0.0.1:4175"
 os.environ["CSRF_ALLOWED_ORIGINS"] = "http://127.0.0.1:4175"
+os.environ["REDIRECT_ROOT"] = "http://127.0.0.1:4175"
 
 
 def seed():
@@ -523,11 +523,14 @@ def seed():
             return fixture_path
 
 
-def add_sign_in_route():
-    """Stand in for Authentik, which these tests cannot reach."""
+def add_sign_in_route(oidc_provider):
+    """Test-only helpers for quick session seeding and loopback OIDC control."""
+    import json
+
     from django.contrib.auth import get_user_model, login
-    from django.http import HttpResponse
+    from django.http import HttpResponse, JsonResponse
     from django.urls import path
+    from django.views.decorators.csrf import csrf_exempt
 
     from config import urls
 
@@ -536,10 +539,37 @@ def add_sign_in_route():
         login(request, user)
         return HttpResponse(status=204)
 
+    @csrf_exempt
+    def configure_oidc(request):
+        payload = json.loads(request.body or b"{}")
+        if "logout_sub" in payload:
+            return JsonResponse(
+                {
+                    "logout_token": oidc_provider.logout_token(
+                        sub=payload["logout_sub"],
+                        sid=payload.get("sid"),
+                    )
+                }
+            )
+        oidc_provider.configure(
+            claims=payload.get("claims"),
+            sid=payload.get("sid", "e2e-session-1"),
+            cancel=bool(payload.get("cancel", False)),
+        )
+        return HttpResponse(status=204)
+
     urls.urlpatterns.append(path("e2e/sign-in/", sign_in))
+    urls.urlpatterns.append(path("e2e/oidc/", configure_oidc))
 
 
 def main():
+    from e2e.oidc import CLIENT_ID, CLIENT_SECRET, LoopbackOidcProvider
+
+    oidc_provider = LoopbackOidcProvider()
+    os.environ["OIDC_SERVER_URL"] = oidc_provider.issuer
+    os.environ["OIDC_CLIENT_ID"] = CLIENT_ID
+    os.environ["OIDC_CLIENT_SECRET"] = CLIENT_SECRET
+
     import django
 
     django.setup()
@@ -567,7 +597,7 @@ def main():
             connection.creation.create_test_db(verbosity=0, autoclobber=False)
             created = True
             fixture_path = seed()
-            add_sign_in_route()
+            add_sign_in_route(oidc_provider)
             print(f"Browser fixture database ready: {database_name}", flush=True)
             uvicorn.run(
                 "config.asgi:application",
@@ -576,6 +606,7 @@ def main():
                 log_level="warning",
             )
         finally:
+            oidc_provider.close()
             if fixture_path is not None:
                 fixture_path.unlink(missing_ok=True)
             connections.close_all()

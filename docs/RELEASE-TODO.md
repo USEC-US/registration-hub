@@ -96,9 +96,11 @@ permission blockers.
 - [x] **Retire custom password auth:** Remove custom password registration,
   login, and refresh endpoints; confirm guest registration still works without
   signing in.
-- [ ] **Update auth test suite:** Update backend, frontend, and Playwright e2e
-  tests to cover OIDC sign-in, logout, expired sessions, and organizer group
-  mapping.
+- [x] **Update auth test suite:** Backend (`server/accounts/tests/test_authentik.py`),
+  frontend (`web/src/routes/auth-pages.svelte.spec.ts`,
+  `web/src/lib/states/auth-state.test.ts`), and full-stack Playwright e2e
+  (`web/e2e/django/auth.spec.ts` against loopback OIDC in `server/e2e/oidc.py`)
+  cover OIDC sign-in, logout, expired sessions, and organizer group mapping.
 
 ## Stage 4: SePay integration (3–5 days)
 
