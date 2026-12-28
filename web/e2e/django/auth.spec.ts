@@ -68,7 +68,11 @@ test('website OIDC sign-in handles cancellation, syncs profile identity, and log
 	await page.evaluate(() => {
 		localStorage.setItem('usec-registration-draft:v1:999', '{"step":"details"}');
 	});
+	const endSession = page.waitForRequest(
+		(r) => r.url().includes('/end-session/') && r.url().includes('id_token_hint=')
+	);
 	await page.getByRole('link', { name: 'Log out', exact: true }).click();
+	await endSession;
 
 	await expect(page).toHaveURL(/\/en\/?$/);
 	await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
