@@ -145,9 +145,12 @@ permission blockers.
   Alloy, and add metrics and traces later if they are needed. Use Cloudflare
   Observability for edge traffic; it does not document a way to collect our container
   logs.
-- [ ] **Runbooks:** Write the incident/rollback runbook first (including DB migration
-  rollback constraints), before the first real event. Then write short organizer
-  operating instructions.
+- [x] **Incident and rollback runbook:** [incident-rollback.md](deployment/incident-rollback.md)
+  and the zero-write-loss [upgrade checklist](deployment/production.md#upgrade) cover
+  Tier 1 and Tier 2 rollbacks, DB migration rollback constraints, and post-outage
+  unpaid hold extension; rehearsed end-to-end in a local Compose drill.
+- [ ] **Organizer operating instructions:** Write short operating instructions for
+  organizers.
 - [ ] **Final review and gradual rollout:** After the planned refactors, run a final
   security, privacy, and smoke-test pass, then open to external participants gradually.
 
