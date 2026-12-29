@@ -1,6 +1,6 @@
 # Release Readiness TODO
 
-Updated: 2026-12-24.
+Updated: 2026-12-29.
 
 This checklist tracks the remaining work to take the project from the completed
 feature/security baseline (Phases 1–6 and PR #22 security hardening) to
@@ -20,8 +20,10 @@ open items from Phases 7–10 in [TODO.md](TODO.md).
   (OIDC) before public launch; keep guest registration auth-free.
 - **Concurrency:** Stay on a single Uvicorn worker (no Redis required for
   Channels or throttles while single-worker).
-- **Order of work:** Validate features via usability testing before layering on
-  Authentik OIDC and SePay.
+- **Usability testing:** No testers or tournaments are available this semester, so the
+  first real event in production replaces the planned sessions. Keep it free or small.
+- **Order of work:** Rollback runbook, persistent logs, phone and bank payment check,
+  refactors, final audit, first small event, then SePay with its own short audit.
 
 ---
 
@@ -55,14 +57,14 @@ open items from Phases 7–10 in [TODO.md](TODO.md).
 - [ ] **Responsive and accessibility pass:** Check participant and organizer
   workflows on narrow mobile viewports and desktop screens (forms, payment QR
   stage, brackets, TFT standings, Django Unfold admin).
-- [ ] **Participant usability sessions (3–5 players):** Test guest vs signed-in
-  registration, captain vs manager submission, solo/TFT registration, VietQR
-  payment + proof upload, saved guest return access, and live bracket/TFT
-  updates.
-- [ ] **Organizer usability sessions (2–3 staff):** Test tournament and division
-  setup, combined registration/payment approval and rejection, seeding and
-  publishing (SE, DE, RR, Swiss, TFT), score entry, and post-publish
-  corrections.
+- [ ] **Phone and bank payment check:** On a real phone, register, pay a small amount
+  through a real bank app, upload the proof, and approve it. Do this before accepting
+  paid registrations.
+- [ ] **First real event (replaces the usability sessions):** Run one small event in
+  production and collect feedback from players and organizers through the feedback form.
+  Cover registration, payment proof, approval, seeding, score entry and corrections.
+  Keep a separate copy of the scores as a fallback. The TFT flow already passes an
+  automated 16-player event ([tft.spec.ts](../web/e2e/django/tft.spec.ts)).
 - [ ] **Triage and close blockers:** Separate launch blockers from post-launch
   improvements, fix critical workflow/UX/data-loss issues, and add regression
   tests.
@@ -121,21 +123,33 @@ permission blockers.
 
 ## Stage 5: External production hardening (1–2 days)
 
-- [ ] **Production domain and secrets:** Configure final domain, HTTPS,
-  `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_ALLOWED_ORIGINS`, and
-  live Cloudflare Turnstile keys with `TURNSTILE_ALLOWED_HOSTNAMES` enforced.
-- [ ] **Edge and origin rate limits:** Apply Cloudflare WAF and NGINX
-  `limit_req` rules to sensitive POST endpoints per
+- [x] **Production domain and secrets:** `giaidau.hcmusec.com` serves HTTPS with a live
+  Turnstile site key. DNS, redirect, certificate, TLS versions and headers were checked
+  from outside on 2026-12-29.
+- [ ] **Clean up proxy response headers:** SWAG adds its own
+  `Access-Control-Allow-Origin` to every response. Remove it, because Django already
+  sends the right one. Also send `Strict-Transport-Security` on error responses.
+- [ ] **Accept production traffic only through Cloudflare:** Make the origin refuse other
+  requests for the production hostname, so the Cloudflare rules always apply.
+- [x] **Edge and origin rate limits:** Cloudflare WAF and NGINX `limit_req` rules cover
+  the sensitive POST endpoints in
   [security-rate-limits.md](deployment/security-rate-limits.md).
+- [ ] **Tune Turnstile and Cloudflare rules:** Watch `429` responses and failed Turnstile
+  checks during the first real event, especially from campus networks. Confirm that NGINX
+  sees visitors' addresses, not Cloudflare's.
 - [x] **Health check and alert hooks:** `/api/health/`, job pings and Discord error
   alerts. See [Monitoring](deployment/production.md#monitoring).
-- [ ] **Set up the uptime monitor:** Create the monitors, fill in the URLs in
-  production's `.env`, and confirm that a test alert arrives.
-- [ ] **Centralized logs:** Collect logs outside the server.
-- [ ] **Runbooks:** Write short organizer operating instructions and an
-  incident/rollback runbook (including DB migration rollback constraints).
-- [ ] **Final review and gradual rollout:** Run a final security, privacy, and
-  smoke-test pass, then open to external participants gradually.
+- [x] **Set up the uptime monitor.**
+- [ ] **Persistent logs:** Keep container logs after an upgrade, and limit their size.
+- [ ] **Centralized logs:** Collect logs outside the server. Start with Loki, Grafana and
+  Alloy, and add metrics and traces later if they are needed. Use Cloudflare
+  Observability for edge traffic; it does not document a way to collect our container
+  logs.
+- [ ] **Runbooks:** Write the incident/rollback runbook first (including DB migration
+  rollback constraints), before the first real event. Then write short organizer
+  operating instructions.
+- [ ] **Final review and gradual rollout:** After the planned refactors, run a final
+  security, privacy, and smoke-test pass, then open to external participants gradually.
 
 ### Exit gate — External ready
 
