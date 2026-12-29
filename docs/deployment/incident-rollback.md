@@ -166,14 +166,17 @@ pre-upgrade backup `$STAMP`:
            `$STAMP`, and run the first validation block in
            [`production.md#restore`](production.md#restore). **Continue only after it
            prints `Backup OK`.**
-        2. Archive the damaged volume to `/srv/incident/db` and recreate a clean
-           volume (the live volume is removed only if `cp -a` succeeds):
+        2. Archive the uploads volume to `/srv/incident/media.tar` and the damaged
+           database volume to `/srv/incident/db`, then recreate a clean database
+           volume (the live volume is removed only if both copies succeed):
 
            ```sh
-           sudo install -d -m 0700 /srv/incident/db
+           sudo install -d -m 0700 /srv/incident /srv/incident/db
            docker compose rm -sf db
-           docker run --rm -v registration-hub-production_registration-db:/from:ro \
-             -v /srv/incident/db:/to postgres:19 cp -a /from/. /to/ &&
+           docker run --rm -v registration-hub-production_registration-media:/from:ro \
+             -v /srv/incident:/to postgres:19 tar -C /from -cf /to/media.tar . &&
+             docker run --rm -v registration-hub-production_registration-db:/from:ro \
+               -v /srv/incident/db:/to postgres:19 cp -a /from/. /to/ &&
              docker volume rm registration-hub-production_registration-db &&
              docker compose up -d --wait db
            ```
@@ -181,8 +184,10 @@ pre-upgrade backup `$STAMP`:
         3. Finish [`production.md#restore`](production.md#restore) from its restore
            block (which extends unpaid holds using minutes since `$STAMP` and runs
            `docker compose up -d`). **After a restore, skip to step 5** (do not run
-           steps 4.3–4.4 again). Delete `/srv/incident/db` once post-incident
-           inspection is done.
+           steps 4.3–4.4 again). Compare `/srv/incident/media.tar` with the restored
+           uploads and contact players whose proofs are newer than `$STAMP`. Delete
+           both `/srv/incident/db` and `/srv/incident/media.tar` once post-incident
+           inspection and reconciliation are done.
    3. If unpaid holds were affected, run
       [Post-outage unpaid hold extension](#post-outage-unpaid-hold-extension) while
       `web` and `api` are still stopped.
