@@ -220,12 +220,15 @@ docker compose run --rm backup \
 sudo cat "$BACKUP_DIR/$STAMP.media.tar" |
     docker compose run --rm -T --no-deps --entrypoint sh api -c \
     'find /app/server/media -mindepth 1 -delete && tar -C /app/server/media -xf -'
-docker compose up -d
 ```
 
 Before running `docker compose up -d` after an outage or Tier 2 rollback, run
 [post-outage unpaid hold extension](incident-rollback.md#post-outage-unpaid-hold-extension)
-so restored deadlines in the past do not expire on boot.
+so restored deadlines in the past do not expire on boot. Then start the stack:
+
+```sh
+docker compose up -d
+```
 
 Then sign in to the admin, open a registration with a payment proof, and open a
 tournament page with a cover image.
@@ -271,14 +274,18 @@ Follow the branch matching its exact exit status and output:
 
   2. Run `docker compose exec backup registration-hub backup`. Continue only after
      `Backup written: registration-...` appears, and record `(PREV_IMAGE, STAMP, TIER=1)`.
-  3. Start the new release and update organizer permissions:
+  3. Start the new release, wait for `/api/health/` to return `200`, and update
+     organizer permissions:
 
      ```sh
      docker compose up -d
-     docker compose exec api registration-hub manage bootstrap_organizers
      ```
 
-  4. Verify `/api/health/` returns `200`.
+     Once `/api/health/` returns `200`:
+
+     ```sh
+     docker compose exec api registration-hub manage bootstrap_organizers
+     ```
 
 - **Exit `1` printing `Planned operations:` followed by the migrations → `TIER=2`
   deploy (migrations will run when `api` starts):**
@@ -301,17 +308,28 @@ Follow the branch matching its exact exit status and output:
        `(PREV_IMAGE, STAMP, TIER=2)`.
      - **If the backup fails:** do **not** run `docker compose up -d` with the new
        image (that would apply migrations without a restore point). Restore
-       `PREV_IMAGE` in `.env` first, bring the previous release back up with
-       `docker compose up -d`, resume Uptime Kuma monitors, and fix the backup
-       failure before retrying.
-  5. Start the new release and update organizer permissions:
+       `PREV_IMAGE` in `.env` first, run
+       [post-outage unpaid hold extension](incident-rollback.md#post-outage-unpaid-hold-extension)
+       for the minutes `api` was stopped, bring the previous release back up with
+       `docker compose up -d`, verify `/api/health/` returns `200`, resume Uptime Kuma
+       monitors, and fix the backup failure before retrying.
+  5. While `web` and `api` are still stopped, run
+     [post-outage unpaid hold extension](incident-rollback.md#post-outage-unpaid-hold-extension),
+     counting the minutes since `docker compose stop web api` plus a few minutes for
+     the migration.
+  6. Start the new release:
 
      ```sh
      docker compose up -d
-     docker compose exec api registration-hub manage bootstrap_organizers
      ```
 
-  6. Verify `/api/health/` returns `200` and resume Uptime Kuma monitors.
+  7. Wait for `/api/health/` to return `200` (so migrations have finished and any newly
+     added permissions exist), then update organizer permissions and resume Uptime Kuma
+     monitors:
+
+     ```sh
+     docker compose exec api registration-hub manage bootstrap_organizers
+     ```
 
 - **Any other output (traceback, database error, or configuration error without
   `Planned operations:`):** Restore `PREV_IMAGE` in `.env` and stop. Live containers

@@ -56,14 +56,29 @@ Choose the rollback tier from the upgrade record `(PREV_IMAGE, STAMP, TIER)`.
 
 1. Pause Uptime Kuma monitors and save `web` and `api` logs.
 2. Restore `PREV_IMAGE` as `REGISTRATION_IMAGE` in `.env`.
-3. Roll back the app services and re-sync organizer permissions:
+3. If `api` was down or crash-looping while the bad release ran, stop `web` and `api`
+   first and run
+   [Post-outage unpaid hold extension](#post-outage-unpaid-hold-extension), passing the
+   downtime minutes as `OUTAGE_MINUTES`:
+
+   ```sh
+   docker compose stop web api
+   ```
+
+4. Roll back the app services, wait for `/api/health/` to return `200`, and re-sync
+   organizer permissions:
 
    ```sh
    docker compose up -d web api backup
+   ```
+
+   Once `/api/health/` returns `200`:
+
+   ```sh
    docker compose exec api registration-hub manage bootstrap_organizers
    ```
 
-4. Confirm `/api/health/` returns `200`, then resume Uptime Kuma monitors.
+5. Resume Uptime Kuma monitors.
 
 ### Tier 2 rollback (migrations ran)
 
@@ -97,38 +112,58 @@ pre-upgrade backup `$STAMP`:
    [Post-outage unpaid hold extension](#post-outage-unpaid-hold-extension), passing
    total elapsed minutes since `$STAMP` as `OUTAGE_MINUTES`. This prevents restored
    `payment_due_at` timestamps in the past from expiring immediately when `api` boots.
-6. Start the stack and re-sync organizer permissions:
+6. Start the stack:
 
    ```sh
    docker compose up -d
+   ```
+
+7. Wait for `/api/health/` to return `200`, then re-sync organizer permissions:
+
+   ```sh
    docker compose exec api registration-hub manage bootstrap_organizers
    ```
 
-7. Verify `/api/health/` returns `200`, open a tournament cover image, and open an
-   admin payment proof. Resume Uptime Kuma monitors.
+   Open a tournament cover image and an admin payment proof, then resume Uptime Kuma
+   monitors.
 8. **Reconcile post-`$STAMP` writes:** Inspect
    `/srv/incident/registration-<incident>.dump` (via a separate
    [`registration-hub-drill`](production.md#restore-drill) stack or `pg_restore`) and
    `/srv/incident/registration-<incident>.media.tar` for any registrations, payment
    attempts, or competition changes submitted after `$STAMP`. Contact affected
-   submitters and re-apply verified organizer actions.
+   submitters and re-apply verified organizer actions. **Delete the incident files from
+   `/srv/incident` once reconciliation is done** — `BACKUP_DIR`'s 14-day cleanup does
+   not run there, and those files contain personal data and payment proofs.
 
 ## Playbook 2: App outage, 500 spike, or database unreachable
 
 1. Pause Uptime Kuma monitors.
-2. Save `web`, `api`, `db`, and `backup` logs **before** restarting containers.
+2. Save `web`, `api`, `db`, and `backup` logs **before** stopping or restarting
+   containers.
 3. Check `/api/health/` (`200` vs `503`) and the Discord alert channel.
-4. Restart in order (SWAG briefly serves `502` while containers cycle):
-   1. Start the database and wait until healthy:
+4. Restart in order (SWAG briefly serves `502` while containers are stopped or cycling):
+   1. Stop `web` and `api` first so `api`'s 60-second loop cannot expire overdue holds
+      as soon as `db` returns and a hung `api` container actually restarts:
 
       ```sh
+      docker compose stop web api
+      ```
+
+   2. Restart the database and wait until healthy (`up -d --wait db` alone leaves a
+      running-but-unhealthy container untouched):
+
+      ```sh
+      docker compose restart db
       docker compose up -d --wait db
       ```
 
-   2. If paid holds were affected, run
+      If `db` stays down or unhealthy, check `docker compose logs db` and `df -h`. If
+      the database data is damaged, follow
+      [`production.md#restore`](production.md#restore) with the latest good backup.
+   3. If unpaid holds were affected, run
       [Post-outage unpaid hold extension](#post-outage-unpaid-hold-extension) while
       `web` and `api` are still stopped.
-   3. Start `api`, then `web` (and `backup` if stopped):
+   4. Start `api`, then `web` (and `backup` if stopped):
 
       ```sh
       docker compose up -d api
