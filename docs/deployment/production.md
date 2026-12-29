@@ -133,7 +133,9 @@ and Docker restarts it.
 Set `LOG_LEVEL` in `.env` to change how much is logged (default `INFO`), then run
 `docker compose up -d`. Keep it at `ERROR` or lower, because `CRITICAL` hides
 tracebacks. Upgrading replaces the container and deletes its old logs, so save any you
-still need first.
+still need first. During an incident or rollback, follow the
+[incident and rollback runbook](incident-rollback.md) to capture logs before stopping
+or recreating containers.
 
 ## Monitoring
 
@@ -163,7 +165,9 @@ contain player data; find the traceback in the `api` log. The same error is sent
 once every 10 minutes. Errors in scheduled jobs and live-update connections are not sent.
 
 Anyone with these URLs can fake a successful job or post in the channel, so keep them
-secret.
+secret. See the [incident and rollback runbook](incident-rollback.md) for pausing
+monitors during planned stops or rollbacks and responding to `/api/health/` `503` or
+Discord alerts.
 
 ## Backups
 
@@ -219,6 +223,10 @@ sudo cat "$BACKUP_DIR/$STAMP.media.tar" |
 docker compose up -d
 ```
 
+Before running `docker compose up -d` after an outage or Tier 2 rollback, run
+[post-outage unpaid hold extension](incident-rollback.md#post-outage-unpaid-hold-extension)
+so restored deadlines in the past do not expire on boot.
+
 Then sign in to the admin, open a registration with a payment proof, and open a
 tournament page with a cover image.
 
@@ -237,13 +245,78 @@ number of registrations with production, then remove the drill with
 
 ## Upgrade
 
+Record the current `REGISTRATION_IMAGE` from `.env` as `PREV_IMAGE`, set the new
+`REGISTRATION_IMAGE` in `.env`, and pull while live containers keep running:
+
 ```sh
-docker compose exec backup registration-hub backup
-# set the new REGISTRATION_IMAGE in .env
 docker compose pull
-docker compose up -d
-docker compose exec api registration-hub manage bootstrap_organizers
 ```
 
-Migrations run when `api` starts. The last command brings organizer permissions up to
-date, including removing ones they should no longer have.
+Check for unapplied migrations **with `--plan`** before touching running containers
+(`manage` runs `manage.py` directly without applying migrations or starting the
+scheduler):
+
+```sh
+docker compose run --rm --no-deps api manage migrate --check --plan
+```
+
+Follow the branch matching its exact exit status and output:
+
+- **Exit `0` printing `Planned operations:` followed by `No planned migration operations.` → `TIER=1` deploy (no new migrations):**
+  1. Save `api` logs:
+
+     ```sh
+     docker compose logs api > "api-pre-upgrade-$(date +%Y%m%d-%H%M%S).log"
+     ```
+
+  2. Run `docker compose exec backup registration-hub backup`. Continue only after
+     `Backup written: registration-...` appears, and record `(PREV_IMAGE, STAMP, TIER=1)`.
+  3. Start the new release and update organizer permissions:
+
+     ```sh
+     docker compose up -d
+     docker compose exec api registration-hub manage bootstrap_organizers
+     ```
+
+  4. Verify `/api/health/` returns `200`.
+
+- **Exit `1` printing `Planned operations:` followed by the migrations → `TIER=2`
+  deploy (migrations will run when `api` starts):**
+  1. Pause Uptime Kuma monitors.
+  2. Save `api` logs:
+
+     ```sh
+     docker compose logs api > "api-pre-upgrade-$(date +%Y%m%d-%H%M%S).log"
+     ```
+
+  3. **Stop `web` and `api` first** so zero player or organizer writes occur between
+     the backup and the migration:
+
+     ```sh
+     docker compose stop web api
+     ```
+
+  4. Run `docker compose exec backup registration-hub backup`.
+     - **Continue only if it prints `Backup written: registration-...`**, recording
+       `(PREV_IMAGE, STAMP, TIER=2)`.
+     - **If the backup fails:** do **not** run `docker compose up -d` with the new
+       image (that would apply migrations without a restore point). Restore
+       `PREV_IMAGE` in `.env` first, bring the previous release back up with
+       `docker compose up -d`, resume Uptime Kuma monitors, and fix the backup
+       failure before retrying.
+  5. Start the new release and update organizer permissions:
+
+     ```sh
+     docker compose up -d
+     docker compose exec api registration-hub manage bootstrap_organizers
+     ```
+
+  6. Verify `/api/health/` returns `200` and resume Uptime Kuma monitors.
+
+- **Any other output (traceback, database error, or configuration error without
+  `Planned operations:`):** Restore `PREV_IMAGE` in `.env` and stop. Live containers
+  were never replaced.
+
+Migrations run when `api` starts. `bootstrap_organizers` brings organizer permissions
+up to date, including removing ones they should no longer have. For rollbacks, see
+the [incident and rollback runbook](incident-rollback.md).
