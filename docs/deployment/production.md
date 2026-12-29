@@ -224,7 +224,8 @@ sudo cat "$BACKUP_DIR/$STAMP.media.tar" |
 
 Before running `docker compose up -d` after an outage or Tier 2 rollback, run
 [post-outage unpaid hold extension](incident-rollback.md#post-outage-unpaid-hold-extension)
-so restored deadlines in the past do not expire on boot. Then start the stack:
+with `OUTAGE_MINUTES` set to the minutes since the backup in `$STAMP` was taken, so
+restored deadlines in the past do not expire on boot. Then start the stack:
 
 ```sh
 docker compose up -d

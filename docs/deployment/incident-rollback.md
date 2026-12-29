@@ -157,9 +157,32 @@ pre-upgrade backup `$STAMP`:
       docker compose up -d --wait db
       ```
 
-      If `db` stays down or unhealthy, check `docker compose logs db` and `df -h`. If
-      the database data is damaged, follow
-      [`production.md#restore`](production.md#restore) with the latest good backup.
+      If `db` stays down or unhealthy, check `docker compose logs db` and `df -h`:
+
+      - **Full disk:** free disk space first, then re-run `docker compose restart db`
+        and `docker compose up -d --wait db`. Do **not** replace the database volume.
+      - **Damaged database files (`db` cannot start):**
+        1. Stop `backup` (`docker compose stop backup`), choose the latest good backup
+           `$STAMP`, and run the first validation block in
+           [`production.md#restore`](production.md#restore). **Continue only after it
+           prints `Backup OK`.**
+        2. Archive the damaged volume to `/srv/incident/db` and recreate a clean
+           volume (the live volume is removed only if `cp -a` succeeds):
+
+           ```sh
+           sudo install -d -m 0700 /srv/incident/db
+           docker compose rm -sf db
+           docker run --rm -v registration-hub-production_registration-db:/from:ro \
+             -v /srv/incident/db:/to postgres:19 cp -a /from/. /to/ &&
+             docker volume rm registration-hub-production_registration-db &&
+             docker compose up -d --wait db
+           ```
+
+        3. Finish [`production.md#restore`](production.md#restore) from its restore
+           block (which extends unpaid holds using minutes since `$STAMP` and runs
+           `docker compose up -d`). **After a restore, skip to step 5** (do not run
+           steps 4.3–4.4 again). Delete `/srv/incident/db` once post-incident
+           inspection is done.
    3. If unpaid holds were affected, run
       [Post-outage unpaid hold extension](#post-outage-unpaid-hold-extension) while
       `web` and `api` are still stopped.
