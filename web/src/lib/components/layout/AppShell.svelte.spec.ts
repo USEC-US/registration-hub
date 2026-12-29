@@ -195,3 +195,25 @@ describe('AppShell secondary navigation', () => {
 		expect(container.querySelector('a[href="/auth/sign-in"]')).toBeNull();
 	});
 });
+
+describe('AppShell footer', () => {
+	it.each(['vi', 'en'] as const)(
+		'links to the %s feedback form with the page path but no query',
+		async (locale) => {
+			overwriteGetLocale(() => locale);
+			pageStateMock.url = new URL('https://usec.test/registrations/12/payment?step=review#proof');
+			await renderShell();
+
+			const link = page.getByRole('link', { name: m.footer_feedback() });
+			await expect.element(link).toHaveAttribute('target', '_blank');
+			const href = new URL((link.element() as HTMLAnchorElement).href);
+			expect(href.origin + href.pathname).toBe(
+				'https://app.formbricks.com/s/cmy8jygfc8qz801t3pqag7qi0'
+			);
+			expect(Object.fromEntries(href.searchParams)).toEqual({
+				lang: locale,
+				page_path: '/registrations/12/payment'
+			});
+		}
+	);
+});

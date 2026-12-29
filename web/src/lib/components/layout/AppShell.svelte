@@ -68,6 +68,11 @@
 			icon: Gmail
 		}
 	};
+
+	// `page_path` is a field in the Formbricks survey. The query string is left out on purpose.
+	const feedbackHref = $derived(
+		`https://app.formbricks.com/s/cmy8jygfc8qz801t3pqag7qi0?lang=${getLocale()}&page_path=${encodeURIComponent(page.url.pathname)}`
+	);
 </script>
 
 <a
@@ -260,6 +265,14 @@
 						</a>
 					{/each}
 				</div>
+				<a
+					class="mb-6 self-start font-medium underline underline-offset-2 hover:text-accent"
+					href={feedbackHref}
+					target="_blank"
+					rel="external noopener noreferrer"
+				>
+					{m.footer_feedback()}
+				</a>
 				<div>
 					<RichText message={m.address_title} inputs={{}} />
 					<p>

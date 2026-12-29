@@ -182,6 +182,7 @@
 	"profile_saved": "Profile saved.",
 	"profile_load_failed": "Your profile could not be loaded. Try again.",
 	"profile_save_failed": "Your profile could not be saved. Check your details and try again.",
+	"footer_feedback": "Feedback and problem reports",
 	"address_title": "{#bold}Address:{/bold}",
 	"address_1": "{#bold}Campus 1{/bold}: 227 Nguyen Van Cu St., Cho Quan Ward, Ho Chi Minh City",
 	"address_2": "{#bold}Campus 2{/bold}: VNUHCM Urban Area, Dong Hoa Ward, Ho Chi Minh City.",
