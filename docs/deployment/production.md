@@ -169,6 +169,8 @@ down together with the site. These steps use [Uptime Kuma](https://github.com/lo
 | `expire_unpaid_registrations` | Push | 5 minutes |
 | `sync_banks` | Push | 26 hours |
 | Backup | Push | 26 hours |
+| [Offsite backup](offsite-backup.md) | Push | 26 hours |
+| [Log collection](logging.md) | Push | 15 minutes |
 
 `/api/health/` answers `200` when Django can reach the database, and `503` when it
 cannot.
@@ -203,7 +205,8 @@ size of the uploads.
 
 The files contain personal data and payment proofs, and are readable by root only.
 `BACKUP_DIR` is on the same server, so **copy it to another machine regularly**;
-otherwise losing the server loses the backups too.
+otherwise losing the server loses the backups too. [Offsite backups](offsite-backup.md)
+sets up a daily encrypted copy.
 
 Back up on demand, for example before an upgrade, and check recent runs:
 

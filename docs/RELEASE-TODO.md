@@ -135,16 +135,17 @@ permission blockers.
   the sensitive POST endpoints in
   [security-rate-limits.md](deployment/security-rate-limits.md).
 - [ ] **Tune Turnstile and Cloudflare rules:** Watch `429` responses and failed Turnstile
-  checks during the first real event, especially from campus networks. Confirm that NGINX
-  sees visitors' addresses, not Cloudflare's.
+  checks during the first real event, especially from campus networks.
 - [x] **Health check and alert hooks:** `/api/health/`, job pings and Discord error
   alerts. See [Monitoring](deployment/production.md#monitoring).
 - [x] **Set up the uptime monitor.**
-- [ ] **Persistent logs:** Keep container logs after an upgrade, and limit their size.
-- [ ] **Centralized logs:** Collect logs outside the server. Start with Loki, Grafana and
-  Alloy, and add metrics and traces later if they are needed. Use Cloudflare
-  Observability for edge traffic; it does not document a way to collect our container
-  logs.
+- [ ] **Persistent logs:** Built: container logs go to the systemd journal, and sign-ins and
+  submissions to the activity log. Left: deploy it and set the journal's size limit.
+- [ ] **Centralized logs:** Built: Loki, Grafana and Alloy. Left: set them up with
+  [logging.md](deployment/logging.md), including source ports from Cloudflare, and run the
+  one-hour outage drill. Metrics and traces can come later.
+- [ ] **Offsite backups:** Set up [BorgBackup](deployment/offsite-backup.md) to the logging
+  server and try a restore.
 - [x] **Incident and rollback runbook:** [incident-rollback.md](deployment/incident-rollback.md)
   and the zero-write-loss [upgrade checklist](deployment/production.md#upgrade) cover
   Tier 1 and Tier 2 rollbacks, DB migration rollback constraints, and post-outage
