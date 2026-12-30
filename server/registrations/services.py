@@ -3,12 +3,10 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
 from ipaddress import ip_address, ip_network
 
-from django.contrib.admin.models import CHANGE, LogEntry
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -18,7 +16,6 @@ from accounts.services.institutions import (
     normalize_institution_label,
     resolve_institution,
 )
-from config.organizers import require_organizer
 from realtime.announce import announce
 from tournaments.models import TournamentGame
 from tournaments.payment_content import render_transfer_content
@@ -32,15 +29,35 @@ from .models import (
     RegistrationMember,
     RegistrationStatusEvent,
 )
+from .payment_attempts import review_payment_attempt, submit_payment_attempt
 from .payment_settings import require_payment_settings
 from .payments import create_payment_intent
 from .reservations import (
     active_registrations,
     expire_due_registrations,
     is_expired,
-    lock_registration,
-    payment_state,
 )
+from .review_services import (
+    approve_registration,
+    reject_registration,
+    release_gamer_tag,
+    start_review,
+    withdraw_registration,
+)
+
+__all__ = [
+    "UNPAID_ENTRIES_PER_ADDRESS",
+    "RegistrationMemberInput",
+    "approve_registration",
+    "normalize_gamer_tag",
+    "reject_registration",
+    "release_gamer_tag",
+    "review_payment_attempt",
+    "start_review",
+    "submit_payment_attempt",
+    "submit_registration",
+    "withdraw_registration",
+]
 
 # Unpaid entries hold a slot until their deadline. Players on a campus network can
 # share one address, so this must leave room for many teams paying at once.
@@ -547,291 +564,3 @@ def _validate_roster(
         raise ValidationError("Roster display order must be contiguous from one.")
     if any(not normalize_gamer_tag(member.gamer_tag_snapshot) for member in members):
         raise ValidationError("Every player needs a gamer tag.")
-
-
-def _transition_registration(
-    *,
-    actor,
-    registration_id: int,
-    expected_status: str,
-    to_status: str,
-    note: str = "",
-) -> Registration:
-    require_organizer(actor, "registrations.change_registration")
-    with transaction.atomic():
-        registration = lock_registration(registration_id)
-        expire_due_registrations(division_id=registration.tournament_game_id)
-        registration.refresh_from_db()
-        if is_expired(registration, now=timezone.now()):
-            raise ValidationError("Payment reservation has expired.")
-        if registration.status != expected_status:
-            raise ValidationError(
-                f"Cannot move a {registration.status} registration to {to_status}."
-            )
-        if (
-            to_status == Registration.Status.WITHDRAWN
-            and registration.competition_entries.filter(
-                is_selected=True,
-                status="ACTIVE",
-                competition__stages__published_at__isnull=False,
-            ).exists()
-        ):
-            raise ValidationError(
-                "This entry is in a published bracket. Withdraw it in the "
-                "competition first."
-            )
-        verified_attempt_id = None
-        if (
-            to_status == Registration.Status.APPROVED
-            and registration.fee_amount_snapshot > 0
-        ):
-            if payment_state(registration) == "VERIFIED":
-                if (
-                    not registration.payment_attempts.filter(
-                        status=PaymentAttempt.Status.VERIFIED
-                    )
-                    .exclude(proof_file="")
-                    .exists()
-                ):
-                    raise ValidationError("Payment proof is required before approval.")
-            else:
-                attempt = (
-                    registration.payment_attempts.filter(
-                        status=PaymentAttempt.Status.PENDING
-                    )
-                    .order_by("-pk")
-                    .first()
-                )
-                if attempt is None or not attempt.proof_file:
-                    raise ValidationError("Payment proof is required before approval.")
-                review_payment_attempt(
-                    actor=actor,
-                    payment_attempt_id=attempt.pk,
-                    status=PaymentAttempt.Status.VERIFIED,
-                )
-                verified_attempt_id = attempt.pk
-        registration.status = to_status
-        registration.save(update_fields=("status", "updated_at"))
-        RegistrationStatusEvent.objects.create(
-            registration=registration,
-            from_status=expected_status,
-            to_status=to_status,
-            actor=actor,
-            note=note.strip(),
-            note_visible_to_player=to_status
-            in (Registration.Status.REJECTED, Registration.Status.WITHDRAWN),
-        )
-        announce(f"registration:{registration.pk}")
-        audit = f"Registration {expected_status} -> {to_status}"
-        if verified_attempt_id is not None:
-            audit += f"; payment attempt #{verified_attempt_id} PENDING -> VERIFIED"
-        if note.strip():
-            audit += f"; reason: {note.strip()}"
-        LogEntry.objects.log_actions(
-            user_id=actor.pk,
-            queryset=[registration],
-            action_flag=CHANGE,
-            change_message=audit,
-        )
-        return registration
-
-
-def start_review(*, actor, registration_id: int, note: str = "") -> Registration:
-    return _transition_registration(
-        actor=actor,
-        registration_id=registration_id,
-        expected_status=Registration.Status.SUBMITTED,
-        to_status=Registration.Status.UNDER_REVIEW,
-        note=note,
-    )
-
-
-def approve_registration(
-    *, actor, registration_id: int, note: str = ""
-) -> Registration:
-    return _transition_registration(
-        actor=actor,
-        registration_id=registration_id,
-        expected_status=Registration.Status.UNDER_REVIEW,
-        to_status=Registration.Status.APPROVED,
-        note=note,
-    )
-
-
-def reject_registration(*, actor, registration_id: int, note: str) -> Registration:
-    if not note.strip():
-        raise ValidationError("A rejection reason is required.")
-    return _transition_registration(
-        actor=actor,
-        registration_id=registration_id,
-        expected_status=Registration.Status.UNDER_REVIEW,
-        to_status=Registration.Status.REJECTED,
-        note=note,
-    )
-
-
-def withdraw_registration(*, actor, registration_id: int, note: str) -> Registration:
-    if not note.strip():
-        raise ValidationError("A withdrawal reason is required.")
-    return _transition_registration(
-        actor=actor,
-        registration_id=registration_id,
-        expected_status=Registration.Status.APPROVED,
-        to_status=Registration.Status.WITHDRAWN,
-        note=note,
-    )
-
-
-def release_gamer_tag(
-    *, actor, registration_id: int, member: RegistrationMember, note: str = ""
-) -> None:
-    require_organizer(actor, "registrations.change_registration")
-    with transaction.atomic():
-        registration = lock_registration(registration_id)
-        if registration.status not in Registration.active_statuses():
-            raise ValidationError("This registration no longer holds a gamer tag.")
-        if member.registration_id != registration.pk:
-            raise ValidationError("This player is not in the registration.")
-        member.tag_released = True
-        member.save(update_fields=("tag_released",))
-        LogEntry.objects.log_actions(
-            user_id=actor.pk,
-            queryset=[registration],
-            action_flag=CHANGE,
-            change_message=f"Released gamer tag {member.gamer_tag_snapshot}",
-        )
-
-
-def submit_payment_attempt(
-    *,
-    actor,
-    registration_id: int,
-    amount: Decimal,
-    currency: str,
-    proof_file=None,
-    reference: str = "",
-    registration_access=None,
-) -> PaymentAttempt:
-    attempt = None
-    try:
-        with transaction.atomic():
-            registration = lock_registration(registration_id)
-            if not registration.tournament_game.tournament.is_published:
-                raise ValidationError("Tournament is not published.")
-            if registration_access is not None:
-                authorized = (
-                    isinstance(registration_access, RegistrationAccess)
-                    and registration_access.pk is not None
-                    and RegistrationAccess.objects.filter(
-                        pk=registration_access.pk,
-                        registration_id=registration.pk,
-                        credential_hash=registration_access.credential_hash,
-                    ).exists()
-                )
-            else:
-                authorized = (
-                    actor is not None
-                    and actor.is_authenticated
-                    and actor.pk is not None
-                    and registration.submitted_by_id == actor.pk
-                )
-            if not authorized:
-                raise PermissionDenied("Only the submitter can add a payment attempt.")
-            if registration.fee_amount_snapshot <= Decimal("0.00"):
-                raise ValidationError("This registration has no payment due.")
-            if amount != registration.fee_amount_snapshot:
-                raise ValidationError("Payment amount must match the registration fee.")
-            if currency.upper() != registration.fee_currency_snapshot:
-                raise ValidationError(
-                    "Payment currency must match the registration fee."
-                )
-            prepared = prepare_payment_image(proof_file)
-            # Sanitization may cross the deadline. The authoritative check is after it.
-            expire_due_registrations(division_id=registration.tournament_game_id)
-            registration.refresh_from_db()
-            if is_expired(registration, now=timezone.now()):
-                raise ValidationError("Payment reservation has expired.")
-            if registration.payment_due_at is not None and (
-                registration.status not in Registration.active_statuses()
-                or payment_state(registration) in ("PENDING", "VERIFIED")
-            ):
-                raise ValidationError(
-                    "This registration cannot accept another payment proof."
-                )
-            attempt = PaymentAttempt(
-                registration=registration,
-                method=PaymentAttempt.Method.MANUAL_PROOF,
-                status=PaymentAttempt.Status.PENDING,
-                amount=amount,
-                currency=currency.upper(),
-                proof_file=prepared,
-                reference=reference.strip(),
-            )
-            attempt.save()
-            announce(f"registration:{registration.pk}")
-        return attempt
-    except Exception:
-        if attempt is not None and attempt.proof_file and attempt.proof_file._committed:
-            attempt.proof_file.delete(save=False)
-        raise
-
-
-def review_payment_attempt(
-    *,
-    actor,
-    payment_attempt_id: int,
-    status: str,
-    note: str = "",
-) -> PaymentAttempt:
-    require_organizer(actor, "registrations.change_paymentattempt")
-    if status not in {PaymentAttempt.Status.VERIFIED, PaymentAttempt.Status.REJECTED}:
-        raise ValidationError("A payment attempt may only be verified or rejected.")
-
-    if status == PaymentAttempt.Status.REJECTED and not note.strip():
-        raise ValidationError("A rejection reason is required.")
-    with transaction.atomic():
-        registration_id = PaymentAttempt.objects.values_list(
-            "registration_id", flat=True
-        ).get(pk=payment_attempt_id)
-        registration = lock_registration(registration_id)
-        expire_due_registrations(division_id=registration.tournament_game_id)
-        registration.refresh_from_db()
-        if registration.payment_due_at is not None and (
-            is_expired(registration, now=timezone.now())
-            or registration.status not in Registration.active_statuses()
-        ):
-            raise ValidationError("This registration is no longer active.")
-        payment_attempt = PaymentAttempt.objects.select_for_update().get(
-            pk=payment_attempt_id
-        )
-        if payment_attempt.status != PaymentAttempt.Status.PENDING:
-            raise ValidationError("Only a pending payment attempt may be reviewed.")
-        if status == PaymentAttempt.Status.VERIFIED and not payment_attempt.proof_file:
-            raise ValidationError("Payment proof is required before verification.")
-        payment_attempt.status = status
-        payment_attempt.reviewed_by = actor
-        payment_attempt.reviewed_at = timezone.now()
-        payment_attempt.review_note = note.strip()
-        payment_attempt.save(
-            update_fields=("status", "reviewed_by", "reviewed_at", "review_note")
-        )
-        announce(f"registration:{registration.pk}")
-        audit = f"Payment attempt PENDING -> {status}"
-        if note.strip():
-            audit += f"; reason: {note.strip()}"
-        LogEntry.objects.log_actions(
-            user_id=actor.pk,
-            queryset=[payment_attempt],
-            action_flag=CHANGE,
-            change_message=audit,
-        )
-        if (
-            status == PaymentAttempt.Status.REJECTED
-            and registration.payment_due_at is not None
-            and payment_state(registration) not in ("PENDING", "VERIFIED")
-        ):
-            registration.payment_due_at = payment_attempt.reviewed_at + timedelta(
-                minutes=registration.payment_hold_minutes_snapshot
-            )
-            registration.save(update_fields=("payment_due_at", "updated_at"))
-        return payment_attempt

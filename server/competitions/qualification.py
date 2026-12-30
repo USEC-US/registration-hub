@@ -684,7 +684,7 @@ def confirm_qualification_tie(*, actor, token, internal_reason=""):
             resolution.rounds.filter(state=Round.State.DRAFT).update(
                 state=Round.State.PUBLISHED, published_at=timezone.now()
             )
-        from .commands import _update_stage_completion
+        from .match_commands import _update_stage_completion
 
         _update_stage_completion(draw)
         names = dict(draw.entries.values_list("pk", "entrant__display_name"))

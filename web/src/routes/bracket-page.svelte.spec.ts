@@ -380,6 +380,28 @@ describe('public bracket page', () => {
 		await expect.poll(() => getComputedStyle(scroller).maskImage).toBe('none');
 	});
 
+	it('draws desktop connector lines between rounds and hides them on the last round', async () => {
+		const { innerWidth, innerHeight } = window;
+		onTestFinished(() => page.viewport(innerWidth, innerHeight));
+		await page.viewport(800, 800);
+		const multiRound = structuredClone(competition);
+		const [round] = multiRound.stages[0].rounds;
+		multiRound.stages[0].rounds = [1, 2].map((number) => ({
+			...structuredClone(round),
+			id: 100 + number,
+			number
+		}));
+		const { container } = await render(BracketPage, { data: data(multiRound) } as never);
+		const firstCard = container.querySelector<HTMLElement>(
+			'.bracket-round:first-child .bracket-match'
+		)!;
+		const lastCard = container.querySelector<HTMLElement>(
+			'.bracket-round:last-child .bracket-match'
+		)!;
+		expect(getComputedStyle(firstCard, '::after').borderTopWidth).toBe('1px');
+		expect(getComputedStyle(lastCard, '::after').display).toBe('none');
+	});
+
 	it('groups double elimination sections and explains all reset states', async () => {
 		for (const [status, label] of [
 			['CONDITIONAL', 'If needed'],

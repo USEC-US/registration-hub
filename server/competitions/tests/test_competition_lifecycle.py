@@ -2,7 +2,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from competitions import commands
+from competitions import commands, ending_commands
 from competitions import lifecycle_commands as lifecycle
 from competitions.models import Match, StageDraw
 from competitions.tests import test_handoffs as fixtures
@@ -232,7 +232,7 @@ class CompetitionLifecycleTests(TestCase):
                 "kind": "entrant_status_changed",
                 "after": {"status": "DISQUALIFIED"},
             },
-            salt=lifecycle.LIFECYCLE_SALT,
+            salt=ending_commands.LIFECYCLE_SALT,
         )
         calls = [
             (
@@ -477,14 +477,14 @@ class CompetitionLifecycleTests(TestCase):
                 lifecycle.apply_competition_end(
                     actor=self.actor, token=token, internal_reason="Reason"
                 )
-        payload = signing.loads(preview["token"], salt=lifecycle.LIFECYCLE_SALT)
+        payload = signing.loads(preview["token"], salt=ending_commands.LIFECYCLE_SALT)
         for field, value in (
             ("stage_id", 999999),
             ("competition_id", 999999),
             ("after", {"champion_id": 999999}),
         ):
             token = signing.dumps(
-                {**payload, field: value}, salt=lifecycle.LIFECYCLE_SALT
+                {**payload, field: value}, salt=ending_commands.LIFECYCLE_SALT
             )
             with self.subTest(field=field), self.assertRaises(ValidationError):
                 lifecycle.apply_competition_end(
@@ -671,9 +671,8 @@ class CompetitionLifecycleTests(TestCase):
         preview = self.preview()
         revision = self.competition.revision
         with (
-            patch.object(
-                lifecycle,
-                "_record_change",
+            patch(
+                "competitions.ending_commands._record_change",
                 side_effect=RuntimeError("Simulated storage failure"),
             ),
             self.assertRaises(RuntimeError),

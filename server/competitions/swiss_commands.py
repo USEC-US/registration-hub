@@ -921,7 +921,7 @@ def publish_swiss_round(*, actor, round_id: int, expected_revision: int) -> Roun
         round_.state = Round.State.PUBLISHED
         round_.published_at = timezone.now()
         round_.save(update_fields=("state", "published_at"))
-        from .commands import _resolve_automatic_matches
+        from .match_commands import _resolve_automatic_matches
 
         _resolve_automatic_matches(round_.draw)
         update_swiss_completion(round_.draw.stage, round_.draw)
