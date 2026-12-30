@@ -118,6 +118,9 @@ if DISCORD_ALERT_WEBHOOK:
     }
     LOGGING["loggers"]["django.request"] = {"handlers": ["discord"]}
 
+# Lets Cloudflare Logpush send visitors' source ports. Empty turns the endpoint off.
+LOGPUSH_TOKEN = os.getenv("LOGPUSH_TOKEN", "").strip()
+
 AUTH_USER_MODEL = "accounts.User"
 
 DEFAULT_FRONTEND_ORIGINS = [

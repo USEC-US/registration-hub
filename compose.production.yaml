@@ -66,6 +66,9 @@ services:
       PING_URL_SYNC_BANKS: ${PING_URL_SYNC_BANKS:-}
       DISCORD_ALERT_WEBHOOK: ${DISCORD_ALERT_WEBHOOK:-}
 
+      # Optional. See docs/deployment/logging.md.
+      LOGPUSH_TOKEN: ${LOGPUSH_TOKEN:-}
+
       DB_NAME: registration
       DB_USER: registration
       DB_PASSWORD: ${DB_PASSWORD:?}

@@ -77,3 +77,26 @@ def try_record_activity(kind: str, *, user, origin: RequestOrigin = RequestOrigi
             record_activity(kind, user=user, origin=origin)
     except Exception:
         error_logger.exception("Activity log write failed")
+
+
+def fill_source_ports(ports: dict[str, int]) -> int:
+    """Add the ports Cloudflare reported, by ray id. Returns the number of events."""
+    known = {
+        ray_id: port for ray_id, port in ports.items() if _RAY_ID.fullmatch(ray_id)
+    }
+    missing = ActivityEvent.objects.filter(source_port=None)
+    filled = 0
+    with transaction.atomic():
+        for ray_id in set(
+            missing.filter(ray_id__in=known).values_list("ray_id", flat=True)
+        ):
+            filled += missing.filter(ray_id=ray_id).update(source_port=known[ray_id])
+            line = json.dumps(
+                {
+                    "activity": "source_port",
+                    "ray_id": ray_id,
+                    "source_port": known[ray_id],
+                }
+            )
+            transaction.on_commit(lambda line=line: logger.info(line))
+    return filled
