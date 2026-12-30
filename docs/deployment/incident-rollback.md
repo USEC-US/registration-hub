@@ -7,15 +7,13 @@ this guide together with [production deployment](production.md).
 
 - Pause Uptime Kuma monitors before deliberate stops. The `expire_unpaid_registrations`
   push monitor alerts after 5 minutes without pings.
-- Save container logs **before** running `stop` or `up -d` when logs matter; replacing
-  a container deletes its old logs:
+- Logs stay in the systemd journal when a container is replaced, until its size limit
+  removes the oldest. `docker compose logs` shows only the current container, so read
+  the journal instead (change `api` to `web`, `db` or `backup` as needed):
 
   ```sh
-  STAMP_LOG=$(date +%Y%m%d-%H%M%S)
-  docker compose logs web > "web-${STAMP_LOG}.log"
-  docker compose logs api > "api-${STAMP_LOG}.log"
-  docker compose logs db > "db-${STAMP_LOG}.log"
-  docker compose logs backup > "backup-${STAMP_LOG}.log"
+  sudo journalctl COM_DOCKER_COMPOSE_PROJECT=registration-hub-production \
+      COM_DOCKER_COMPOSE_SERVICE=api --since "2 hours ago"
   ```
 
 - Keep the upgrade record `(PREV_IMAGE, STAMP, TIER)` created during
@@ -46,15 +44,15 @@ Choose the rollback tier from the upgrade record `(PREV_IMAGE, STAMP, TIER)`.
    ```
 
    A timestamp later than `$STAMP` means **Tier 2**.
-2. Check the current container's `api` log saved at the **start of the rollback** (not
-   the pre-upgrade log from the old container). Any `Applying ...` line in it means
+2. Check the `api` lines in the journal **since the upgrade** (`--since` with the upgrade
+   time, not earlier). Any `Applying ...` line means
    **Tier 2**, even if subsequent restarts appended `No migrations to apply.` lines
    afterward.
 3. If still unsure, treat the deploy as **Tier 2**.
 
 ### Tier 1 rollback (no migrations ran)
 
-1. Pause Uptime Kuma monitors and save `web` and `api` logs.
+1. Pause Uptime Kuma monitors.
 2. Restore `PREV_IMAGE` as `REGISTRATION_IMAGE` in `.env`.
 3. If `api` was down or crash-looping while the bad release ran, stop `web` and `api`
    first and run
@@ -85,7 +83,7 @@ Choose the rollback tier from the upgrade record `(PREV_IMAGE, STAMP, TIER)`.
 Prefer a small forward-fix image when faster and safer. Otherwise restore the
 pre-upgrade backup `$STAMP`:
 
-1. Pause Uptime Kuma monitors and save `web`, `api`, `db`, and `backup` logs.
+1. Pause Uptime Kuma monitors.
 2. **Stop `web`, `api`, and `backup` first** so no writes slip past the incident
    snapshot and no scheduled backup overwrites `BACKUP_DIR`:
 
@@ -138,8 +136,7 @@ pre-upgrade backup `$STAMP`:
 ## Playbook 2: App outage, 500 spike, or database unreachable
 
 1. Pause Uptime Kuma monitors.
-2. Save `web`, `api`, `db`, and `backup` logs **before** stopping or restarting
-   containers.
+2. Read the recent `web`, `api`, `db` and `backup` logs in the journal.
 3. Check `/api/health/` (`200` vs `503`) and the Discord alert channel.
 4. Restart in order (SWAG briefly serves `502` while containers are stopped or cycling):
    1. Stop `web` and `api` first so `api`'s 60-second loop cannot expire overdue holds
@@ -267,10 +264,9 @@ post-submission recovery for entries already submitted before close is uncapped
 
 ## Playbook 4: Data or bracket mistake, or scheduler misfire
 
-1. **Preserve evidence and quiet monitors first:** Pause Uptime Kuma push monitors
-   (`expire_unpaid_registrations` alerts after 5 minutes without pings) and **save
-   `docker compose logs api`** before recreating or stopping `api` (container
-   replacement deletes old logs).
+1. **Quiet monitors first:** Pause Uptime Kuma push monitors
+   (`expire_unpaid_registrations` alerts after 5 minutes without pings). The `api` log
+   stays in the journal when the container is replaced.
 2. **Choose the right freeze level:**
    - To stop only the background 60-second `expire_unpaid_registrations` and 24-hour
      `sync_banks` loop (see

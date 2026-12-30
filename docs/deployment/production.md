@@ -121,10 +121,11 @@ The `api` container runs these itself:
 | --- | --- |
 | `expire_unpaid_registrations` | every 60 seconds |
 | `sync_banks` | at start, then every 24 hours |
+| `purge_activity` | at start, then every 24 hours |
 
 A failed job is logged as `Scheduler: ... failed`. Expiry runs again a minute later,
-bank sync an hour later. Expiry logs nothing when no registration was due.
-Set `ENABLE_SCHEDULER=false` to turn both off. If Uvicorn dies, the container exits
+the others an hour later. Expiry logs nothing when no registration was due.
+Set `ENABLE_SCHEDULER=false` to turn all of them off. If Uvicorn dies, the container exits
 and Docker restarts it.
 
 ## Logs
@@ -132,10 +133,29 @@ and Docker restarts it.
 `docker compose logs api` shows requests and the full traceback of any server error.
 Set `LOG_LEVEL` in `.env` to change how much is logged (default `INFO`), then run
 `docker compose up -d`. Keep it at `ERROR` or lower, because `CRITICAL` hides
-tracebacks. Upgrading replaces the container and deletes its old logs, so save any you
-still need first. During an incident or rollback, follow the
-[incident and rollback runbook](incident-rollback.md) to capture logs before stopping
-or recreating containers.
+tracebacks.
+
+All containers log to the systemd journal, so their logs survive an upgrade.
+`docker compose logs` shows only the current container. For earlier ones too:
+
+```sh
+sudo journalctl COM_DOCKER_COMPOSE_PROJECT=registration-hub-production \
+    COM_DOCKER_COMPOSE_SERVICE=api --since "2 days ago"
+```
+
+Some systems keep the journal only in memory and lose it at a restart. **Before the first
+start**, put this in `/etc/systemd/journald.conf.d/registration-hub.conf`, then run
+`sudo systemctl restart systemd-journald`:
+
+```ini
+[Journal]
+Storage=persistent
+SystemMaxUse=2G
+```
+
+The limit covers the whole server's journal. The oldest lines go first. Sign-ins and
+submissions are also recorded for 400 days, and all logs can be sent to Grafana. See
+[logging](logging.md).
 
 ## Monitoring
 
@@ -267,15 +287,9 @@ docker compose run --rm --no-deps api manage migrate --check --plan
 Follow the branch matching its exact exit status and output:
 
 - **Exit `0` printing `Planned operations:` followed by `No planned migration operations.` → `TIER=1` deploy (no new migrations):**
-  1. Save `api` logs:
-
-     ```sh
-     docker compose logs api > "api-pre-upgrade-$(date +%Y%m%d-%H%M%S).log"
-     ```
-
-  2. Run `docker compose exec backup registration-hub backup`. Continue only after
+  1. Run `docker compose exec backup registration-hub backup`. Continue only after
      `Backup written: registration-...` appears, and record `(PREV_IMAGE, STAMP, TIER=1)`.
-  3. Start the new release, wait for `/api/health/` to return `200`, and update
+  2. Start the new release, wait for `/api/health/` to return `200`, and update
      organizer permissions:
 
      ```sh
@@ -291,20 +305,14 @@ Follow the branch matching its exact exit status and output:
 - **Exit `1` printing `Planned operations:` followed by the migrations → `TIER=2`
   deploy (migrations will run when `api` starts):**
   1. Pause Uptime Kuma monitors.
-  2. Save `api` logs:
-
-     ```sh
-     docker compose logs api > "api-pre-upgrade-$(date +%Y%m%d-%H%M%S).log"
-     ```
-
-  3. **Stop `web` and `api` first** so zero player or organizer writes occur between
+  2. **Stop `web` and `api` first** so zero player or organizer writes occur between
      the backup and the migration:
 
      ```sh
      docker compose stop web api
      ```
 
-  4. Run `docker compose exec backup registration-hub backup`.
+  3. Run `docker compose exec backup registration-hub backup`.
      - **Continue only if it prints `Backup written: registration-...`**, recording
        `(PREV_IMAGE, STAMP, TIER=2)`.
      - **If the backup fails:** do **not** run `docker compose up -d` with the new
@@ -314,17 +322,17 @@ Follow the branch matching its exact exit status and output:
        for the minutes `api` was stopped, bring the previous release back up with
        `docker compose up -d`, verify `/api/health/` returns `200`, resume Uptime Kuma
        monitors, and fix the backup failure before retrying.
-  5. While `web` and `api` are still stopped, run
+  4. While `web` and `api` are still stopped, run
      [post-outage unpaid hold extension](incident-rollback.md#post-outage-unpaid-hold-extension),
      counting the minutes since `docker compose stop web api` plus a few minutes for
      the migration.
-  6. Start the new release:
+  5. Start the new release:
 
      ```sh
      docker compose up -d
      ```
 
-  7. Wait for `/api/health/` to return `200` (so migrations have finished and any newly
+  6. Wait for `/api/health/` to return `200` (so migrations have finished and any newly
      added permissions exist), then update organizer permissions and resume Uptime Kuma
      monitors:
 
