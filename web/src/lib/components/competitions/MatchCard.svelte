@@ -24,6 +24,8 @@
 		stageLifecycleState: string;
 		displayTimeZone: string;
 	} = $props();
+
+	const code = $derived(labels.get(match.id)?.code ?? match.code);
 </script>
 
 <li class="bracket-match relative">
@@ -34,7 +36,7 @@
 	>
 		<header class="flex items-center justify-between gap-3 border-b px-3 py-2">
 			<h3 id={`match-${match.id}-code`} class="font-mono-data text-xs font-semibold">
-				{labels.get(match.id)?.code ?? match.code}
+				{code}
 			</h3>
 			<div class="flex items-center gap-2">
 				{#if match.historical}<Badge variant="outline">{m.bracket_historical()}</Badge>{/if}
@@ -45,10 +47,7 @@
 				</Badge>
 			</div>
 		</header>
-		<ul
-			class="divide-y"
-			aria-label={m.bracket_match_entrants({ code: labels.get(match.id)?.code ?? match.code })}
-		>
+		<ul class="divide-y" aria-label={m.bracket_match_entrants({ code })}>
 			{#each match.slots as slot (slot.position)}
 				<li
 					class:font-semibold={isWinner(match, slot)}

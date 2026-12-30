@@ -5,7 +5,7 @@ import * as m from '#lib/paraglide/messages.js';
 export async function downloadPaymentCard(
 	instructions: NonNullable<RegistrationPaymentSession['instructions']>,
 	registrationId: number,
-	isActive: () => boolean = () => true
+	isActive: () => boolean
 ): Promise<void> {
 	if (!instructions.qr_png_data_url) return;
 	const img = new Image();

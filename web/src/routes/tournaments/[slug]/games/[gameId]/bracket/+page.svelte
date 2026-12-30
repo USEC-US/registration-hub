@@ -2,7 +2,6 @@
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
 	import { competitionDependency } from '#lib/api/competitions.ts';
 	import CompetitionChangesSection from '#lib/components/competitions/CompetitionChangesSection.svelte';
 	import EliminationStage from '#lib/components/competitions/EliminationStage.svelte';
@@ -12,8 +11,7 @@
 	import {
 		buildMatchLabels,
 		lifecycleLabel,
-		stageStatusLabel,
-		type MatchLabel
+		stageStatusLabel
 	} from '#lib/components/competitions/competition-formatters.ts';
 	import LiveIndicator from '#lib/components/realtime/LiveIndicator.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.ts';
@@ -85,9 +83,7 @@
 		)
 	);
 	const matchLabels = $derived(
-		data.state === 'ready'
-			? buildMatchLabels(data.competition.stages)
-			: new SvelteMap<number, MatchLabel>()
+		buildMatchLabels(data.state === 'ready' ? data.competition.stages : [])
 	);
 </script>
 
