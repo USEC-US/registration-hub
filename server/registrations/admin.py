@@ -30,7 +30,7 @@ from .models import (
 from .reservations import active_registrations, is_expired, payment_state
 from .services import (
     approve_registration,
-    normalize_gamer_tag,
+    gamer_tag_keys,
     reject_registration,
     release_gamer_tag,
     start_review,
@@ -288,12 +288,14 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
                     tournament_game=registration.tournament_game_id
                 )
             ).exclude(registration=registration):
-                tag = normalize_gamer_tag(other.gamer_tag_snapshot)
-                conflicts.setdefault(tag, []).append(other.registration_id)
+                for key in gamer_tag_keys(other.gamer_tag_snapshot):
+                    conflicts.setdefault(key, set()).add(other.registration_id)
         members = list(registration.members.all())
         for member in members:
-            tag = normalize_gamer_tag(member.gamer_tag_snapshot)
-            member.tag_conflicts = conflicts.get(tag, [])
+            keys = gamer_tag_keys(member.gamer_tag_snapshot)
+            member.tag_conflicts = sorted(
+                set().union(*(conflicts.get(key, ()) for key in keys))
+            )
         return members
 
     @staticmethod

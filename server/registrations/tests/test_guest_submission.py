@@ -284,23 +284,33 @@ class GuestSubmissionTests(APITestCase):
                 self.assertEqual(response.status_code, 400, response.data)
                 self.assertIn("already has an active registration", str(response.data))
 
-    def test_tags_that_read_differently_stay_different(self):
-        from registrations.services import normalize_gamer_tag
+    def test_tags_match_only_when_they_look_the_same(self):
+        from registrations.services import gamer_tag_keys
 
         for one, other in (
             ("Tuấn", "Tuan"),
             ("Đạt", "Dat"),
             ("Player1", "Playerl"),
             ("Вова", "Вера"),
+            ("вова", "boba"),
+            ("νiper", "niper"),
             ("ゲーマー", "ゲーム"),
         ):
             with self.subTest(one=one, other=other):
-                self.assertNotEqual(
-                    normalize_gamer_tag(one), normalize_gamer_tag(other)
-                )
-        for one, other in (("ВОВА", "вова"), ("Ёлка", "Ëлка"), ("ΝΙΚΟΣ", "νικος")):
+                self.assertFalse(gamer_tag_keys(one) & gamer_tag_keys(other))
+        for one, other in (
+            ("ВОВА", "вова"),
+            ("ВОВА", "BOBA"),
+            ("νiper", "viper"),
+            ("ΝIPER", "niper"),
+            ("υser", "User"),
+            ("ηick", "nick"),
+            ("НANA", "hana"),
+            ("Ёлка", "Ëлка"),
+            ("ΝΙΚΟΣ", "νικος"),
+        ):
             with self.subTest(one=one, other=other):
-                self.assertEqual(normalize_gamer_tag(one), normalize_gamer_tag(other))
+                self.assertTrue(gamer_tag_keys(one) & gamer_tag_keys(other))
 
     def test_repeated_tag_in_one_roster_names_both_players(self):
         payload = self.team_payload()

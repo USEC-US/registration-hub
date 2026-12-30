@@ -49,7 +49,7 @@ __all__ = [
     "UNPAID_ENTRIES_PER_ADDRESS",
     "RegistrationMemberInput",
     "approve_registration",
-    "normalize_gamer_tag",
+    "gamer_tag_keys",
     "reject_registration",
     "release_gamer_tag",
     "review_payment_attempt",
@@ -67,24 +67,41 @@ UNPAID_ENTRIES_PER_ADDRESS = 25
 # Letters that render as nothing, so category alone does not catch them.
 _BLANK_LETTERS = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\ufe00-\ufe0f]")
 
-# Lower-case letters that look like a Latin one in either case: Cyrillic, Greek,
-# Armenian and Latin variants from Unicode's confusables.txt, then small capitals.
-# shortcut: rarer alphabets (Cherokee, Lisu, Coptic) are not covered; add them if
-# players start using them.
+# Letters that look like a Latin one: mostly from Unicode's confusables.txt, plus small
+# capitals and a few near matches. Case matters: a Greek nu looks like "v", but its
+# capital looks like "N".
+# shortcut: only alphabets that are easy to type; add others if players use them.
 _LOOK_ALIKES = str.maketrans(
-    "авеһіјкмнорстуүхѕԁԛԝѵӏԍьгαβεζηικμνορτυχγϳօոսհյցզıȷɑɡɩᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ",
-    "abehijkmhopctyyxsdqwvlgbrabezhikmnoptyxyjonuhjgqijagiabcdefghijklmnoprstuvwyz",
+    {
+        letter: latin
+        for letters, latins in (
+            ("АВЕҺІЈКМНОРСТУҮХЅԌԚԜѴӀ", "ABEHIJKMHOPCTYYXSGQWVl"),
+            ("аеһіјкморстуүхѕԁԛԝѵӏгь", "aehijkmopctyyxsdqwvlrb"),
+            ("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧͿ", "ABEZHIKMNOPTYXJ"),
+            ("αβεηικνορστυχγϳ", "abenikvopotuxyj"),
+            ("ՕՏՍօոսհյցզք", "OSUonuhjgqf"),
+            ("ıȷɑɡɩ", "ijagi"),
+            ("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnoprstuvwyz"),
+        )
+        for letter, latin in zip(letters, latins, strict=True)
+    }
 )
 
 
-def normalize_gamer_tag(value: str) -> str:
-    """Compare tags as people read them: "" means nothing visible was typed."""
+def gamer_tag_keys(value: str) -> set[str]:
+    """Two tags are the same if they share a key; no keys means nothing visible.
+
+    One key ignores case, the other is what the tag looks like as typed. A single key
+    cannot do both, because a look-alike often resembles different Latin letters in
+    upper and lower case.
+    """
     text = unicodedata.normalize("NFKC", " ".join(value.split()))
     text = "".join(c for c in text if not unicodedata.category(c).startswith("C"))
-    text = normalize_institution_label(_BLANK_LETTERS.sub("", text))
+    text = _BLANK_LETTERS.sub("", text)
     # Split accents off first, so an accented look-alike matches its Latin twin.
-    text = unicodedata.normalize("NFD", text).translate(_LOOK_ALIKES)
-    return unicodedata.normalize("NFC", text)
+    look = unicodedata.normalize("NFD", text).translate(_LOOK_ALIKES)
+    look = unicodedata.normalize("NFC", look)
+    return {normalize_institution_label(text), normalize_institution_label(look)} - {""}
 
 
 def _network_of(address: str) -> str:
@@ -308,7 +325,7 @@ def submit_registration(
                 resolved.append((member, institution))
             claims = [
                 (
-                    normalize_gamer_tag(m.gamer_tag_snapshot),
+                    gamer_tag_keys(m.gamer_tag_snapshot),
                     m.institution_id,
                     normalize_institution_label(m.school_snapshot),
                 )
@@ -318,7 +335,7 @@ def submit_registration(
             ]
             other_entries = len(claims)
             for number, (member, institution) in enumerate(resolved, 1):
-                tag = normalize_gamer_tag(member.gamer_tag_snapshot)
+                tag_keys = gamer_tag_keys(member.gamer_tag_snapshot)
                 label = (
                     normalize_institution_label(institution.label)
                     if institution
@@ -327,8 +344,8 @@ def submit_registration(
                 clash = next(
                     (
                         position
-                        for position, (old_tag, old_id, old_label) in enumerate(claims)
-                        if tag == old_tag
+                        for position, (old_keys, old_id, old_label) in enumerate(claims)
+                        if tag_keys & old_keys
                         and (
                             institution is None
                             or (old_id is None and not old_label)
@@ -350,7 +367,9 @@ def submit_registration(
                         f"already used by player {clash - other_entries + 1}."
                     )
                     raise ValidationError({"members": f"Player {number}: {problem}"})
-                claims.append((tag, institution.pk if institution else None, label))
+                claims.append(
+                    (tag_keys, institution.pk if institution else None, label)
+                )
             submitted_at = timezone.now()
             if submitted_at >= tournament_game.registration_closes_at:
                 raise ValidationError("Registration is not open.")
@@ -574,5 +593,5 @@ def _validate_roster(
         raise ValidationError("Roster display order must be unique.")
     if {member.display_order for member in members} != set(range(1, len(members) + 1)):
         raise ValidationError("Roster display order must be contiguous from one.")
-    if any(not normalize_gamer_tag(member.gamer_tag_snapshot) for member in members):
+    if any(not gamer_tag_keys(member.gamer_tag_snapshot) for member in members):
         raise ValidationError("Every player needs a gamer tag.")
