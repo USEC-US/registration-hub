@@ -17,6 +17,7 @@ from corsheaders.defaults import default_headers
 from django.templatetags.static import static
 from dotenv import load_dotenv
 
+from config.db import check_connection
 from config.env import env_bool, env_list, local_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -257,6 +258,16 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD"),
         "HOST": os.getenv("DB_HOST"),
         "PORT": os.getenv("DB_PORT", "5432"),
+        # Requests wait for one of these connections instead of each opening its own,
+        # which ran past PostgreSQL's limit of 100 when a crowd refreshed a bracket.
+        "OPTIONS": {
+            "pool": {
+                "min_size": 2,
+                "max_size": 20,
+                "timeout": 10,
+                "check": check_connection,
+            }
+        },
     }
 }
 

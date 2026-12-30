@@ -24,7 +24,7 @@ dependencies = [
     "networkx==3.7",
     "nh3>=0.3.8",
     "pillow>=12.3.0",
-    "psycopg>=3.3.4",
+    "psycopg[pool]>=3.3.4",
     "python-dotenv>=1.2.2",
     "pyyaml>=6.0.3",
     "qrcode>=8.2",

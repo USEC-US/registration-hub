@@ -54,6 +54,8 @@ def measure():
         created = True
         print(f"Created benchmark database {database}", flush=True)
         connection.close()
+        # Pooled connections would still point at the original database.
+        connection.close_pool()
         config["NAME"] = database
         call_command("migrate", verbosity=0, interactive=False)
         started = perf_counter()
@@ -201,6 +203,7 @@ def measure():
         )
     finally:
         connections.close_all()
+        connection.close_pool()
         config["NAME"] = original_name
         if created:
             admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(database)))
