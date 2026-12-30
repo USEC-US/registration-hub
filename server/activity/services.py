@@ -25,18 +25,29 @@ class RequestOrigin:
     ray_id: str = ""
 
 
-def request_origin(request) -> RequestOrigin:
-    address = request.META.get("REMOTE_ADDR", "")
+def clean_ip(text: str) -> str | None:
+    """The address in the form it is stored in, or None when unusable."""
     try:
-        ip_address(address)
+        address = ip_address(text)
     except ValueError:
-        address = None
-    else:
-        # PostgreSQL does not accept a zone, as in fe80::1%eth0.
-        address = None if "%" in address else address
+        return None
+    # PostgreSQL does not accept a zone, as in fe80::1%eth0.
+    if getattr(address, "scope_id", None):
+        return None
+    return str(getattr(address, "ipv4_mapped", None) or address)
+
+
+def clean_ray_id(text: str) -> str:
     # Cloudflare sends "<ray id>-<data center>", but its logs have only the ray id.
-    ray_id = request.headers.get("Cf-Ray", "").partition("-")[0]
-    return RequestOrigin(address, ray_id if _RAY_ID.fullmatch(ray_id) else "")
+    ray_id = text.partition("-")[0]
+    return ray_id if _RAY_ID.fullmatch(ray_id) else ""
+
+
+def request_origin(request) -> RequestOrigin:
+    return RequestOrigin(
+        clean_ip(request.META.get("REMOTE_ADDR", "")),
+        clean_ray_id(request.headers.get("Cf-Ray", "")),
+    )
 
 
 def record_activity(

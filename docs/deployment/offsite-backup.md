@@ -4,8 +4,8 @@ The `backup` service writes to `BACKUP_DIR` on the same server as the site. This
 copies that directory to the logging server in Vietnam every day, encrypted, over
 Tailscale. It covers losing the VPS and keeps a full copy of the data in Vietnam.
 
-- The logging server never sees the contents. It stores them encrypted, and the passphrase
-  stays on the VPS.
+- The logging server stores the copies encrypted and does not keep the passphrase. You type
+  it there once a month, so do that only while you trust that server.
 - A hacked VPS cannot permanently delete old copies. Its SSH key can only add to the
   repository.
 - Each copy stores only what changed.
@@ -169,6 +169,13 @@ sudo -u borg borg list /srv/borg/registration-hub
 **Check that there is one copy for each day since last time. If any are missing, stop.**
 Someone may have deleted them from the VPS, and the next commands make that permanent. See
 [Copies are missing](#copies-are-missing).
+
+A fake copy can have any name and date, so also look inside. Check that the newest copy and
+one from last month hold about two weeks of files, with the sizes you expect:
+
+```sh
+sudo -u borg borg list /srv/borg/registration-hub::2026-12-30T04-00-12
+```
 
 ```sh
 sudo -u borg borg check --verify-data /srv/borg/registration-hub &&

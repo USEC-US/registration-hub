@@ -106,6 +106,9 @@ services:
     restart: unless-stopped
     logging: *journal
 
+    # Failed statements hold personal data, and logs are kept for a long time.
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_error_verbosity=terse"]
+
     environment:
       POSTGRES_DB: registration
       POSTGRES_USER: registration

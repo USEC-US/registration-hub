@@ -101,6 +101,8 @@ pre-upgrade backup `$STAMP`:
    ```
 
    Confirm `Backup written: registration-...` appears and note that incident stamp.
+   Then [save the activity log](logging.md#keeping-the-activity-log-through-a-restore).
+   The law asks to keep it for 12 months, and the next step removes its newest rows.
 4. Pin `PREV_IMAGE` as `REGISTRATION_IMAGE` in `.env`. Validate `$STAMP.dump` and
    `$STAMP.media.tar` (`Backup OK`), recreate the `registration` database, `pg_restore`
    `$STAMP.dump`, and restore `$STAMP.media.tar` per
@@ -129,7 +131,8 @@ pre-upgrade backup `$STAMP`:
    [`registration-hub-drill`](production.md#restore-drill) stack or `pg_restore`) and
    `/srv/incident/registration-<incident>.media.tar` for any registrations, payment
    attempts, or competition changes submitted after `$STAMP`. Contact affected
-   submitters and re-apply verified organizer actions. **Delete the incident files from
+   submitters and re-apply verified organizer actions. Put the activity log rows back, or
+   keep the saved file if this release has no activity log. **Delete the incident files from
    `/srv/incident` once reconciliation is done** — `BACKUP_DIR`'s 14-day cleanup does
    not run there, and those files contain personal data and payment proofs.
 
@@ -182,7 +185,9 @@ pre-upgrade backup `$STAMP`:
            block (which extends unpaid holds using minutes since `$STAMP` and runs
            `docker compose up -d`). **After a restore, skip to step 5** (do not run
            steps 4.3–4.4 again). Compare `/srv/incident/media.tar` with the restored
-           uploads and contact players whose proofs are newer than `$STAMP`. Delete
+           uploads and contact players whose proofs are newer than `$STAMP`. Save the
+           newest activity records
+           [from Loki](logging.md#keeping-the-activity-log-through-a-restore). Delete
            both `/srv/incident/db` and `/srv/incident/media.tar` once post-incident
            inspection and reconciliation are done.
    3. If unpaid holds were affected, run

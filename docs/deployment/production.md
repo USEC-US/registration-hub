@@ -230,6 +230,11 @@ docker compose run --rm --no-deps backup pg_restore --list "/backups/$STAMP.dump
     echo "Backup OK"
 ```
 
+If the current database still works,
+[save the activity log](logging.md#keeping-the-activity-log-through-a-restore) now. The law
+asks to keep it for 12 months, and a restore removes its newest rows. Put them back at the
+end.
+
 **Continue only if it printed `Backup OK`.** The next steps delete the current data. Run
 them in order. `backup` is stopped too, so it cannot save a half-restored database:
 

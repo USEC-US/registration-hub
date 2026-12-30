@@ -44,6 +44,9 @@ answer.
 Open Grafana at the address that `tailscale serve status` shows. The dashboard is called
 **Registration hub**.
 
+Loki holds personal data: email and IP addresses, and sometimes more inside error messages.
+Give access only to people who may see it.
+
 ## 2. VPS
 
 First follow [Logs](production.md#logs), so the journal is saved to disk. Then update the
@@ -120,7 +123,8 @@ The law gives 24 hours, or 3 hours when national security or someone's life is i
 1. Write down when the request arrived, who sent it and what they ask for.
 2. **Check that it is genuine.** Call the agency on a number you found yourself, not one
    from the message. Do not send anything before that.
-3. In the activity log, search for the email, IP or registration number and set the dates.
+3. In the activity log, search for the whole email, IP or registration number and set the
+   dates. The search finds exact matches only.
 4. For more detail, search Loki in Grafana's **Explore**. For one address:
 
    ```text
@@ -129,7 +133,55 @@ The law gives 24 hours, or 3 hours when national security or someone's life is i
 
    `ray` is the same number as **Ray id** in the activity log, followed by the data center.
 5. Save what you found at once. Records are deleted after 400 days, even during a request.
+   To save the activity log for one email as a file, run this on the VPS. For an address,
+   use `ip = '203.0.113.9'` instead:
+
+   ```sh
+   docker compose exec -T db psql -U registration -d registration -c "COPY (
+       SELECT * FROM activity_activityevent
+       WHERE lower(email) = lower('player@example.com') ORDER BY at
+   ) TO STDOUT WITH (FORMAT csv, HEADER)" > request.csv
+   ```
 6. Send only what was asked for, in a protected file, and note what you sent, to whom and
    when.
 
 If you are unsure whether you must hand something over, ask a lawyer before the deadline.
+
+## Keeping the activity log through a restore
+
+Restoring a backup also takes the activity log back to that time. Save it **before the
+database is replaced**, while `db` still runs:
+
+```sh
+sudo install -d -m 0700 /srv/activity-log
+docker compose exec -T db psql -U registration -d registration \
+    -c "COPY activity_activityevent TO STDOUT WITH (FORMAT csv, HEADER)" |
+    sudo tee "/srv/activity-log/$(date +%Y%m%d-%H%M%S).csv" >/dev/null
+sudo ls -l /srv/activity-log
+```
+
+**Continue only if the new file is not empty.** Afterwards, put the missing rows back. It is
+safe to run this twice, because rows that are already there are skipped:
+
+```sh
+FILE=/srv/activity-log/20261230-030000.csv   # the file saved above
+sudo cat "$FILE" | docker compose exec -T db psql -U registration -d registration \
+    -v ON_ERROR_STOP=1 --single-transaction \
+    -c "CREATE TEMP TABLE saved (LIKE activity_activityevent)" \
+    -c "COPY saved FROM STDIN WITH (FORMAT csv, HEADER MATCH)" \
+    -c "INSERT INTO activity_activityevent (at, kind, user_id, email, registration_id, ip, source_port, ray_id)
+        SELECT at, kind, user_id, email, registration_id, ip, source_port, ray_id FROM saved s
+        WHERE NOT EXISTS (SELECT 1 FROM activity_activityevent a WHERE a.at = s.at AND a.kind = s.kind)
+        ORDER BY at"
+```
+
+After a rollback to a release without the activity log, the table does not exist. Keep the
+file, and run this after the next upgrade. Delete the file once the rows are back. If they
+cannot be put back, keep it for 400 days.
+
+If the database is damaged and cannot start, Loki has the only copy of the newest rows. In
+Grafana's **Explore**, search for the time since the backup and save the result:
+
+```text
+{project="registration-hub-production", service="api"} |= `"activity": `
+```
