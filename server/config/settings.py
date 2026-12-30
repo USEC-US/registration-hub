@@ -161,6 +161,7 @@ ACCOUNT_LOGOUT_REDIRECT_URL = "/admin/login/"
 # issuer, such as https://auth.example.com/application/o/registration-hub/
 OIDC_SERVER_URL = os.getenv("OIDC_SERVER_URL", "").strip().rstrip("/")
 SOCIALACCOUNT_ADAPTER = "accounts.adapters.AuthentikAdapter"
+USERSESSIONS_ADAPTER = "accounts.adapters.SessionsAdapter"
 SOCIALACCOUNT_PROVIDERS = {
     "openid_connect": {
         "OAUTH_PKCE_ENABLED": True,

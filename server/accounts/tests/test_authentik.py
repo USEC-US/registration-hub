@@ -8,11 +8,13 @@ import requests
 from allauth.socialaccount.models import SocialAccount
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth import get_user_model
+from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.signals import STAFF_SESSION_SECONDS
 from accounts.tests.factories import create_account
+from activity.models import ActivityEvent
 
 ISSUER = "https://auth.example.com/application/o/hub"
 LOGIN_URL = "/api/auth/oidc/authentik/login/"
@@ -391,6 +393,48 @@ class AuthentikSignInTests(TestCase):
 
         self.assertFalse(self.signed_in())
         self.assertTrue(self.signed_in(local))
+
+    def activity(self):
+        return list(ActivityEvent.objects.order_by("pk").values_list("kind", flat=True))
+
+    def website_logout(self):
+        with patch.object(
+            requests.Session, "request", side_effect=self.authentik.request
+        ):
+            self.client.post(reverse("website-logout"))
+
+    def test_website_login_and_logout_are_recorded_once(self):
+        self.sign_in()
+        self.website_logout()
+
+        self.assertEqual(self.activity(), ["login", "logout"])
+
+    def test_sessions_ended_by_authentik_are_recorded_without_an_address(self):
+        self.sign_in()
+        self.back_channel()
+
+        event = ActivityEvent.objects.latest("pk")
+        self.assertEqual(
+            (event.kind, event.email, event.ip),
+            ("session_ended", self.user().email, None),
+        )
+
+    def test_authentik_can_end_sessions_when_recording_fails(self):
+        self.sign_in()
+        with (
+            patch("activity.services.record_activity", side_effect=DatabaseError),
+            self.assertLogs("django.request", "ERROR"),
+        ):
+            self.assertEqual(self.back_channel().status_code, 200)
+
+        self.assertFalse(self.signed_in())
+
+    def test_a_session_that_already_ended_is_not_recorded_again(self):
+        self.sign_in()
+        self.website_logout()
+        self.back_channel()
+
+        self.assertEqual(self.activity(), ["login", "logout"])
 
     def test_invalid_logout_tokens_end_nothing(self):
         self.sign_in()

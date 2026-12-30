@@ -9,6 +9,8 @@ from django.db import transaction
 from .models import ActivityEvent
 
 logger = logging.getLogger("activity")
+# Errors on this logger are also posted to Discord.
+error_logger = logging.getLogger("django.request")
 
 _RAY_ID = re.compile(r"[0-9a-f]{1,32}")
 
@@ -66,3 +68,12 @@ def record_activity(
     )
     transaction.on_commit(lambda: logger.info(line))
     return event
+
+
+def try_record_activity(kind: str, *, user, origin: RequestOrigin = RequestOrigin()):
+    """For sign-ins and sign-outs, which must work even when recording fails."""
+    try:
+        with transaction.atomic():
+            record_activity(kind, user=user, origin=origin)
+    except Exception:
+        error_logger.exception("Activity log write failed")
