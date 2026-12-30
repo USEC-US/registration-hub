@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
+from activity.services import request_origin
 from config.turnstile import require_turnstile
 
 from .access import hash_credential, replay_registration, submission_digest
@@ -231,6 +232,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
                 proof_file=proof_file,
                 reference=reference,
                 client_address=BaseThrottle().get_ident(request),
+                origin=request_origin(request),
                 **{
                     key: value
                     for key, value in serializer.validated_data.items()
@@ -338,6 +340,7 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
             payment_attempt = submit_payment_attempt(
                 actor=request.user,
                 registration_id=registration.pk,
+                origin=request_origin(request),
                 **serializer.validated_data,
             )
         except DjangoValidationError as error:
