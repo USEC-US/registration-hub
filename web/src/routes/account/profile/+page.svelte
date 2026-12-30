@@ -73,23 +73,16 @@
 	<meta name="description" content={m.profile_intro()} />
 </svelte:head>
 
-<header class="grid border border-(--line) lg:grid-cols-[minmax(0,1.35fr)_minmax(15rem,0.65fr)]">
-	<div class="p-5 sm:p-7 lg:p-9">
-		<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
-			{m.profile_kicker()}
-		</p>
-		<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
-			{m.profile_heading()}
-		</h1>
-		<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
-			{m.profile_intro()}
-		</p>
-	</div>
-	<div
-		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-t-0 lg:border-l lg:p-7"
-	>
-		<p class="text-xs leading-5 text-(--text-muted)">{m.profile_defaults_note()}</p>
-	</div>
+<header class="border border-(--line) p-5 sm:p-7 lg:p-9">
+	<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
+		{m.profile_kicker()}
+	</p>
+	<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
+		{m.profile_heading()}
+	</h1>
+	<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
+		{m.profile_intro()}
+	</p>
 </header>
 
 {#if loading || redirecting}
@@ -123,6 +116,7 @@
 						fieldErrors.institution_label?.[0]}
 					bind:choice={institutionChoice}
 				/>
+				<p class="text-xs leading-5 text-(--text-muted)">{m.profile_defaults_note()}</p>
 			</Card.Content>
 			<Card.Footer class="flex flex-wrap justify-between gap-4 border-t">
 				<p class="text-sm text-success" role={saved ? 'status' : undefined}>

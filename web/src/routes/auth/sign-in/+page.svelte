@@ -92,14 +92,11 @@
 	<div
 		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-t-0 lg:border-l lg:p-7"
 	>
-		<p class="text-xs font-semibold tracking-[0.14em] text-(--text-muted) uppercase">
-			{m.auth_access_note()}
+		<p class="text-sm leading-6 text-(--text-muted)">
+			{m.registration_account_benefits_description()}
 		</p>
-		<span class="bracket-node mt-4" aria-hidden="true"></span>
 	</div>
 </header>
-
-<p class="mt-6 text-sm text-muted-foreground">{m.registration_account_benefits_description()}</p>
 
 <Card.Root class="mt-8 py-5 sm:py-6">
 	<Card.Header>

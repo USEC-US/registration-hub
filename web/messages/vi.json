@@ -160,7 +160,6 @@
 	"auth_sign_in_kicker": "Truy cập dành cho người chơi",
 	"auth_sign_in_heading": "Đăng nhập tài khoản",
 	"auth_sign_in_intro": "Tiếp tục đến các lượt đăng ký, hồ sơ tài khoản và biểu mẫu tham gia giải đấu của bạn.",
-	"auth_access_note": "Đăng nhập để truy cập tài khoản của bạn.",
 	"auth_sign_in_failed": "Không thể đăng nhập. Hãy thử lại.",
 	"auth_usec_account_heading": "Tài khoản USEC",
 	"auth_usec_account_intro": "Một tài khoản dùng chung cho mọi dịch vụ của USEC. Nếu chưa có, bạn có thể tạo tài khoản ở trang tiếp theo.",

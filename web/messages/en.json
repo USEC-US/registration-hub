@@ -160,7 +160,6 @@
 	"auth_sign_in_kicker": "Participant access",
 	"auth_sign_in_heading": "Sign in to your player account",
 	"auth_sign_in_intro": "Continue to your registrations, account profile, and tournament entry forms.",
-	"auth_access_note": "Log in to your account.",
 	"auth_sign_in_failed": "Sign-in could not be completed. Please try again.",
 	"auth_usec_account_heading": "USEC account",
 	"auth_usec_account_intro": "One account for every USEC service. If you do not have one yet, you can create it on the next page.",
