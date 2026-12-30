@@ -272,12 +272,35 @@ class GuestSubmissionTests(APITestCase):
             "full-width": "ｎｅｗ-player",
             "Hangul filler": "new-player\u3164",
             "variation selector": "new-player\ufe0f",
+            "Cyrillic": "n\u0435w-\u0440l\u0430\u0443\u0435r",
+            "Cyrillic capitals": "NEW-PL\u0410\u0423\u0415R",
+            "Greek capitals": "\u039d\u0395W-\u03a1L\u0391\u03a5\u0395R",
+            "Armenian and dotless letters": "\u0578ew-pl\u0251yer",
+            "small capitals": "\u0274\u1d07\u1d21-\u1d18\u029f\u1d00\u028f\u1d07\u0280",
         }.items():
             with self.subTest(name):
                 payload["members"][0]["gamer_tag_snapshot"] = tag
                 response = self.post(payload)
                 self.assertEqual(response.status_code, 400, response.data)
                 self.assertIn("already has an active registration", str(response.data))
+
+    def test_tags_that_read_differently_stay_different(self):
+        from registrations.services import normalize_gamer_tag
+
+        for one, other in (
+            ("Tuấn", "Tuan"),
+            ("Đạt", "Dat"),
+            ("Player1", "Playerl"),
+            ("Вова", "Вера"),
+            ("ゲーマー", "ゲーム"),
+        ):
+            with self.subTest(one=one, other=other):
+                self.assertNotEqual(
+                    normalize_gamer_tag(one), normalize_gamer_tag(other)
+                )
+        for one, other in (("ВОВА", "вова"), ("Ёлка", "Ëлка"), ("ΝΙΚΟΣ", "νικος")):
+            with self.subTest(one=one, other=other):
+                self.assertEqual(normalize_gamer_tag(one), normalize_gamer_tag(other))
 
     def test_repeated_tag_in_one_roster_names_both_players(self):
         payload = self.team_payload()

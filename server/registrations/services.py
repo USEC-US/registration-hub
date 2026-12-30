@@ -67,12 +67,24 @@ UNPAID_ENTRIES_PER_ADDRESS = 25
 # Letters that render as nothing, so category alone does not catch them.
 _BLANK_LETTERS = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\ufe00-\ufe0f]")
 
+# Lower-case letters that look like a Latin one in either case: Cyrillic, Greek,
+# Armenian and Latin variants from Unicode's confusables.txt, then small capitals.
+# shortcut: rarer alphabets (Cherokee, Lisu, Coptic) are not covered; add them if
+# players start using them.
+_LOOK_ALIKES = str.maketrans(
+    "авеһіјкмнорстуүхѕԁԛԝѵӏԍьгαβεζηικμνορτυχγϳօոսհյցզıȷɑɡɩᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ",
+    "abehijkmhopctyyxsdqwvlgbrabezhikmnoptyxyjonuhjgqijagiabcdefghijklmnoprstuvwyz",
+)
+
 
 def normalize_gamer_tag(value: str) -> str:
     """Compare tags as people read them: "" means nothing visible was typed."""
     text = unicodedata.normalize("NFKC", " ".join(value.split()))
     text = "".join(c for c in text if not unicodedata.category(c).startswith("C"))
-    return normalize_institution_label(_BLANK_LETTERS.sub("", text))
+    text = normalize_institution_label(_BLANK_LETTERS.sub("", text))
+    # Split accents off first, so an accented look-alike matches its Latin twin.
+    text = unicodedata.normalize("NFD", text).translate(_LOOK_ALIKES)
+    return unicodedata.normalize("NFC", text)
 
 
 def _network_of(address: str) -> str:
