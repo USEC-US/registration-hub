@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "django_filters",
     "config.apps.ConfigConfig",
     "accounts",
+    "activity",
     "tournaments",
     "registrations",
     "competitions",
@@ -99,8 +100,12 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
-    # Listed without handlers to drop Django's own, which would print twice.
-    "loggers": {"django": {"level": LOG_LEVEL}},
+    "loggers": {
+        # Listed without handlers to drop Django's own, which would print twice.
+        "django": {"level": LOG_LEVEL},
+        # Printed at every LOG_LEVEL: these lines are the second copy of the records.
+        "activity": {"level": "INFO"},
+    },
 }
 
 # Unhandled errors are also posted here. The URL is a secret.
