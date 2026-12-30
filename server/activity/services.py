@@ -2,6 +2,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 from ipaddress import ip_address
 
 from django.db import transaction
@@ -11,6 +12,9 @@ from .models import ActivityEvent
 logger = logging.getLogger("activity")
 # Errors on this logger are also posted to Discord.
 error_logger = logging.getLogger("django.request")
+
+# The law asks for at least 12 months. Loki keeps its copy just as long.
+RETENTION = timedelta(days=400)
 
 _RAY_ID = re.compile(r"[0-9a-f]{1,32}")
 

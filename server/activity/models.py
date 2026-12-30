@@ -25,6 +25,7 @@ class ActivityEvent(models.Model):
 
     class Meta:
         ordering = ("-at", "-pk")
+        verbose_name_plural = "activity log"
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} at {self.at:%Y-%m-%d %H:%M:%S}"
