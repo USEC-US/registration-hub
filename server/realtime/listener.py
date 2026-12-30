@@ -45,6 +45,8 @@ async def _listen_forever() -> None:
 
 async def _listen_once() -> None:
     settings = connections["default"].settings_dict
+    # The pool is Django's own option. LISTEN needs a connection of its own.
+    options = {k: v for k, v in settings["OPTIONS"].items() if k != "pool"}
     layer = get_channel_layer()
     async with await psycopg.AsyncConnection.connect(
         dbname=settings["NAME"],
@@ -53,7 +55,7 @@ async def _listen_once() -> None:
         host=settings["HOST"],
         port=settings["PORT"],
         autocommit=True,
-        **(settings.get("OPTIONS") or {}),
+        **options,
     ) as connection:
         await connection.execute("LISTEN realtime")
         # Anything announced while disconnected was lost, so every socket refetches.

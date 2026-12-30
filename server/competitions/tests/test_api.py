@@ -1,5 +1,9 @@
+from contextlib import contextmanager
 from datetime import timedelta
+from unittest.mock import patch
 
+from django.db import connection
+from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -11,6 +15,7 @@ from competitions.commands import (
     publish_draw,
     save_elimination_draw,
     select_entrants,
+    start_match,
 )
 from competitions.models import Match, Round, Stage, StageDraw
 from competitions.serializers import PublicStageSerializer
@@ -299,6 +304,45 @@ class PublicCompetitionApiTests(APITestCase):
         self.assertNotIn("PRIVATE-INTERNAL-NOTE", rendered)
         self.assertNotIn(self.actor.email, rendered)
 
+    def test_repeat_views_reuse_the_bracket_until_something_public_changes(self):
+        self._publish()
+        url = f"/api/tournament-games/{self.division.pk}/competition/"
+        first = self.client.get(url).json()
+        with self.assertNumQueries(1):
+            self.assertEqual(self.client.get(url).json(), first)
+
+        match = Match.objects.filter(
+            round__draw__stage=self.stage, status=Match.Status.PENDING
+        ).first()
+        self.competition.refresh_from_db()
+        start_match(
+            actor=self.actor,
+            match_id=match.pk,
+            expected_revision=self.competition.revision,
+        )
+        second = self.client.get(url).json()
+        self.assertGreater(
+            second["competition_revision"], first["competition_revision"]
+        )
+        self.assertIn("LIVE", str(second["stages"]))
+
+        Tournament.objects.update(name="Renamed Cup", slug="renamed-cup")
+        Game.objects.update(name="Renamed Chess")
+        third = self.client.get(url).json()
+        self.assertEqual(third["tournament_name"], "Renamed Cup")
+        self.assertEqual(third["tournament_slug"], "renamed-cup")
+        self.assertEqual(third["game_name"], "Renamed Chess")
+
+        Tournament.objects.update(is_published=False)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_changes_do_not_load_the_whole_bracket(self):
+        self._publish()
+        with self.assertNumQueries(2):
+            self.client.get(
+                f"/api/tournament-games/{self.division.pk}/competition/changes/"
+            )
+
     def test_unpublishing_parent_hides_every_public_endpoint(self):
         self._publish()
         match = self.draw.rounds.get(number=1).matches.get(number=1)
@@ -315,6 +359,28 @@ class PublicCompetitionApiTests(APITestCase):
                 self.assertEqual(
                     self.client.get(url).status_code, status.HTTP_404_NOT_FOUND
                 )
+
+
+class PublicCompetitionConnectionTests(TransactionTestCase):
+    setUp = PublicCompetitionApiTests.setUp
+    _registration = PublicCompetitionApiTests._registration
+    _publish = PublicCompetitionApiTests._publish
+
+    def test_waiting_for_a_rebuild_holds_no_database_connection(self):
+        self._publish()
+        held = []
+
+        @contextmanager
+        def lock():
+            held.append(connection.connection)
+            yield
+
+        with patch("competitions.views._build_lock", lock()):
+            response = self.client.get(
+                f"/api/tournament-games/{self.division.pk}/competition/"
+            )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(held, [None])
 
 
 class PublicRoundRobinApiTests(APITestCase):

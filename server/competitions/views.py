@@ -1,5 +1,7 @@
 from contextlib import contextmanager
+from threading import Lock
 
+from django.core.cache import cache
 from django.db import connection, transaction
 from django.db.models import Prefetch, Q
 from django.http import Http404
@@ -9,6 +11,8 @@ from rest_framework.pagination import CursorPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from config.db import release_connection
 
 from .models import (
     ChangeSet,
@@ -114,18 +118,64 @@ def _published_stage_queryset():
     )
 
 
+def _published_competitions():
+    return Competition.objects.filter(
+        tournament_game__tournament__is_published=True,
+        stages__published_at__isnull=False,
+    ).distinct()
+
+
 def _published_competition_queryset():
     return (
-        Competition.objects.filter(
-            tournament_game__tournament__is_published=True,
-            stages__published_at__isnull=False,
-        )
+        _published_competitions()
         .select_related(
             "tournament_game__tournament", "tournament_game__game", "ended_champion"
         )
         .prefetch_related(Prefetch("stages", queryset=_published_stage_queryset()))
-        .distinct()
     )
+
+
+def _public_version(division_id: int) -> tuple:
+    """Changes whenever the public bracket does; the names have no revision."""
+    return get_object_or_404(
+        _published_competitions().values_list(
+            "revision",
+            "tournament_game__tournament__name",
+            "tournament_game__tournament__slug",
+            "tournament_game__game__name",
+        ),
+        tournament_game_id=division_id,
+    )
+
+
+# Every open page refetches right after a result, so without this lock they would all
+# build the same bracket at once.
+_build_lock = Lock()
+
+
+def _cached_public_competition(division_id: int):
+    version, data = cache.get(f"public-competition:{division_id}", (None, None))
+    return data if version == _public_version(division_id) else None
+
+
+def _public_competition(division_id: int) -> dict:
+    data = _cached_public_competition(division_id)
+    if data is not None:
+        return data
+    release_connection()
+    with _build_lock:
+        data = _cached_public_competition(division_id)
+        if data is None:
+            with consistent_public_read():
+                version = _public_version(division_id)
+                competition = get_object_or_404(
+                    _published_competition_queryset(), tournament_game_id=division_id
+                )
+                data = PublicCompetitionSerializer(competition).data
+            # Data repaired by hand in the shell or database keeps its revision, so
+            # do not trust the version forever.
+            cache.set(f"public-competition:{division_id}", (version, data), timeout=60)
+    return data
 
 
 class PublicCompetitionView(APIView):
@@ -133,11 +183,7 @@ class PublicCompetitionView(APIView):
 
     @extend_schema(responses=PublicCompetitionSerializer)
     def get(self, request, division_id: int):
-        with consistent_public_read():
-            competition = get_object_or_404(
-                _published_competition_queryset(), tournament_game_id=division_id
-            )
-            return Response(PublicCompetitionSerializer(competition).data)
+        return Response(_public_competition(division_id))
 
 
 class PublicStageView(APIView):
@@ -214,7 +260,7 @@ class PublicCompetitionChangesView(APIView):
     def get(self, request, division_id: int):
         with consistent_public_read():
             competition = get_object_or_404(
-                _published_competition_queryset(), tournament_game_id=division_id
+                _published_competitions(), tournament_game_id=division_id
             )
             queryset = ChangeSet.objects.filter(
                 competition=competition,

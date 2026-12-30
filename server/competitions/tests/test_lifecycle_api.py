@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from competitions import lifecycle_commands as lifecycle
@@ -13,6 +14,8 @@ class PublicLifecycleApiTests(APITestCase):
     _publish = fixtures.PublicCompetitionApiTests._publish
 
     def overview(self):
+        # These tests edit rows directly, which leaves the revision unchanged.
+        cache.clear()
         return self.client.get(
             f"/api/tournament-games/{self.division.pk}/competition/"
         ).data

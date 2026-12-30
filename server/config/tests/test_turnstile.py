@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.db import connection
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from config import turnstile
 from config.turnstile import verify_turnstile_token
@@ -111,3 +112,18 @@ class TurnstileVerificationTests(TestCase):
 
         self.assertFalse(result.success)
         self.assertEqual(result.error_codes, ("action-mismatch",))
+
+
+class TurnstileConnectionTests(TransactionTestCase):
+    @override_settings(TURNSTILE_SECRET_KEY="secret")
+    def test_waiting_for_cloudflare_holds_no_database_connection(self):
+        connection.ensure_connection()
+        held = []
+
+        def slow_cloudflare(*args, **kwargs):
+            held.append(connection.connection)
+            raise OSError
+
+        with patch("config.turnstile.urllib.request.urlopen", slow_cloudflare):
+            verify_turnstile_token("token", expected_action="registration-submit")
+        self.assertEqual(held, [None])

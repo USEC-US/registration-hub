@@ -12,7 +12,7 @@ from .models import (
     RegistrationStatusEvent,
 )
 from .reservations import is_expired, payment_state
-from .services import RegistrationMemberInput, normalize_gamer_tag
+from .services import RegistrationMemberInput, gamer_tag_keys
 
 
 class TournamentGameSummarySerializer(serializers.ModelSerializer):
@@ -165,7 +165,7 @@ class RegistrationMemberSubmissionSerializer(StrictFieldsSerializer):
         return value
 
     def validate_gamer_tag_snapshot(self, value):
-        if not normalize_gamer_tag(value):
+        if not gamer_tag_keys(value):
             raise serializers.ValidationError("This field may not be blank.")
         return value
 

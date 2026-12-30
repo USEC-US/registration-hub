@@ -105,23 +105,16 @@
 	<meta name="description" content={m.registrations_intro()} />
 </svelte:head>
 
-<header class="grid border border-(--line) lg:grid-cols-[minmax(0,1.55fr)_minmax(15rem,0.45fr)]">
-	<div class="p-5 sm:p-7 lg:p-9">
-		<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
-			{m.registrations_kicker()}
-		</p>
-		<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
-			{m.registrations_heading()}
-		</h1>
-		<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
-			{m.registrations_intro()}
-		</p>
-	</div>
-	<div
-		class="grid content-end border-t border-(--line) bg-(--surface-muted) p-5 lg:border-t-0 lg:border-l lg:p-7"
-	>
-		<span class="bracket-node" aria-hidden="true"></span>
-	</div>
+<header class="border border-(--line) p-5 sm:p-7 lg:p-9">
+	<p class="text-xs font-semibold tracking-[0.16em] text-accent uppercase">
+		{m.registrations_kicker()}
+	</p>
+	<h1 class="mt-3 font-heading text-3xl leading-tight font-semibold sm:text-5xl">
+		{m.registrations_heading()}
+	</h1>
+	<p class="mt-5 max-w-2xl text-base leading-7 text-(--text-muted)">
+		{m.registrations_intro()}
+	</p>
 </header>
 
 {#if loading || redirecting}
@@ -135,7 +128,7 @@
 {:else if formErrors.length > 0}
 	<section class="mt-8"><ErrorSummary errors={formErrors} /></section>
 {:else if registrations.length === 0}
-	<Card.Root class="mt-8">
+	<Card.Root class="mt-8 py-5 sm:py-6">
 		<Card.Content role="status" class="text-muted-foreground">
 			{m.empty_registrations()}
 		</Card.Content>
