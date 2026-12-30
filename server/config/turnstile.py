@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from django.conf import settings
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from config.db import release_connection
+
 logger = logging.getLogger(__name__)
 _debug_bypass_warning_emitted = False
 
@@ -63,6 +65,7 @@ def verify_turnstile_token(
         method="POST",
     )
 
+    release_connection()
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             data = json.loads(response.read().decode("utf-8"))

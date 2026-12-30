@@ -12,6 +12,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.db import release_connection
+
 from .models import (
     ChangeSet,
     Competition,
@@ -160,6 +162,7 @@ def _public_competition(division_id: int) -> dict:
     data = _cached_public_competition(division_id)
     if data is not None:
         return data
+    release_connection()
     with _build_lock:
         data = _cached_public_competition(division_id)
         if data is None:

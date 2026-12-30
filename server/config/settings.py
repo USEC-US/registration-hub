@@ -265,6 +265,9 @@ DATABASES = {
                 "min_size": 2,
                 "max_size": 20,
                 "timeout": 10,
+                # Retries slow down until this many seconds have passed, then start
+                # over. The default of 300 kept the site down long after an outage.
+                "reconnect_timeout": 5,
                 "check": check_connection,
             }
         },

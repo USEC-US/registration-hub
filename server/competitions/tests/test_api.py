@@ -1,5 +1,9 @@
+from contextlib import contextmanager
 from datetime import timedelta
+from unittest.mock import patch
 
+from django.db import connection
+from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -355,6 +359,28 @@ class PublicCompetitionApiTests(APITestCase):
                 self.assertEqual(
                     self.client.get(url).status_code, status.HTTP_404_NOT_FOUND
                 )
+
+
+class PublicCompetitionConnectionTests(TransactionTestCase):
+    setUp = PublicCompetitionApiTests.setUp
+    _registration = PublicCompetitionApiTests._registration
+    _publish = PublicCompetitionApiTests._publish
+
+    def test_waiting_for_a_rebuild_holds_no_database_connection(self):
+        self._publish()
+        held = []
+
+        @contextmanager
+        def lock():
+            held.append(connection.connection)
+            yield
+
+        with patch("competitions.views._build_lock", lock()):
+            response = self.client.get(
+                f"/api/tournament-games/{self.division.pk}/competition/"
+            )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(held, [None])
 
 
 class PublicRoundRobinApiTests(APITestCase):
