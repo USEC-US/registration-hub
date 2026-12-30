@@ -101,7 +101,7 @@ class SwissCorrectionTests(TestCase):
         )
         with (
             patch(
-                "competitions.commands._record_change",
+                "competitions.match_corrections._record_change",
                 side_effect=RuntimeError("history failed"),
             ),
             self.assertRaises(RuntimeError),
@@ -240,7 +240,7 @@ class SwissCorrectionTests(TestCase):
         preview = self._preview(source.rounds.get(number=1).matches.first())
         with (
             patch(
-                "competitions.commands._record_change",
+                "competitions.match_corrections._record_change",
                 side_effect=RuntimeError("history failed"),
             ),
             self.assertRaises(RuntimeError),

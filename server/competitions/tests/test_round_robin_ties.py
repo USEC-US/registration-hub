@@ -291,7 +291,7 @@ class RoundRobinTieTests(TestCase):
         )
         with (
             patch(
-                "competitions.commands._record_change",
+                "competitions.match_corrections._record_change",
                 side_effect=RuntimeError("history unavailable"),
             ),
             self.assertRaises(RuntimeError),

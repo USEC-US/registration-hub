@@ -5,7 +5,7 @@ from django.db import transaction
 from django.test import TestCase
 from django.utils import timezone
 
-from competitions import commands
+from competitions import command_support, commands, match_corrections
 from competitions.models import Match, MatchSlot, Stage, StageDraw
 from competitions.tests import test_commands
 
@@ -474,7 +474,7 @@ class DoubleEliminationCommandTests(TestCase):
         competition, draw = self.complete_reset_draw()
         source = self.match(draw, "UPPER")
         unaffected = self.match(draw, "UPPER", match_number=2)
-        before = commands._match_snapshot(unaffected)
+        before = command_support._match_snapshot(unaffected)
         preview = self.correction(competition, source)
         affected = set(
             Match.objects.filter(round__draw=draw)
@@ -515,7 +515,7 @@ class DoubleEliminationCommandTests(TestCase):
             ):
                 self.assertIsNone(getattr(match, field), (match.code, field))
         unaffected.refresh_from_db()
-        self.assertEqual(commands._match_snapshot(unaffected), before)
+        self.assertEqual(command_support._match_snapshot(unaffected), before)
         change = competition.changes.get(kind="result_corrected")
         self.assertEqual(
             {m["match_id"] for m in change.public_data["reset_matches"]}, affected
@@ -576,7 +576,7 @@ class DoubleEliminationCommandTests(TestCase):
     def test_first_final_correction_deactivates_played_reset(self):
         competition, draw = self.complete_reset_draw()
         reset = self.match(draw, "FINALS", 2)
-        snapshot = commands._match_snapshot(reset)
+        snapshot = command_support._match_snapshot(reset)
         preview = self.correction(competition, self.match(draw, "FINALS"), position=1)
         self.assertIn("reset_final_changes", preview)
         self.assertEqual(preview["reset_final_changes"][0]["after"], "NOT_REQUIRED")
@@ -625,10 +625,14 @@ class DoubleEliminationCommandTests(TestCase):
 
         competition, draw = self.complete_reset_draw()
         preview = self.correction(competition, self.match(draw, "FINALS"), position=1)
-        payload = signing.loads(preview["token"], salt=commands.CORRECTION_SALT)
+        payload = signing.loads(
+            preview["token"], salt=match_corrections.CORRECTION_SALT
+        )
         self.assertIn("reset_final_changes", payload)
         payload["reset_final_changes"] = []
-        forged = signing.dumps(payload, salt=commands.CORRECTION_SALT, compress=True)
+        forged = signing.dumps(
+            payload, salt=match_corrections.CORRECTION_SALT, compress=True
+        )
         for operation in (
             commands.review_correction_preview,
             commands.apply_correction,

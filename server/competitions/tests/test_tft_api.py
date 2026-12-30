@@ -18,11 +18,11 @@ from competitions.models import (
 )
 from competitions.tests import test_swiss_commands, test_tft_corrections
 from competitions.tft_commands import (
-    _build_rotation,
     _tft_rotation_payload,
     configure_tft,
     record_tft_game,
 )
+from competitions.tft_standings import _build_rotation
 from registrations.models import Registration
 from tournaments.models import Tournament, TournamentGame
 
