@@ -1,0 +1,27 @@
+# Runs next to the site and sends its logs to Loki. See docs/deployment/logging.md.
+name: registration-hub-alloy
+
+services:
+  alloy:
+    image: grafana/alloy:v1.23.0
+    restart: unless-stopped
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    # Shares the server's network, so it can use its Tailscale connection.
+    network_mode: host
+    environment:
+      LOKI_HOST: ${LOKI_HOST:?}
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - ${SWAG_LOG_DIR:?}:/var/log/swag:ro
+      # Remembers how far it has read.
+      - alloy:/var/lib/alloy/data
+
+volumes:
+  alloy:
