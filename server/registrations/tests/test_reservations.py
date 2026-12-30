@@ -179,7 +179,10 @@ class ReservationTests(TestCase):
             return prepared
 
         with (
-            patch("registrations.services.prepare_payment_image", side_effect=prepare),
+            patch(
+                "registrations.payment_attempts.prepare_payment_image",
+                side_effect=prepare,
+            ),
             self.assertRaises(ValidationError),
         ):
             submit_payment_attempt(

@@ -278,14 +278,14 @@ class BankAdminTests(TestCase):
         )
 
     @patch(
-        "registrations.admin.sync_bank_catalogue",
+        "registrations.admin_payments.sync_bank_catalogue",
         side_effect=BankCatalogueError("Unavailable"),
     )
     def test_refresh_failure_displays_error(self, sync):
         self.assertContains(self.client.post(self.sync_url, follow=True), "Unavailable")
         self.assertFalse(LogEntry.objects.filter(content_type__model="bank").exists())
 
-    @patch("registrations.admin.sync_bank_catalogue")
+    @patch("registrations.admin_payments.sync_bank_catalogue")
     def test_unprivileged_staff_cannot_refresh_or_view(self, sync):
         self.user.groups.clear()
         self.user.user_permissions.add(
@@ -295,7 +295,7 @@ class BankAdminTests(TestCase):
         self.assertEqual(self.client.post(self.sync_url).status_code, 403)
         sync.assert_not_called()
 
-    @patch("registrations.admin.sync_bank_catalogue")
+    @patch("registrations.admin_payments.sync_bank_catalogue")
     def test_view_only_organizer_cannot_refresh(self, sync):
         Group.objects.get(name="Organizers").permissions.remove(
             Permission.objects.get(codename="change_bank")
