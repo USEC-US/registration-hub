@@ -28,6 +28,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 @pytest.fixture(autouse=True)
 def payments(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
+    settings.IN_APP_PAYMENTS_ENABLED = True
     configure_test_payments()
 
 

@@ -2,6 +2,7 @@
 
 import secrets
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -29,6 +30,8 @@ class LegacyPaymentSessionError(ValidationError):
 
 @transaction.atomic
 def create_payment_intent(*, tournament_game, registration=None, payment_settings=None):
+    if not settings.IN_APP_PAYMENTS_ENABLED:
+        raise ValidationError("In-app payments are disabled.")
     if registration is not None:
         registration = lock_registration(registration.pk)
         if registration.tournament_game_id != tournament_game.pk:
@@ -107,6 +110,8 @@ def create_payment_intent(*, tournament_game, registration=None, payment_setting
 
 @transaction.atomic
 def reserve_payment_reference(*, tournament_game_id, token=None):
+    if not settings.IN_APP_PAYMENTS_ENABLED:
+        raise ValidationError("In-app payments are disabled.")
     game = (
         TournamentGame.objects.select_for_update()
         .select_related("tournament")

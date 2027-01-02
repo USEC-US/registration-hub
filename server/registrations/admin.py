@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -240,6 +241,7 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
             payment = {
                 "fee": f"{registration.fee_amount_snapshot:,.0f}",
                 "currency": registration.fee_currency_snapshot,
+                "external": not settings.IN_APP_PAYMENTS_ENABLED,
                 "visible": visible,
                 "attempt": attempt,
                 "proof": payment_proof_preview(attempt) if attempt else "",
@@ -262,7 +264,8 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
         return {
             "overdue": overdue,
             "awaiting_payment": (
-                not overdue
+                settings.IN_APP_PAYMENTS_ENABLED
+                and not overdue
                 and registration.status in Registration.review_statuses()
                 and payment_state(registration) in ("UNPAID", "REJECTED")
             ),
@@ -301,7 +304,8 @@ class RegistrationAdmin(GuardedReadOnlyAdmin):
     @staticmethod
     def _approval_needs_payment(registration):
         return (
-            registration.fee_amount_snapshot > 0
+            settings.IN_APP_PAYMENTS_ENABLED
+            and registration.fee_amount_snapshot > 0
             and payment_state(registration) != "VERIFIED"
         )
 

@@ -46,7 +46,9 @@
                         <p>No fee</p>
                     {% else %}
                         <p class="font-medium text-important">{{ payment.fee }} {{ payment.currency }}{% if payment.attempt %} · {{ payment.attempt.get_status_display }}{% endif %}</p>
-                        {% if payment.visible %}
+                        {% if payment.external and not payment.attempt %}
+                            <p class="text-base-500 dark:text-base-400">Confirmed outside the app (transfer note #{{ original.pk }})</p>
+                        {% elif payment.visible %}
                             {% if payment.transfer_content %}<p>Transfer: {{ payment.transfer_content }}</p>{% endif %}
                             {% if payment.attempt %}
                                 <div class="mt-3">{{ payment.proof }}</div>

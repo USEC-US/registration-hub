@@ -1,5 +1,6 @@
 """Admin home page: what needs attention, current events, and how to build one."""
 
+from django.conf import settings
 from django.contrib import admin
 from django.db.models import Exists, F, OuterRef, Q
 from django.urls import reverse
@@ -24,10 +25,15 @@ def _attention(request) -> list[dict]:
         return []
     under_review = Registration.objects.filter(status=Registration.Status.UNDER_REVIEW)
     # Database form of RegistrationAdmin._approval_needs_payment.
-    waiting_on_payment = Q(fee_amount_snapshot__gt=0) & ~Exists(
-        PaymentAttempt.objects.filter(
-            registration=OuterRef("pk"), status=PaymentAttempt.Status.VERIFIED
+    waiting_on_payment = (
+        Q(fee_amount_snapshot__gt=0)
+        & ~Exists(
+            PaymentAttempt.objects.filter(
+                registration=OuterRef("pk"), status=PaymentAttempt.Status.VERIFIED
+            )
         )
+        if settings.IN_APP_PAYMENTS_ENABLED
+        else Q(pk__in=())
     )
     items = [
         (

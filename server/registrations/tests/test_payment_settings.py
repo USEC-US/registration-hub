@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.tests.factories import create_account
@@ -178,6 +178,7 @@ class PaymentSettingsAdminTests(TestCase):
         self.assertFalse(self.admin.has_add_permission(request))
 
 
+@override_settings(IN_APP_PAYMENTS_ENABLED=True)
 class PaymentSettingsChangelistRedirectTests(TestCase):
     def setUp(self):
         self.url = reverse("admin:registrations_paymentsettings_changelist")

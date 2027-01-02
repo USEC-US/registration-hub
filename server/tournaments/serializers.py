@@ -1,4 +1,5 @@
 import nh3
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework import serializers
@@ -87,23 +88,31 @@ class PublicTournamentGameSerializer(serializers.ModelSerializer):
             self.context[key] = PaymentSettings.objects.filter(pk=1).first()
         return self.context[key]
 
-    def get_payment_hold_minutes(self, obj: TournamentGame) -> int:
-        settings = self._payment_settings()
-        return settings.payment_hold_minutes if settings else 60
+    def get_payment_hold_minutes(self, obj: TournamentGame) -> int | None:
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            return None
+        payment_settings = self._payment_settings()
+        return payment_settings.payment_hold_minutes if payment_settings else 60
 
     def get_payment_available(self, obj: TournamentGame) -> bool:
-        if obj.fee_amount <= 0:
+        if not settings.IN_APP_PAYMENTS_ENABLED or obj.fee_amount <= 0:
             return True
-        settings = self._payment_settings()
-        if settings is None or not settings.enabled or obj.fee_currency != "VND":
+        payment_settings = self._payment_settings()
+        if (
+            payment_settings is None
+            or not payment_settings.enabled
+            or obj.fee_currency != "VND"
+        ):
             return False
         try:
             # This is a read of an existing singleton. Field/destination validation
             # is local; its unique/check constraints already hold in the database.
-            settings.full_clean(validate_unique=False, validate_constraints=False)
+            payment_settings.full_clean(
+                validate_unique=False, validate_constraints=False
+            )
             build_vietqr(
-                bank_bin=settings.bank_bin,
-                account_number=settings.account_number,
+                bank_bin=payment_settings.bank_bin,
+                account_number=payment_settings.account_number,
                 amount=obj.fee_amount,
                 transfer_content="",
             )

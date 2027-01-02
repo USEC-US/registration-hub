@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from e2e.fixtures import write_private_fixture
 
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+os.environ.setdefault("IN_APP_PAYMENTS_ENABLED", "true")
 os.environ["DEBUG"] = "true"
 os.environ["TURNSTILE_SECRET_KEY"] = ""
 os.environ["DJANGO_ALLOWED_HOSTS"] = "localhost,127.0.0.1,testserver"

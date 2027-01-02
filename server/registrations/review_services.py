@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -54,7 +55,8 @@ def _transition_registration(
             )
         verified_attempt_id = None
         if (
-            to_status == Registration.Status.APPROVED
+            settings.IN_APP_PAYMENTS_ENABLED
+            and to_status == Registration.Status.APPROVED
             and registration.fee_amount_snapshot > 0
         ):
             if payment_state(registration) == "VERIFIED":

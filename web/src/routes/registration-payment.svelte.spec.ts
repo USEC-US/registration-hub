@@ -784,4 +784,29 @@ describe('live payment panel', () => {
 		emit({ type: 'status', live: true });
 		await expect.element(page.getByRole('status')).toHaveTextContent(m.realtime_live());
 	});
+
+	it('shows fee, registration number transfer note, and Facebook link when in-app payments are disabled', async () => {
+		const externalSession: RegistrationPaymentSession = {
+			...privateSession,
+			registration: {
+				...registration,
+				payment_due_at: null,
+				payment_url: 'https://www.facebook.com/hcmusec/posts/summer-payment'
+			},
+			payment_due_at: null,
+			can_upload_proof: false,
+			instructions: null
+		};
+		await render(PaymentPanel, { session: externalSession, authority, onupdated: vi.fn() });
+		await expect
+			.element(page.getByRole('heading', { name: 'Registration submitted' }))
+			.toBeVisible();
+		await expect.element(page.getByText('#33', { exact: true })).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: 'Open payment post on Facebook' }))
+			.toHaveAttribute('href', 'https://www.facebook.com/hcmusec/posts/summer-payment');
+		await expect
+			.element(page.getByRole('button', { name: 'Upload payment proof' }))
+			.not.toBeInTheDocument();
+	});
 });

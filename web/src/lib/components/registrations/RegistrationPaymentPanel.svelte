@@ -16,12 +16,15 @@
 		writeDraft
 	} from '#lib/registrations/browser-storage.ts';
 	import { localizeInternalHref } from '#lib/navigation.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { paymentStatusMessage } from '#lib/registrations/payment-status.ts';
 	import * as m from '#lib/paraglide/messages.js';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import * as Alert from '#lib/components/ui/alert/index.ts';
 	import { Separator } from '#lib/components/ui/separator/index.ts';
+	import Check from '@lucide/svelte/icons/check';
+	import Copy from '@lucide/svelte/icons/copy';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import PaymentInstructionsCard from './PaymentInstructionsCard.svelte';
 	import PaymentProofField from './PaymentProofField.svelte';
@@ -61,6 +64,7 @@
 	const terminal = $derived(
 		session.expired || ['EXPIRED', 'REJECTED', 'WITHDRAWN'].includes(session.registration.status)
 	);
+	const externalPaymentUrl = $derived(session.registration.payment_url ?? null);
 	const actionable = $derived(
 		!terminal &&
 			!atBoundary &&
@@ -258,7 +262,7 @@
 				<div class="flex min-w-0 flex-col gap-1">
 					<Card.Title>
 						<h2 id="payment-panel-heading">
-							{!terminal && session.payment_state === 'PENDING'
+							{!terminal && (session.payment_state === 'PENDING' || externalPaymentUrl)
 								? m.registration_confirmed_heading()
 								: m.payment_page()}
 						</h2>
@@ -304,15 +308,63 @@
 						</p>
 					</Alert.Description>
 				</Alert.Root>
-			{:else if session.payment_state === 'VERIFIED' || session.payment_state === 'NOT_REQUIRED'}
+			{:else if session.registration.status === 'APPROVED' || session.payment_state === 'VERIFIED' || session.payment_state === 'NOT_REQUIRED'}
 				<Alert.Root role="status">
 					<Alert.Title>{paymentStatusMessage(session.registration)}</Alert.Title>
 				</Alert.Root>
+			{:else if externalPaymentUrl}
+				<section class="flex min-w-0 flex-col gap-4" aria-labelledby="external-payment-heading">
+					<h3 id="external-payment-heading" class="font-heading text-lg font-semibold">
+						{m.payment_instructions_heading()}
+					</h3>
+					<p class="text-sm leading-relaxed">
+						{m.payment_facebook_note({ id: session.registration.id })}
+					</p>
+					<dl class="grid gap-3 sm:grid-cols-2">
+						<div class="rounded-lg border p-4">
+							<dt class="text-xs text-muted-foreground">{m.game_fee()}</dt>
+							<dd class="font-mono-data mt-1 font-semibold">
+								{formatMoney(
+									session.registration.fee_amount_snapshot,
+									session.registration.fee_currency_snapshot
+								)}
+							</dd>
+						</div>
+						<div class="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-4">
+							<div class="min-w-0">
+								<dt class="text-xs text-muted-foreground">{m.payment_facebook_transfer_note()}</dt>
+								<dd class="font-mono-data mt-1 font-semibold">#{session.registration.id}</dd>
+							</div>
+							<Button
+								class="shrink-0"
+								size="sm"
+								variant="outline"
+								aria-label={`${m.payment_copy()} ${m.payment_facebook_transfer_note()}`}
+								onclick={() =>
+									copy(m.payment_facebook_transfer_note(), `#${session.registration.id}`)}
+							>
+								{#if copiedLabel === m.payment_facebook_transfer_note()}
+									<Check data-icon="inline-start" aria-hidden="true" />{m.payment_copied()}
+								{:else}
+									<Copy data-icon="inline-start" aria-hidden="true" />{m.payment_copy()}
+								{/if}
+							</Button>
+						</div>
+					</dl>
+					{#if copyFailed}
+						<p role="status" class="text-sm font-medium">{m.payment_copy_failed()}</p>
+					{/if}
+					<div>
+						<Button href={externalPaymentUrl} target="_blank" rel="external noopener noreferrer">
+							{m.payment_facebook_cta()}
+						</Button>
+					</div>
+				</section>
 			{/if}
 
-			{#if !terminal && session.payment_state === 'UNPAID'}
+			{#if !terminal && !externalPaymentUrl && session.registration.status !== 'APPROVED' && session.payment_state === 'UNPAID'}
 				<p class="font-medium">{m.payment_unpaid()}</p>
-			{:else if !terminal && session.payment_state === 'REJECTED'}
+			{:else if !terminal && !externalPaymentUrl && session.payment_state === 'REJECTED'}
 				<p class="font-medium">{m.payment_proof_rejected()}</p>
 			{/if}
 

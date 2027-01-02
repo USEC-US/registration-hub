@@ -1,5 +1,6 @@
 """Saved guest access and owner session routes. Credentials never authorize listing."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -99,6 +100,8 @@ class RegistrationPaymentProofView(PrivateRegistrationView):
         responses=RegistrationPaymentSessionSerializer,
     )
     def post(self, request, pk):
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            raise Http404("In-app payments are disabled.")
         registration, access = resolve_private_registration(request, pk)
         token = (
             request.data.get("turnstile_token", "")

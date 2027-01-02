@@ -357,4 +357,21 @@ describe('live account registration page', () => {
 		emit({ type: 'status', live: true });
 		await expect.element(page.getByText(m.realtime_live(), { exact: true })).toBeVisible();
 	});
+
+	it('links to Facebook and hides proof upload when in-app payments are disabled', async () => {
+		vi.mocked(authState.initialize).mockResolvedValue(user);
+		authState.status = 'signed-in';
+		vi.mocked(getRegistration).mockResolvedValue({
+			...registration,
+			payment_due_at: null,
+			payment_url: 'https://www.facebook.com/hcmusec/posts/summer-payment'
+		});
+		await render(RegistrationDetailPage);
+		await expect
+			.element(page.getByRole('link', { name: 'Open payment post on Facebook' }))
+			.toHaveAttribute('href', 'https://www.facebook.com/hcmusec/posts/summer-payment');
+		await expect
+			.element(page.getByRole('button', { name: 'Upload payment proof' }))
+			.not.toBeInTheDocument();
+	});
 });

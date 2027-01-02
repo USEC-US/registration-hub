@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from tournaments.models import TournamentGame
+from tournaments.payment_links import validate_club_facebook_url
 
 
 class Registration(models.Model):
@@ -260,6 +261,18 @@ class Bank(models.Model):
 
 class PaymentSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    payment_url = models.URLField(
+        "Facebook payment link",
+        max_length=500,
+        blank=True,
+        default="",
+        db_default="",
+        validators=[validate_club_facebook_url],
+        help_text=(
+            "Club-wide Facebook link shown for paid entries when in-app payments are "
+            "disabled. Defaults to https://facebook.com/hcmusec when blank."
+        ),
+    )
     enabled = models.BooleanField(default=False)
     bank_name = models.CharField(max_length=100, blank=True, default="")
     bank_bin = models.CharField(max_length=6, blank=True, default="")

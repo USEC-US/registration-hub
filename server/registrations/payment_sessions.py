@@ -2,6 +2,7 @@
 
 import base64
 
+from django.conf import settings
 from django.utils import timezone
 
 from .models import Registration
@@ -17,7 +18,11 @@ def build_payment_session(registration: Registration) -> dict:
     active = registration.status in Registration.active_statuses()
     published = registration.tournament_game.tournament.is_published
     can_upload = (
-        active and published and not expired and state in ("UNPAID", "REJECTED")
+        settings.IN_APP_PAYMENTS_ENABLED
+        and active
+        and published
+        and not expired
+        and state in ("UNPAID", "REJECTED")
     )
     latest_rejection = (
         registration.payment_attempts.filter(status="REJECTED")
@@ -72,10 +77,12 @@ def build_payment_session(registration: Registration) -> dict:
             labels[str(member.display_order)] = member.school_snapshot
             saved["members"].append(item)
     instructions = None
-    try:
-        intent = registration.payment_intent
-    except Registration.payment_intent.RelatedObjectDoesNotExist:
-        intent = None
+    intent = None
+    if settings.IN_APP_PAYMENTS_ENABLED:
+        try:
+            intent = registration.payment_intent
+        except Registration.payment_intent.RelatedObjectDoesNotExist:
+            intent = None
     if intent and registration.fee_amount_snapshot > 0:
         instructions = {
             "bank_name": intent.bank_name_snapshot,

@@ -135,12 +135,13 @@ class GuardedAdminTests(TestCase):
 
 
 @override_settings(
+    IN_APP_PAYMENTS_ENABLED=True,
     STORAGES={
         "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
         "staticfiles": {
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
         },
-    }
+    },
 )
 class RegistrationDecisionUiTests(TestCase):
     def setUp(self):

@@ -10,7 +10,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.tests.factories import create_account
@@ -207,6 +207,7 @@ class BankSelectionTests(TestCase):
         self.assertIn("bank_bin", enabled.errors)
 
 
+@override_settings(IN_APP_PAYMENTS_ENABLED=True)
 class BankAdminTests(TestCase):
     def setUp(self):
         call_command("bootstrap_organizers", stdout=StringIO())

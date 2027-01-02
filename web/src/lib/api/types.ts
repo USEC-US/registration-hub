@@ -41,7 +41,7 @@ export interface PublicTournamentGame {
 	fee_currency: string;
 	registration_state: RegistrationState;
 	is_registration_open: boolean;
-	payment_hold_minutes: number;
+	payment_hold_minutes: number | null;
 	payment_available: boolean;
 	bracket_published: boolean;
 }
@@ -454,6 +454,7 @@ export interface RegistrationRead {
 	fee_currency_snapshot: string;
 	submitted_at: string;
 	payment_required: boolean;
+	payment_url?: string | null;
 	payment_reference: string;
 	payment_state: PaymentState;
 	payment_due_at: string | null;

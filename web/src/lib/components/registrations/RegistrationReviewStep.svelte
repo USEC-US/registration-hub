@@ -8,13 +8,15 @@
 		fields,
 		institutionLabels,
 		fee,
-		holdMinutes
+		holdMinutes,
+		paymentRequired = holdMinutes !== null
 	}: {
 		fields: RegistrationSubmissionPayload;
 		institutionLabels: Record<string, string>;
 		fee: string;
-		/** Null when the division is free. */
+		/** Null when the division is free or in-app payment holds are disabled. */
 		holdMinutes: number | null;
+		paymentRequired?: boolean;
 	} = $props();
 </script>
 
@@ -68,6 +70,12 @@
 		</ol>
 	</Card.Content><Card.Footer class="flex-col items-start gap-2 border-t">
 		<p>{m.game_fee()}: {fee}</p>
-		<p>{holdMinutes === null ? m.payment_free() : m.stages_hold({ minutes: holdMinutes })}</p>
+		<p>
+			{!paymentRequired
+				? m.payment_free()
+				: holdMinutes === null
+					? m.registration_summary_payment()
+					: m.stages_hold({ minutes: holdMinutes })}
+		</p>
 	</Card.Footer>
 </Card.Root>

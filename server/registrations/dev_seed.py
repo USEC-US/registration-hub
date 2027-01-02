@@ -1510,11 +1510,16 @@ def _development_payment_destination():
             account_holder="DEVELOPMENT SAMPLE DO NOT PAY",
             payment_hold_minutes=60,
         )
-        yield
-        if created:
-            destination.delete()
-        else:
-            PaymentSettings.objects.filter(pk=destination.pk).update(**original)
+        previous_in_app = settings.IN_APP_PAYMENTS_ENABLED
+        settings.IN_APP_PAYMENTS_ENABLED = True
+        try:
+            yield
+        finally:
+            settings.IN_APP_PAYMENTS_ENABLED = previous_in_app
+            if created:
+                destination.delete()
+            else:
+                PaymentSettings.objects.filter(pk=destination.pk).update(**original)
 
 
 MULTI_STAGE_SCENARIOS = (

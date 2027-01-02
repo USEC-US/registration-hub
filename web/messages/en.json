@@ -527,5 +527,9 @@
 	"bracket_tft_checkmate_win": "Checkmate · game {game}",
 	"bracket_tft_checkmate_rule": "Checkmate: a player with at least {threshold} points is checked and wins by finishing 1st in a later game. If nobody does within {games} games, points decide.",
 	"realtime_live": "Live",
-	"realtime_reconnecting": "Reconnecting…"
+	"realtime_reconnecting": "Reconnecting…",
+	"payment_facebook_note": "Check the Facebook post below for payment instructions, and put registration #{id} in your transfer note. Organizers confirm payment outside the app before approving your entry.",
+	"payment_facebook_transfer_note": "Transfer note (registration number)",
+	"payment_facebook_cta": "Open payment post on Facebook",
+	"payment_facebook_status": "See the Facebook payment post and put #{id} in your transfer note. Organizers confirm payment outside the app."
 }
