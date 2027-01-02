@@ -16,6 +16,7 @@ class PaymentSettingsForm(forms.ModelForm):
     class Meta:
         model = PaymentSettings
         fields = (
+            "payment_url",
             "enabled",
             "bank_bin",
             "bank_name",
@@ -26,6 +27,8 @@ class PaymentSettingsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "bank_bin" not in self.fields:
+            return
         self.banks = {bank.bin: bank for bank in Bank.objects.filter(is_active=True)}
         self.saved_bin = self.instance.bank_bin
         self.saved_name = self.instance.bank_name
@@ -44,6 +47,8 @@ class PaymentSettingsForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if "bank_bin" not in self.fields:
+            return cleaned
         bin_code = cleaned.get("bank_bin", "")
         bank = self.banks.get(bin_code)
         # Never trust a posted display name; derive both details from the chosen bank.

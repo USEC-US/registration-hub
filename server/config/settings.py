@@ -121,6 +121,9 @@ if DISCORD_ALERT_WEBHOOK:
 # Lets Cloudflare Logpush send visitors' source ports. Empty turns the endpoint off.
 LOGPUSH_TOKEN = os.getenv("LOGPUSH_TOKEN", "").strip()
 
+# In-app bank details, VietQR, holds, and proof uploads stay off until entity registration.
+IN_APP_PAYMENTS_ENABLED = env_bool("IN_APP_PAYMENTS_ENABLED", False)
+
 AUTH_USER_MODEL = "accounts.User"
 
 DEFAULT_FRONTEND_ORIGINS = [

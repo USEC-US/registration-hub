@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import F, Q
 
 from .payment_content import DEFAULT_TRANSFER_TEMPLATE, validate_transfer_template
+from .payment_links import validate_club_facebook_url
 
 
 def validate_whole_amount(value):
@@ -38,6 +39,15 @@ class Tournament(models.Model):
     students_only = models.BooleanField(
         default=False,
         help_text="Require a student ID for every player. Organizers review student eligibility.",
+    )
+    payment_url = models.URLField(
+        "Facebook payment link",
+        max_length=500,
+        blank=True,
+        default="",
+        db_default="",
+        validators=[validate_club_facebook_url],
+        help_text="Optional link to this tournament's Facebook post. Overrides the club-wide payment link.",
     )
 
     transfer_content_template = models.CharField(

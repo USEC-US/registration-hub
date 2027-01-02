@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseNotAllowed, HttpResponseRedirect
@@ -130,6 +131,7 @@ class BankAdmin(GuardedReadOnlyAdmin):
 class PaymentSettingsAdmin(ModelAdmin):
     form = PaymentSettingsForm
     fields = (
+        "payment_url",
         "enabled",
         "bank_bin",
         "bank_name",
@@ -137,6 +139,11 @@ class PaymentSettingsAdmin(ModelAdmin):
         "account_holder",
         "payment_hold_minutes",
     )
+
+    def get_fields(self, request, obj=None):
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            return ("payment_url",)
+        return self.fields
 
     def has_module_permission(self, request):
         return is_organizer_staff(request.user) and super().has_module_permission(

@@ -181,6 +181,16 @@
 							{m.field_payment_reference()}: {registration.payment_reference}
 						</p>
 					{/if}
+					{#if registration.payment_url && !registration.expired && !['APPROVED', 'REJECTED', 'WITHDRAWN', 'EXPIRED'].includes(registration.status)}
+						<a
+							class="py-1 font-medium underline"
+							href={registration.payment_url}
+							target="_blank"
+							rel="external noopener noreferrer"
+						>
+							{m.payment_facebook_cta()}
+						</a>
+					{/if}
 					{#if paymentLink}
 						<a
 							class="py-1 underline"
@@ -265,7 +275,7 @@
 			</Card.Root>
 		</div>
 
-		{#if registration.payment_required && !registration.payment_due_at && !registration.expired && !['REJECTED', 'WITHDRAWN'].includes(registration.status) && ['UNPAID', 'REJECTED'].includes(registration.payment_state)}
+		{#if !registration.payment_url && registration.payment_required && !registration.payment_due_at && !registration.expired && !['REJECTED', 'WITHDRAWN'].includes(registration.status) && ['UNPAID', 'REJECTED'].includes(registration.payment_state)}
 			<div class="mt-8">
 				<PaymentAttemptForm
 					registrationId={registration.id}

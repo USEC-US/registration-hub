@@ -195,6 +195,7 @@ class PublicTournamentApiTests(APITestCase):
         self.assertEqual(game_data["registration_state"], "open")
         self.assertTrue(game_data["is_registration_open"])
 
+    @override_settings(IN_APP_PAYMENTS_ENABLED=True)
     def test_detail_query_count_does_not_grow_with_tournament_games(self):
         from registrations.tests.payment_settings import configure_test_payments
 

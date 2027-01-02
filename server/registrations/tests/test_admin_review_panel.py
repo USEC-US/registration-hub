@@ -24,12 +24,13 @@ from tournaments.models import Game, Tournament, TournamentGame
 
 
 @override_settings(
+    IN_APP_PAYMENTS_ENABLED=True,
     STORAGES={
         "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
         "staticfiles": {
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
         },
-    }
+    },
 )
 class RegistrationReviewPanelTests(TestCase):
     def setUp(self):

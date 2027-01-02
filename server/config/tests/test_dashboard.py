@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -47,6 +47,7 @@ class DashboardTests(TestCase):
         response = self.client.get(reverse("admin:index"))
         return {item["label"]: item["count"] for item in response.context["attention"]}
 
+    @override_settings(IN_APP_PAYMENTS_ENABLED=True)
     def test_attention_splits_under_review_by_payment(self):
         self.registration(S.SUBMITTED)
         self.registration(S.UNDER_REVIEW, fee="50000.00")

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from ipaddress import ip_address, ip_network
 
+from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -229,7 +230,8 @@ def submit_registration(
             )
             held_ids = cache.get(holds_key, [])
             if (
-                tournament_game.fee_amount > 0
+                settings.IN_APP_PAYMENTS_ENABLED
+                and tournament_game.fee_amount > 0
                 and client_address
                 and active.filter(pk__in=held_ids)
                 .exclude(payment_attempts__status__in=("PENDING", "VERIFIED"))
@@ -259,6 +261,15 @@ def submit_registration(
                 raise ValidationError(
                     {"members": "Captain submitters must occupy roster slot 1."}
                 )
+            if not settings.IN_APP_PAYMENTS_ENABLED:
+                if proof_file is not None or reference.strip():
+                    raise ValidationError(
+                        {"proof_file": "In-app payments are disabled."}
+                    )
+                if payment_intent_token:
+                    raise ValidationError(
+                        {"payment_intent_token": "In-app payments are disabled."}
+                    )
             if tournament_game.fee_amount <= 0 and (
                 proof_file is not None or reference.strip()
             ):
@@ -270,7 +281,7 @@ def submit_registration(
                     amount=tournament_game.fee_amount,
                     currency=tournament_game.fee_currency,
                 )
-                if tournament_game.fee_amount > 0
+                if settings.IN_APP_PAYMENTS_ENABLED and tournament_game.fee_amount > 0
                 else None
             )
             payment_intent = None
@@ -442,7 +453,7 @@ def submit_registration(
                 )
                 payment_intent.registration = registration
                 payment_intent.save(update_fields=["registration", "transfer_content"])
-            elif tournament_game.fee_amount > 0:
+            elif settings.IN_APP_PAYMENTS_ENABLED and tournament_game.fee_amount > 0:
                 create_payment_intent(
                     tournament_game=tournament_game,
                     registration=registration,

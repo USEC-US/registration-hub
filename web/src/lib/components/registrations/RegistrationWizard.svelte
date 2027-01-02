@@ -607,6 +607,7 @@
 									fields={payload}
 									{institutionLabels}
 									fee={formatFee()}
+									paymentRequired={Number(instanceData.game.fee_amount) !== 0}
 									holdMinutes={Number(instanceData.game.fee_amount) === 0
 										? null
 										: instanceData.game.payment_hold_minutes}

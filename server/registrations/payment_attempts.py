@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -33,6 +34,8 @@ def submit_payment_attempt(
     origin: RequestOrigin | None = None,
 ) -> PaymentAttempt:
     """Only visitors' uploads, which have an origin, go in the activity log."""
+    if not settings.IN_APP_PAYMENTS_ENABLED:
+        raise ValidationError("In-app payments are disabled.")
     attempt = None
     try:
         with transaction.atomic():

@@ -23,7 +23,9 @@ class RegistrationOwnershipApiTests(APITestCase):
         configure_test_payments()
         media = TemporaryDirectory()
         self.addCleanup(media.cleanup)
-        media_settings = override_settings(MEDIA_ROOT=media.name)
+        media_settings = override_settings(
+            MEDIA_ROOT=media.name, IN_APP_PAYMENTS_ENABLED=True
+        )
         media_settings.enable()
         self.addCleanup(media_settings.disable)
         self.owner = create_account(

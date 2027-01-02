@@ -5,6 +5,8 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 
+from tournaments.payment_links import CLUB_FACEBOOK_URL
+
 from .models import PaymentSettings
 from .vietqr import build_vietqr
 
@@ -56,3 +58,15 @@ def require_payment_settings(*, amount: Decimal, currency: str) -> PaymentSettin
         transfer_content="",
     )
     return settings
+
+
+def resolve_payment_url(
+    tournament, payment_settings: PaymentSettings | None = None, *, loaded: bool = False
+) -> str:
+    if tournament.payment_url:
+        return tournament.payment_url
+    if not loaded and payment_settings is None:
+        payment_settings = PaymentSettings.objects.filter(pk=1).first()
+    if payment_settings and payment_settings.payment_url:
+        return payment_settings.payment_url
+    return CLUB_FACEBOOK_URL

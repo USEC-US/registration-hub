@@ -527,5 +527,9 @@
 	"bracket_tft_checkmate_win": "Checkmate · trận {game}",
 	"bracket_tft_checkmate_rule": "Checkmate: người chơi đạt từ {threshold} điểm trở lên sẽ được đánh dấu và vô địch khi về hạng 1 ở một trận sau đó. Nếu không ai làm được trong {games} trận, điểm số sẽ quyết định.",
 	"realtime_live": "Trực tiếp",
-	"realtime_reconnecting": "Đang kết nối lại…"
+	"realtime_reconnecting": "Đang kết nối lại…",
+	"payment_facebook_note": "Xem bài viết trên Facebook bên dưới để biết hướng dẫn đóng lệ phí và ghi mã đăng ký #{id} vào nội dung chuyển khoản. Ban tổ chức xác nhận thanh toán ngoài hệ thống trước khi duyệt đơn.",
+	"payment_facebook_transfer_note": "Nội dung chuyển khoản (mã đăng ký)",
+	"payment_facebook_cta": "Xem bài viết hướng dẫn thanh toán trên Facebook",
+	"payment_facebook_status": "Xem bài viết hướng dẫn trên Facebook và ghi mã #{id} vào nội dung chuyển khoản. Ban tổ chức xác nhận thanh toán ngoài hệ thống."
 }

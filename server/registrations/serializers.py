@@ -1,5 +1,6 @@
 import re
 
+from django.conf import settings
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -7,10 +8,12 @@ from tournaments.models import TournamentGame
 
 from .models import (
     PaymentAttempt,
+    PaymentSettings,
     Registration,
     RegistrationMember,
     RegistrationStatusEvent,
 )
+from .payment_settings import resolve_payment_url
 from .reservations import is_expired, payment_state
 from .services import RegistrationMemberInput, gamer_tag_keys
 
@@ -64,6 +67,7 @@ class RegistrationReadSerializer(serializers.ModelSerializer):
     payment_state = serializers.SerializerMethodField()
     expired = serializers.SerializerMethodField()
     payment_required = serializers.SerializerMethodField()
+    payment_url = serializers.SerializerMethodField()
     payment_reference = serializers.SerializerMethodField()
     decision_reason = serializers.SerializerMethodField()
 
@@ -79,6 +83,7 @@ class RegistrationReadSerializer(serializers.ModelSerializer):
             "fee_amount_snapshot",
             "fee_currency_snapshot",
             "payment_required",
+            "payment_url",
             "payment_state",
             "payment_due_at",
             "expired",
@@ -118,6 +123,21 @@ class RegistrationReadSerializer(serializers.ModelSerializer):
 
     def get_payment_required(self, obj: Registration) -> bool:
         return obj.fee_amount_snapshot > 0
+
+    def _payment_settings(self) -> PaymentSettings | None:
+        key = "registration_payment_settings"
+        if key not in self.context:
+            self.context[key] = PaymentSettings.objects.filter(pk=1).first()
+        return self.context[key]
+
+    def get_payment_url(self, obj: Registration) -> str | None:
+        if settings.IN_APP_PAYMENTS_ENABLED or obj.fee_amount_snapshot <= 0:
+            return None
+        return resolve_payment_url(
+            obj.tournament_game.tournament,
+            payment_settings=self._payment_settings(),
+            loaded=True,
+        )
 
 
 class StrictFieldsSerializer(serializers.Serializer):

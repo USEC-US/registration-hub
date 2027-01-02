@@ -1,6 +1,7 @@
 import hashlib
 import json
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import FileResponse, Http404
@@ -180,6 +181,10 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
                 raise DRFValidationError(
                     {"reference": "Maximum length is 128 characters."}
                 )
+        if not settings.IN_APP_PAYMENTS_ENABLED and (
+            proof_file is not None or reference.strip()
+        ):
+            raise DRFValidationError({"proof_file": "In-app payments are disabled."})
         token = payload.get("turnstile_token", "") if hasattr(payload, "get") else ""
         require_turnstile(
             request,
@@ -262,6 +267,8 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
     @extend_schema(request=None, responses=PaymentCodeReadSerializer)
     @action(detail=True, methods=["post"], url_path="payment-reference")
     def payment_reference(self, request, pk=None):
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            raise Http404("In-app payments are disabled.")
         registration = self.get_object()
         with transaction.atomic():
             registration = lock_registration(registration.pk)
@@ -289,6 +296,8 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
     @extend_schema(request=None, responses=PaymentInstructionsReadSerializer)
     @action(detail=True, methods=["post"], url_path="payment-instructions")
     def payment_instructions(self, request, pk=None):
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            raise Http404("In-app payments are disabled.")
         registration = self.get_object()
         with transaction.atomic():
             registration = lock_registration(registration.pk)
@@ -322,6 +331,8 @@ class RegistrationViewSet(PrivateResponseMixin, viewsets.ReadOnlyModelViewSet):
         throttle_classes=[PrivateProofThrottle],
     )
     def payment_attempts(self, request, pk=None):
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            raise Http404("In-app payments are disabled.")
         registration = self.get_object()
         token = (
             request.data.get("turnstile_token", "")
@@ -371,6 +382,8 @@ class PaymentReferenceView(PrivateResponseMixin, APIView):
         responses=PaymentReferenceReadSerializer,
     )
     def post(self, request):
+        if not settings.IN_APP_PAYMENTS_ENABLED:
+            raise Http404("In-app payments are disabled.")
         serializer = PaymentReferenceRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
