@@ -11,6 +11,7 @@ schema_view = SpectacularAPIView.as_view(
 urlpatterns = [
     path("health/", health, name="health"),
     path("", include("accounts.urls")),
+    path("", include("activity.urls")),
     path("", include("registrations.urls")),
     path("", include("tournaments.urls")),
     path("", include("competitions.urls")),

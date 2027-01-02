@@ -1,0 +1,60 @@
+// The containers of the production stack. See `x-logging` in compose.production.yaml.
+loki.source.journal "containers" {
+	path    = "/var/log/journal"
+	matches = "COM_DOCKER_COMPOSE_PROJECT=registration-hub-production"
+	// After an outage, go back this far. The default is 7 hours.
+	max_age       = "720h"
+	relabel_rules = loki.relabel.containers.rules
+	labels        = {project = "registration-hub-production"}
+	forward_to    = [loki.process.containers.receiver]
+}
+
+loki.relabel "containers" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+loki.process "containers" {
+	forward_to = [loki.write.loki.receiver]
+
+	// Query strings in Uvicorn's request lines can hold a sign-in code.
+	stage.replace {
+		expression = "\"[A-Za-z]+ [^ ?\"]+(\\?[^ \"]*)"
+		replace    = ""
+	}
+}
+
+// The JSON access log. See `log_format` in swag.subdomain.conf.
+loki.source.file "nginx" {
+	targets = [{
+		__path__ = "/var/log/swag/registration-hub-production.json.log",
+		project  = "registration-hub-production",
+		service  = "nginx",
+	}]
+	forward_to = [loki.process.nginx.receiver]
+}
+
+loki.process "nginx" {
+	forward_to = [loki.write.loki.receiver]
+
+	stage.json {
+		expressions = {time = ""}
+	}
+
+	stage.timestamp {
+		source = "time"
+		format = "RFC3339"
+	}
+}
+
+loki.write "loki" {
+	endpoint {
+		url = "http://" + sys.env("LOKI_HOST") + ":3100/loki/api/v1/push"
+		// 0 means never give up. Reading then waits until Loki is back.
+		max_backoff_retries = 0
+	}
+}

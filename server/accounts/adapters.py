@@ -8,11 +8,15 @@ from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.base import AuthError, AuthProcess
+from allauth.usersessions.adapter import DefaultUserSessionsAdapter
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.shortcuts import redirect
 from django.urls import reverse
+
+from activity.models import ActivityEvent
+from activity.services import try_record_activity
 
 logger = logging.getLogger(__name__)
 
@@ -146,3 +150,16 @@ class AuthentikAdapter(DefaultSocialAccountAdapter):
             _refuse(request, "cancelled", next_url)
         logger.warning("Authentik sign-in failed: %s", exception or error)
         _refuse(request, "failed", next_url)
+
+
+class SessionsAdapter(DefaultUserSessionsAdapter):
+    """Used when Authentik ends sessions."""
+
+    def end_sessions(self, sessions):
+        sessions = list(sessions)
+        for session in sessions:
+            # allauth keeps its row after a normal logout, which is already recorded.
+            if session.exists():
+                # The request comes from Authentik, so its address is not the user's.
+                try_record_activity(ActivityEvent.Kind.SESSION_ENDED, user=session.user)
+        super().end_sessions(sessions)

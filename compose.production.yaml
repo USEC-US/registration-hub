@@ -3,10 +3,18 @@ name: registration-hub-production
 x-app-image: &app-image
   ${REGISTRATION_IMAGE:?pin a released image, e.g. ghcr.io/usec-us/registration-hub:1.0.0}
 
+# Keeps logs after a container is replaced. The journal limits their size.
+x-logging: &journal
+  driver: journald
+  options:
+    # observability/vps/config.alloy finds this stack's lines by these labels.
+    labels: com.docker.compose.project,com.docker.compose.service
+
 services:
   web:
     image: *app-image
     restart: unless-stopped
+    logging: *journal
     init: true
 
     command: ["web"]
@@ -36,6 +44,7 @@ services:
   api:
     image: *app-image
     restart: unless-stopped
+    logging: *journal
     init: true
 
     command: ["api"]
@@ -66,6 +75,9 @@ services:
       PING_URL_SYNC_BANKS: ${PING_URL_SYNC_BANKS:-}
       DISCORD_ALERT_WEBHOOK: ${DISCORD_ALERT_WEBHOOK:-}
 
+      # Optional. See docs/deployment/logging.md.
+      LOGPUSH_TOKEN: ${LOGPUSH_TOKEN:-}
+
       DB_NAME: registration
       DB_USER: registration
       DB_PASSWORD: ${DB_PASSWORD:?}
@@ -92,6 +104,10 @@ services:
   db:
     image: postgres:19
     restart: unless-stopped
+    logging: *journal
+
+    # Failed statements hold personal data, and logs are kept for a long time.
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_error_verbosity=terse"]
 
     environment:
       POSTGRES_DB: registration
@@ -117,6 +133,7 @@ services:
   backup:
     image: *app-image
     restart: unless-stopped
+    logging: *journal
     init: true
     # Root so bind-mounted BACKUP_DIR works without host chown and stays root-only (umask 077).
     user: "0:0"

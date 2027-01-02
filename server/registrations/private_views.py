@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
+from activity.services import request_origin
 from config.http import PrivateResponseMixin
 from config.turnstile import require_turnstile
 
@@ -118,6 +119,7 @@ class RegistrationPaymentProofView(PrivateRegistrationView):
             registration_access=access,
             amount=registration.fee_amount_snapshot,
             currency=registration.fee_currency_snapshot,
+            origin=request_origin(request),
             **serializer.validated_data,
         )
         registration.refresh_from_db()

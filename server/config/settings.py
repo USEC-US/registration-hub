@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "django_filters",
     "config.apps.ConfigConfig",
     "accounts",
+    "activity",
     "tournaments",
     "registrations",
     "competitions",
@@ -99,8 +100,12 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
-    # Listed without handlers to drop Django's own, which would print twice.
-    "loggers": {"django": {"level": LOG_LEVEL}},
+    "loggers": {
+        # Listed without handlers to drop Django's own, which would print twice.
+        "django": {"level": LOG_LEVEL},
+        # Printed at every LOG_LEVEL: these lines are the second copy of the records.
+        "activity": {"level": "INFO"},
+    },
 }
 
 # Unhandled errors are also posted here. The URL is a secret.
@@ -112,6 +117,9 @@ if DISCORD_ALERT_WEBHOOK:
         "site": os.getenv("REDIRECT_ROOT", "localhost"),
     }
     LOGGING["loggers"]["django.request"] = {"handlers": ["discord"]}
+
+# Lets Cloudflare Logpush send visitors' source ports. Empty turns the endpoint off.
+LOGPUSH_TOKEN = os.getenv("LOGPUSH_TOKEN", "").strip()
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -156,6 +164,7 @@ ACCOUNT_LOGOUT_REDIRECT_URL = "/admin/login/"
 # issuer, such as https://auth.example.com/application/o/registration-hub/
 OIDC_SERVER_URL = os.getenv("OIDC_SERVER_URL", "").strip().rstrip("/")
 SOCIALACCOUNT_ADAPTER = "accounts.adapters.AuthentikAdapter"
+USERSESSIONS_ADAPTER = "accounts.adapters.SessionsAdapter"
 SOCIALACCOUNT_PROVIDERS = {
     "openid_connect": {
         "OAUTH_PKCE_ENABLED": True,

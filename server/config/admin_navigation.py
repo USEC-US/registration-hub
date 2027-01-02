@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 
 from accounts.models import Institution, User
+from activity.models import ActivityEvent
 from competitions.models import Competition
 from registrations.models import (
     Bank,
@@ -97,6 +98,9 @@ def sidebar_navigation(request: HttpRequest) -> list[dict]:
             "items": [
                 _item("Users", "person", User, permission=is_superuser),
                 _item("Groups", "group", Group, permission=is_superuser),
+                _item(
+                    "Activity log", "history", ActivityEvent, permission=is_superuser
+                ),
             ],
         },
     ]

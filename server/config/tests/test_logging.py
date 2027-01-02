@@ -11,6 +11,7 @@ import logging
 import django
 django.setup()
 logging.getLogger("django.request").info("info-line")
+logging.getLogger("activity").info("activity-line")
 try:
     raise RuntimeError("boom")
 except RuntimeError:
@@ -46,3 +47,10 @@ class LoggingTests(SimpleTestCase):
         for level, shown in (("", True), ("info", True), ("WARNING", False)):
             with self.subTest(level=level):
                 self.assertEqual("info-line" in self.run_logging(level=level), shown)
+
+    def test_activity_is_printed_at_every_log_level(self):
+        for level in ("INFO", "ERROR"):
+            with self.subTest(level=level):
+                self.assertEqual(
+                    self.run_logging(level=level).count("activity-line"), 1
+                )

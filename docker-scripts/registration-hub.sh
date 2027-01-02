@@ -11,11 +11,12 @@ ping_monitor() {
 }
 
 # Periodic jobs for the api container. A failed job is logged and retried: expiry at
-# its next turn, bank sync after an hour. On TERM the running job finishes first,
+# its next turn, the daily jobs after an hour. On TERM the running job finishes first,
 # then the loop exits.
 run_scheduler() {
     trap 'exit 0' TERM
     next_bank_sync=0
+    next_purge=0
     while true; do
         if expired=$(/app/server/.venv/bin/python manage.py expire_unpaid_registrations); then
             # Runs every minute, so stay quiet when there was nothing to do.
@@ -32,6 +33,14 @@ run_scheduler() {
             else
                 echo "Scheduler: sync_banks failed; retrying in 1h." >&2
                 next_bank_sync=$(($(date +%s) + 3600))
+            fi
+        fi
+        if [ "$(date +%s)" -ge "${next_purge}" ]; then
+            if /app/server/.venv/bin/python manage.py purge_activity; then
+                next_purge=$(($(date +%s) + 86400))
+            else
+                echo "Scheduler: purge_activity failed; retrying in 1h." >&2
+                next_purge=$(($(date +%s) + 3600))
             fi
         fi
         # Backgrounded because a trap only interrupts `wait`, not a foreground sleep.

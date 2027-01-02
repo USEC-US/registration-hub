@@ -16,6 +16,8 @@ from accounts.services.institutions import (
     normalize_institution_label,
     resolve_institution,
 )
+from activity.models import ActivityEvent
+from activity.services import RequestOrigin, record_activity
 from realtime.announce import announce
 from tournaments.models import TournamentGame
 from tournaments.payment_content import render_transfer_content
@@ -150,7 +152,9 @@ def submit_registration(
     access_credential: str | None = None,
     request_digest: str | None = None,
     client_address: str = "",
+    origin: RequestOrigin | None = None,
 ) -> Registration:
+    """Only visitors' submissions, which have an origin, go in the activity log."""
     from .access import hash_credential, lock_submission_credential, replay_registration
 
     credential_hash = (
@@ -480,6 +484,20 @@ def submit_registration(
                     reference=reference.strip(),
                 )
                 attempt.save()
+            if origin is not None:
+                record_activity(
+                    ActivityEvent.Kind.REGISTRATION_SUBMITTED,
+                    user=submitted_by,
+                    origin=origin,
+                    registration_id=registration.pk,
+                )
+                if attempt is not None:
+                    record_activity(
+                        ActivityEvent.Kind.PAYMENT_PROOF_UPLOADED,
+                        user=submitted_by,
+                        origin=origin,
+                        registration_id=registration.pk,
+                    )
             return registration
     except IntegrityError:
         if attempt is not None and attempt.proof_file and attempt.proof_file._committed:

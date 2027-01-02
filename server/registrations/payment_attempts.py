@@ -6,6 +6,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from activity.models import ActivityEvent
+from activity.services import RequestOrigin, record_activity
 from config.organizers import require_organizer
 from realtime.announce import announce
 
@@ -28,7 +30,9 @@ def submit_payment_attempt(
     proof_file=None,
     reference: str = "",
     registration_access=None,
+    origin: RequestOrigin | None = None,
 ) -> PaymentAttempt:
+    """Only visitors' uploads, which have an origin, go in the activity log."""
     attempt = None
     try:
         with transaction.atomic():
@@ -85,6 +89,13 @@ def submit_payment_attempt(
                 reference=reference.strip(),
             )
             attempt.save()
+            if origin is not None:
+                record_activity(
+                    ActivityEvent.Kind.PAYMENT_PROOF_UPLOADED,
+                    user=actor,
+                    origin=origin,
+                    registration_id=registration.pk,
+                )
             announce(f"registration:{registration.pk}")
         return attempt
     except Exception:
